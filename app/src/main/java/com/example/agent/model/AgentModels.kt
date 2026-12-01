@@ -1694,7 +1694,9 @@ data class AgentDiagramNode(
     @Json(name = "x") val x: Double? = null,
     @Json(name = "y") val y: Double? = null,
     @Json(name = "column") val column: Int? = null,
-    @Json(name = "row") val row: Int? = null
+    @Json(name = "row") val row: Int? = null,
+    @Json(name = "category") val category: String? = null,
+    @Json(name = "status") val status: String? = null
 ) {
     val effectiveLabel: String
         get() = text.ifBlank { label ?: title ?: id }
@@ -1717,10 +1719,13 @@ data class AgentDiagramEdge(
     @Json(name = "to") val to: String = "",
     @Json(name = "label") val label: String? = null,
     @Json(name = "type") val type: String? = null,
-    @Json(name = "relationship") val relationship: String? = null
+    @Json(name = "relationship") val relationship: String? = null,
+    @Json(name = "relation") val relation: String? = null
 ) {
     val effectiveType: String?
-        get() = type?.takeIf { it.isNotBlank() } ?: relationship?.takeIf { it.isNotBlank() }
+        get() = type?.takeIf { it.isNotBlank() }
+            ?: relationship?.takeIf { it.isNotBlank() }
+            ?: relation?.takeIf { it.isNotBlank() }
 }
 
 @JsonClass(generateAdapter = true)

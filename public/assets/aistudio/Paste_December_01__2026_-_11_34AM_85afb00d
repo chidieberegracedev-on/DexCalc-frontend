@@ -1,0 +1,1387 @@
+diff --git a/app/src/main/java/com/example/agent/model/AgentModels.kt b/app/src/main/java/com/example/agent/model/AgentModels.kt
+index 0092667..76653b9 100644
+--- a/app/src/main/java/com/example/agent/model/AgentModels.kt
++++ b/app/src/main/java/com/example/agent/model/AgentModels.kt
+@@ -1694,7 +1694,9 @@ data class AgentDiagramNode(
+     @Json(name = "x") val x: Double? = null,
+     @Json(name = "y") val y: Double? = null,
+     @Json(name = "column") val column: Int? = null,
+-    @Json(name = "row") val row: Int? = null
++    @Json(name = "row") val row: Int? = null,
++    @Json(name = "category") val category: String? = null,
++    @Json(name = "status") val status: String? = null
+ ) {
+     val effectiveLabel: String
+         get() = text.ifBlank { label ?: title ?: id }
+@@ -1717,10 +1719,13 @@ data class AgentDiagramEdge(
+     @Json(name = "to") val to: String = "",
+     @Json(name = "label") val label: String? = null,
+     @Json(name = "type") val type: String? = null,
+-    @Json(name = "relationship") val relationship: String? = null
++    @Json(name = "relationship") val relationship: String? = null,
++    @Json(name = "relation") val relation: String? = null
+ ) {
+     val effectiveType: String?
+-        get() = type?.takeIf { it.isNotBlank() } ?: relationship?.takeIf { it.isNotBlank() }
++        get() = type?.takeIf { it.isNotBlank() }
++            ?: relationship?.takeIf { it.isNotBlank() }
++            ?: relation?.takeIf { it.isNotBlank() }
+ }
+ 
+ @JsonClass(generateAdapter = true)
+diff --git a/app/src/main/java/com/example/agent/ui/AgentArtifactRowCard.kt b/app/src/main/java/com/example/agent/ui/AgentArtifactRowCard.kt
+new file mode 100644
+index 0000000..4408f0a
+--- /dev/null
++++ b/app/src/main/java/com/example/agent/ui/AgentArtifactRowCard.kt
+@@ -0,0 +1,197 @@
++package com.example.agent.ui
++
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++
++// ============================================================================
++// Compact artifact card: icon tile, title, "Document · PDF", small download button.
++// Tapping the card opens the full preview; the button saves the file.
++// ============================================================================
++
++internal data class ArtifactVisual(val kindLabel: String, val tint: Color, val isWebsite: Boolean = false)
++
++internal fun artifactVisualFor(format: String): ArtifactVisual {
++    return when (format.trim().uppercase()) {
++        "PDF" -> ArtifactVisual("Document", Color(0xFF4C8DFF))
++        "DOCX", "DOC", "RTF", "ODT" -> ArtifactVisual("Document", Color(0xFF4C8DFF))
++        "XLSX", "XLS", "CSV", "TSV" -> ArtifactVisual("Spreadsheet", Color(0xFF2FC58B))
++        "PPTX", "PPT" -> ArtifactVisual("Presentation", Color(0xFFE7A93B))
++        "MD", "TXT" -> ArtifactVisual("Text", Color(0xFF9A9AA2))
++        "JSON", "YAML", "XML" -> ArtifactVisual("Data", Color(0xFF8B6CF0))
++        "HTML", "CSS", "JS", "TS", "KT", "PY", "SQL" -> ArtifactVisual("Code", Color(0xFF8B6CF0))
++        "ZIP" -> ArtifactVisual("Archive", Color(0xFF9A9AA2))
++        "WEBSITE" -> ArtifactVisual("Website", Color(0xFF2FC58B), isWebsite = true)
++        else -> ArtifactVisual("File", Color(0xFF9A9AA2))
++    }
++}
++
++/** "Document · PDF · 245 KB" (or "Archive · ZIP"). */
++internal fun artifactSubtitle(format: String, sizeText: String?): String {
++    val visual = artifactVisualFor(format)
++    val upper = format.trim().uppercase()
++    return buildList {
++        if (upper == "ZIP") add("ZIP") else {
++            add(visual.kindLabel)
++            if (upper != "WEBSITE" && upper != "FILE" && upper.isNotBlank()) add(upper)
++        }
++        if (!sizeText.isNullOrBlank()) add(sizeText)
++    }.joinToString(" · ")
++}
++
++@Composable
++internal fun AgentArtifactRowCard(
++    rootTag: String,
++    openTag: String,
++    downloadTag: String,
++    preparingTag: String,
++    title: String,
++    format: String,
++    sizeText: String?,
++    extraInfo: String? = null,
++    statusMessage: String? = null,
++    isPreparing: Boolean = false,
++    isBusy: Boolean = false,
++    onOpen: (() -> Unit)? = null,
++    onDownload: (() -> Unit)? = null
++) {
++    val visual = artifactVisualFor(format)
++    val shape = RoundedCornerShape(18.dp)
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .clip(shape)
++            .background(AgentColors.Surface1)
++            .border(1.dp, AgentColors.Surface2, shape)
++            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
++            .padding(12.dp)
++            .testTag(rootTag),
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(12.dp)
++    ) {
++        Box(
++            modifier = Modifier
++                .size(46.dp)
++                .clip(RoundedCornerShape(12.dp))
++                .background(visual.tint.copy(alpha = 0.16f))
++                .border(1.dp, visual.tint.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
++            contentAlignment = Alignment.Center
++        ) {
++            if (visual.isWebsite) {
++                Text(
++                    text = "</>",
++                    fontFamily = AgentInterFontFamily,
++                    fontSize = 14.sp,
++                    fontWeight = FontWeight.Bold,
++                    color = visual.tint
++                )
++            } else {
++                AgentStrokeGlyph(
++                    type = AgentGlyphType.FILE,
++                    modifier = Modifier.size(20.dp),
++                    color = visual.tint
++                )
++            }
++        }
++
++        Column(modifier = Modifier.weight(1f).testTag(openTag)) {
++            Text(
++                text = title,
++                fontFamily = AgentInterFontFamily,
++                fontSize = 15.sp,
++                fontWeight = FontWeight.SemiBold,
++                color = AgentColors.Text,
++                maxLines = 2,
++                overflow = TextOverflow.Ellipsis
++            )
++            val subtitle = listOfNotNull(
++                artifactSubtitle(format, sizeText).takeIf { it.isNotBlank() },
++                extraInfo?.takeIf { it.isNotBlank() }
++            ).joinToString(" · ")
++            if (subtitle.isNotBlank()) {
++                Text(
++                    text = subtitle,
++                    fontFamily = AgentInterFontFamily,
++                    fontSize = 12.sp,
++                    color = AgentColors.Muted,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                    modifier = Modifier.padding(top = 2.dp)
++                )
++            }
++            if (!statusMessage.isNullOrBlank()) {
++                Text(
++                    text = statusMessage,
++                    fontFamily = AgentInterFontFamily,
++                    fontSize = 11.sp,
++                    color = AgentColors.Positive,
++                    maxLines = 2,
++                    overflow = TextOverflow.Ellipsis,
++                    modifier = Modifier.padding(top = 2.dp)
++                )
++            }
++        }
++
++        when {
++            isPreparing -> Text(
++                text = "Preparing…",
++                fontFamily = AgentInterFontFamily,
++                fontSize = 12.sp,
++                color = AgentColors.Muted,
++                modifier = Modifier.testTag(preparingTag)
++            )
++            onDownload != null -> Box(
++                modifier = Modifier
++                    .size(40.dp)
++                    .clip(CircleShape)
++                    .background(AgentColors.Surface2)
++                    .clickable(enabled = !isBusy, onClick = onDownload)
++                    .testTag(downloadTag),
++                contentAlignment = Alignment.Center
++            ) {
++                AgentDownloadGlyph(
++                    modifier = Modifier.size(18.dp),
++                    color = if (isBusy) AgentColors.Muted else AgentColors.Text
++                )
++            }
++        }
++    }
++}
++
++/** Arrow pointing down into a tray. */
++@Composable
++internal fun AgentDownloadGlyph(modifier: Modifier = Modifier, color: Color = AgentColors.Text) {
++    Canvas(modifier = modifier) {
++        val w = size.width
++        val h = size.height
++        val stroke = 1.8.dp.toPx()
++        val cx = w / 2f
++        drawLine(color = color, start = Offset(cx, h * 0.10f), end = Offset(cx, h * 0.66f), strokeWidth = stroke, cap = StrokeCap.Round)
++        drawLine(color = color, start = Offset(cx - w * 0.22f, h * 0.46f), end = Offset(cx, h * 0.68f), strokeWidth = stroke, cap = StrokeCap.Round)
++        drawLine(color = color, start = Offset(cx + w * 0.22f, h * 0.46f), end = Offset(cx, h * 0.68f), strokeWidth = stroke, cap = StrokeCap.Round)
++        drawLine(color = color, start = Offset(w * 0.18f, h * 0.90f), end = Offset(w * 0.82f, h * 0.90f), strokeWidth = stroke, cap = StrokeCap.Round)
++    }
++}
+diff --git a/app/src/main/java/com/example/agent/ui/AgentDiagramFlowStack.kt b/app/src/main/java/com/example/agent/ui/AgentDiagramFlowStack.kt
+new file mode 100644
+index 0000000..a7a112d
+--- /dev/null
++++ b/app/src/main/java/com/example/agent/ui/AgentDiagramFlowStack.kt
+@@ -0,0 +1,252 @@
++package com.example.agent.ui
++
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.widthIn
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.lerp
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import com.example.agent.model.AgentDiagramData
++import com.example.agent.model.AgentDiagramEdge
++import com.example.agent.model.AgentDiagramNode
++
++// ============================================================================
++// Clean inline flow diagram: boxes stacked top to bottom, centred, with arrows.
++// Replaces the tiny scaled canvas for ordinary diagrams (up to 10 nodes, no swimlanes).
++// ============================================================================
++
++private fun isFeedbackEdge(edge: AgentDiagramEdge): Boolean =
++    edge.effectiveType.equals("feedback", ignoreCase = true)
++
++/**
++ * Splits nodes into rows (layers) by walking the edges from the start. Nodes in the same layer
++ * sit side by side. Feedback edges are ignored so loops do not break the order. Nodes that are
++ * only reachable through a cycle are placed one per layer after the others, in their given order.
++ */
++internal fun computeDiagramLayers(
++    nodes: List<AgentDiagramNode>,
++    edges: List<AgentDiagramEdge>
++): List<List<AgentDiagramNode>> {
++    if (nodes.isEmpty()) return emptyList()
++    val ids = nodes.map { it.id }.toSet()
++    val forward = edges.filter { it.from in ids && it.to in ids && it.from != it.to && !isFeedbackEdge(it) }
++    val level = HashMap<String, Int>()
++    val indegree = HashMap<String, Int>()
++    nodes.forEach { indegree[it.id] = 0 }
++    forward.forEach { indegree[it.to] = (indegree[it.to] ?: 0) + 1 }
++    val queue = ArrayDeque<String>()
++    nodes.forEach { node ->
++        if ((indegree[node.id] ?: 0) == 0) {
++            level[node.id] = 0
++            queue.addLast(node.id)
++        }
++    }
++    while (queue.isNotEmpty()) {
++        val current = queue.removeFirst()
++        forward.filter { it.from == current }.forEach { edge ->
++            level[edge.to] = maxOf(level[edge.to] ?: 0, (level[current] ?: 0) + 1)
++            indegree[edge.to] = (indegree[edge.to] ?: 1) - 1
++            if (indegree[edge.to] == 0) queue.addLast(edge.to)
++        }
++    }
++    var nextLevel = (level.values.maxOrNull() ?: -1) + 1
++    nodes.forEach { node ->
++        if (node.id !in level) {
++            level[node.id] = nextLevel
++            nextLevel += 1
++        }
++    }
++    return nodes.groupBy { level[it.id] ?: 0 }.toSortedMap().values.toList()
++}
++
++private val FlowPalette = listOf(
++    Color(0xFF9A9AA2), // neutral grey
++    Color(0xFF4C8DFF), // blue
++    Color(0xFF8B6CF0), // purple
++    Color(0xFF2FC58B), // green
++    Color(0xFFE7A93B)  // amber
++)
++
++internal fun diagramAccentFor(node: AgentDiagramNode, layerIndex: Int): Color {
++    when (node.status?.trim()?.lowercase().orEmpty()) {
++        "failed", "error" -> return Color(0xFFE5484D)
++        "warning" -> return Color(0xFFE7A93B)
++        "completed" -> return Color(0xFF2FC58B)
++    }
++    return when (node.category?.trim()?.lowercase().orEmpty()) {
++        "input", "person" -> FlowPalette[0]
++        "process", "system" -> FlowPalette[1]
++        "tool", "event" -> FlowPalette[2]
++        "data", "output" -> FlowPalette[3]
++        "decision" -> FlowPalette[4]
++        else -> FlowPalette[layerIndex % FlowPalette.size]
++    }
++}
++
++@Composable
++internal fun AgentDiagramFlowStack(
++    blockId: String,
++    diagram: AgentDiagramData,
++    selectedNodeId: String?,
++    onSelectNode: (String) -> Unit
++) {
++    val layers = remember(diagram) { computeDiagramLayers(diagram.nodes, diagram.edges) }
++    val nodeIds = remember(diagram) { diagram.nodes.map { it.id }.toSet() }
++
++    Column(
++        modifier = Modifier
++            .fillMaxWidth()
++            .padding(vertical = 4.dp)
++            .testTag("agent_diagram_flow_$blockId"),
++        horizontalAlignment = Alignment.CenterHorizontally
++    ) {
++        layers.forEachIndexed { layerIndex, layer ->
++            val rows = layer.chunked(2)
++            rows.forEachIndexed { rowIndex, rowNodes ->
++                val hasConnector = layerIndex > 0 || rowIndex > 0
++                Row(
++                    modifier = Modifier
++                        .widthIn(max = if (layer.size == 1) 260.dp else 340.dp)
++                        .fillMaxWidth(),
++                    horizontalArrangement = Arrangement.spacedBy(10.dp),
++                    verticalAlignment = Alignment.Top
++                ) {
++                    rowNodes.forEach { node ->
++                        val incomingLabel = diagram.edges.firstOrNull {
++                            it.to == node.id && it.from in nodeIds && !isFeedbackEdge(it)
++                        }?.label
++                        Column(
++                            modifier = Modifier.weight(1f),
++                            horizontalAlignment = Alignment.CenterHorizontally
++                        ) {
++                            if (hasConnector) {
++                                FlowConnector(label = incomingLabel)
++                            }
++                            FlowNodeBox(
++                                blockId = blockId,
++                                node = node,
++                                accent = diagramAccentFor(node, layerIndex),
++                                selected = node.id == selectedNodeId,
++                                onClick = { onSelectNode(node.id) }
++                            )
++                        }
++                    }
++                    if (rowNodes.size == 1 && layer.size > 1) {
++                        Spacer(modifier = Modifier.weight(1f))
++                    }
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun FlowConnector(label: String?) {
++    val lineColor = AgentColors.Muted.copy(alpha = 0.7f)
++    Column(
++        modifier = Modifier.fillMaxWidth(),
++        horizontalAlignment = Alignment.CenterHorizontally
++    ) {
++        if (!label.isNullOrBlank()) {
++            Text(
++                text = label,
++                fontFamily = AgentInterFontFamily,
++                fontSize = 11.sp,
++                lineHeight = 14.sp,
++                color = AgentColors.Muted,
++                textAlign = TextAlign.Center,
++                maxLines = 2,
++                overflow = TextOverflow.Ellipsis,
++                modifier = Modifier.padding(top = 4.dp)
++            )
++        }
++        Canvas(
++            modifier = Modifier
++                .width(14.dp)
++                .height(24.dp)
++        ) {
++            val cx = size.width / 2f
++            val stroke = 1.5.dp.toPx()
++            val bottom = size.height - 1.dp.toPx()
++            val head = 4.5.dp.toPx()
++            drawLine(color = lineColor, start = Offset(cx, 0f), end = Offset(cx, bottom), strokeWidth = stroke, cap = StrokeCap.Round)
++            drawLine(color = lineColor, start = Offset(cx - head, bottom - head), end = Offset(cx, bottom), strokeWidth = stroke, cap = StrokeCap.Round)
++            drawLine(color = lineColor, start = Offset(cx + head, bottom - head), end = Offset(cx, bottom), strokeWidth = stroke, cap = StrokeCap.Round)
++        }
++    }
++}
++
++@Composable
++private fun FlowNodeBox(
++    blockId: String,
++    node: AgentDiagramNode,
++    accent: Color,
++    selected: Boolean,
++    onClick: () -> Unit
++) {
++    val shape = RoundedCornerShape(14.dp)
++    val isDark = AgentColors.IsDark
++    val titleColor = lerp(accent, if (isDark) Color.White else Color.Black, 0.4f)
++    Column(
++        modifier = Modifier
++            .fillMaxWidth()
++            .clip(shape)
++            .background(accent.copy(alpha = if (isDark) 0.16f else 0.12f))
++            .border(
++                width = if (selected) 1.5.dp else 1.dp,
++                color = accent.copy(alpha = if (selected) 0.95f else 0.5f),
++                shape = shape
++            )
++            .clickable(onClick = onClick)
++            .padding(horizontal = 12.dp, vertical = 10.dp)
++            .testTag("agent_diagram_node_${blockId}_${node.id}"),
++        horizontalAlignment = Alignment.CenterHorizontally
++    ) {
++        Text(
++            text = node.effectiveLabel,
++            fontFamily = AgentInterFontFamily,
++            fontSize = 14.sp,
++            fontWeight = FontWeight.SemiBold,
++            color = titleColor,
++            textAlign = TextAlign.Center
++        )
++        val description = node.effectiveDescription
++        if (!description.isNullOrBlank()) {
++            Text(
++                text = description,
++                fontFamily = AgentInterFontFamily,
++                fontSize = 12.sp,
++                lineHeight = 16.sp,
++                color = titleColor.copy(alpha = 0.8f),
++                textAlign = TextAlign.Center,
++                maxLines = 3,
++                overflow = TextOverflow.Ellipsis,
++                modifier = Modifier.padding(top = 2.dp)
++            )
++        }
++    }
++}
+diff --git a/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt b/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
+index 2260292..f221909 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
+@@ -1529,138 +1529,7 @@ fun AgentListBlock(
+     }
+ }
+ 
+-/**
+- * 4. `table` -> [AgentTableBlock] (`headers`, `rows`, `caption`, horizontal scroll when wide or on narrow phones).
+- */
+-@Composable
+-fun AgentTableBlock(
+-    blockId: String,
+-    title: String?,
+-    badgeText: String? = null,
+-    headers: List<String>,
+-    rows: List<List<String>>,
+-    caption: String? = null
+-) {
+-    val colCount = maxOf(headers.size, rows.maxOfOrNull { it.size } ?: 0)
+-    val hasLongCells = headers.any { it.length > 14 } || rows.any { r -> r.any { it.length > 16 } }
+-    val isScrollableTable = colCount > 3 || hasLongCells
+-    val horizontalScrollState = rememberScrollState()
+-
+-    Column(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .clip(RoundedCornerShape(28.dp))
+-            .background(AgentColors.Surface1)
+-            .padding(18.dp)
+-            .testTag("agent_block_table_$blockId")
+-    ) {
+-        if (!title.isNullOrBlank()) {
+-            Row(
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .padding(bottom = 12.dp),
+-                horizontalArrangement = Arrangement.SpaceBetween,
+-                verticalAlignment = Alignment.CenterVertically
+-            ) {
+-                Text(
+-                    text = title,
+-                    fontFamily = AgentInterFontFamily,
+-                    fontSize = 13.sp,
+-                    fontWeight = FontWeight.Medium,
+-                    color = AgentColors.Muted
+-                )
+-                if (!badgeText.isNullOrBlank()) {
+-                    AgentPillBadge(text = badgeText)
+-                }
+-            }
+-        }
+-
+-        Column(
+-            modifier = if (isScrollableTable) {
+-                Modifier
+-                    .fillMaxWidth()
+-                    .horizontalScroll(horizontalScrollState)
+-                    .testTag("agent_table_scroll_$blockId")
+-            } else {
+-                Modifier.fillMaxWidth()
+-            }
+-        ) {
+-            if (headers.isNotEmpty()) {
+-                Row(
+-                    modifier = Modifier
+-                        .fillMaxWidth()
+-                        .padding(bottom = 8.dp),
+-                    verticalAlignment = Alignment.CenterVertically
+-                ) {
+-                    headers.forEachIndexed { colIndex, header ->
+-                        Text(
+-                            text = header,
+-                            fontFamily = AgentInterFontFamily,
+-                            fontSize = 14.sp,
+-                            fontWeight = FontWeight.Medium,
+-                            color = AgentColors.Muted,
+-                            textAlign = if (colIndex == 0) TextAlign.Start else TextAlign.End,
+-                            modifier = if (isScrollableTable) {
+-                                Modifier.widthIn(min = 104.dp).padding(end = 12.dp)
+-                            } else {
+-                                Modifier.weight(1f)
+-                            }
+-                        )
+-                    }
+-                }
+-            }
+-
+-            rows.forEach { row ->
+-                Box(
+-                    modifier = Modifier
+-                        .fillMaxWidth()
+-                        .height(1.dp)
+-                        .background(AgentColors.Surface2)
+-                )
+-                Row(
+-                    modifier = Modifier
+-                        .fillMaxWidth()
+-                        .padding(vertical = 10.dp),
+-                    verticalAlignment = Alignment.CenterVertically
+-                ) {
+-                    row.forEachIndexed { colIndex, cell ->
+-                        val isPositiveCell = cell.trim().startsWith("+")
+-                        val isLastCol = colIndex == row.lastIndex && row.size > 1
+-                        val isFirstCol = colIndex == 0
+-                        Text(
+-                            text = cell,
+-                            fontFamily = AgentInterFontFamily,
+-                            fontSize = 15.sp,
+-                            fontWeight = if (isPositiveCell || isLastCol) FontWeight.Bold else FontWeight.Normal,
+-                            color = when {
+-                                isPositiveCell -> AgentColors.Positive
+-                                isFirstCol -> AgentColors.Muted
+-                                else -> AgentColors.Text
+-                            },
+-                            textAlign = if (isFirstCol) TextAlign.Start else TextAlign.End,
+-                            modifier = if (isScrollableTable) {
+-                                Modifier.widthIn(min = 104.dp).padding(end = 12.dp)
+-                            } else {
+-                                Modifier.weight(1f)
+-                            }
+-                        )
+-                    }
+-                }
+-            }
+-        }
+-
+-        if (!caption.isNullOrBlank()) {
+-            Spacer(modifier = Modifier.height(10.dp))
+-            Text(
+-                text = caption,
+-                fontFamily = AgentInterFontFamily,
+-                fontSize = 12.sp,
+-                lineHeight = 17.sp,
+-                color = AgentColors.Muted
+-            )
+-        }
+-    }
+-}
++// `table` -> AgentTableBlock now lives in AgentTableUi.kt (plain grid lines, edge fade, wrapped cells).
+ 
+ /**
+  * 5. `metrics` -> [AgentMetricsBlock] (`metrics: List<AgentMetricItem>` with `unit`, `comparison`, `trend`, `description`).
+diff --git a/app/src/main/java/com/example/agent/ui/AgentTableUi.kt b/app/src/main/java/com/example/agent/ui/AgentTableUi.kt
+new file mode 100644
+index 0000000..797d55d
+--- /dev/null
++++ b/app/src/main/java/com/example/agent/ui/AgentTableUi.kt
+@@ -0,0 +1,224 @@
++package com.example.agent.ui
++
++import androidx.compose.foundation.ScrollState
++import androidx.compose.foundation.horizontalScroll
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.BoxWithConstraints
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.IntrinsicSize
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.BlendMode
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.CompositingStrategy
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++
++/**
++ * `table` block: plain grid lines that blend with the chat background (no card), text wraps
++ * inside fixed per-column widths so every row lines up, and wide tables scroll sideways with a
++ * soft fade on the edge that still has more content.
++ */
++@Composable
++fun AgentTableBlock(
++    blockId: String,
++    title: String?,
++    badgeText: String? = null,
++    headers: List<String>,
++    rows: List<List<String>>,
++    caption: String? = null
++) {
++    val colCount = maxOf(headers.size, rows.maxOfOrNull { it.size } ?: 0)
++    if (colCount == 0) return
++
++    val scrollState = rememberScrollState()
++    val baseWidths = remember(headers, rows, colCount) { agentTableColumnWidths(headers, rows, colCount) }
++    val lineColor = AgentColors.BorderStrong.copy(alpha = 0.7f)
++
++    Column(
++        modifier = Modifier
++            .fillMaxWidth()
++            .testTag("agent_block_table_$blockId")
++    ) {
++        if (!title.isNullOrBlank() || !badgeText.isNullOrBlank()) {
++            Row(
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .padding(bottom = 8.dp),
++                horizontalArrangement = Arrangement.SpaceBetween,
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Text(
++                    text = title.orEmpty(),
++                    fontFamily = AgentInterFontFamily,
++                    fontSize = 13.sp,
++                    fontWeight = FontWeight.Medium,
++                    color = AgentColors.Muted,
++                    modifier = Modifier.weight(1f)
++                )
++                if (!badgeText.isNullOrBlank()) {
++                    AgentPillBadge(text = badgeText)
++                }
++            }
++        }
++
++        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
++            // A narrow table is stretched to the full width so it does not look lopsided.
++            val naturalWidth = baseWidths.fold(0.dp) { acc, w -> acc + w }
++            val stretch = if (naturalWidth < maxWidth && naturalWidth > 0.dp) maxWidth / naturalWidth else 1f
++            val widths = baseWidths.map { it * stretch }
++            val totalWidth = widths.fold(0.dp) { acc, w -> acc + w }
++
++            Column(
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .horizontalEdgeFade(scrollState)
++                    .horizontalScroll(scrollState)
++                    .testTag("agent_table_scroll_$blockId")
++            ) {
++                TableLine(color = lineColor, width = totalWidth)
++                if (headers.isNotEmpty()) {
++                    TableRow(
++                        cells = headers,
++                        widths = widths,
++                        isHeader = true,
++                        lineColor = lineColor
++                    )
++                    TableLine(color = lineColor, width = totalWidth)
++                }
++                rows.forEach { row ->
++                    TableRow(
++                        cells = row,
++                        widths = widths,
++                        isHeader = false,
++                        lineColor = lineColor
++                    )
++                    TableLine(color = lineColor, width = totalWidth)
++                }
++            }
++        }
++
++        if (!caption.isNullOrBlank()) {
++            Spacer(modifier = Modifier.height(8.dp))
++            Text(
++                text = caption,
++                fontFamily = AgentInterFontFamily,
++                fontSize = 12.sp,
++                lineHeight = 17.sp,
++                color = AgentColors.Muted
++            )
++        }
++    }
++}
++
++@Composable
++private fun TableLine(color: Color, width: Dp) {
++    Spacer(
++        modifier = Modifier
++            .width(width)
++            .height(1.dp)
++            .drawBehind { drawRect(color = color) }
++    )
++}
++
++@Composable
++private fun TableRow(
++    cells: List<String>,
++    widths: List<Dp>,
++    isHeader: Boolean,
++    lineColor: Color
++) {
++    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
++        widths.forEachIndexed { colIndex, cellWidth ->
++            val text = cells.getOrNull(colIndex).orEmpty()
++            val isPositive = !isHeader && text.trim().startsWith("+")
++            Column(
++                modifier = Modifier
++                    .width(cellWidth)
++                    .fillMaxHeight()
++                    .drawBehind {
++                        val x = size.width - 0.5.dp.toPx()
++                        drawLine(color = lineColor, start = Offset(x, 0f), end = Offset(x, size.height), strokeWidth = 1.dp.toPx())
++                        if (colIndex == 0) {
++                            drawLine(color = lineColor, start = Offset(0f, 0f), end = Offset(0f, size.height), strokeWidth = 1.dp.toPx())
++                        }
++                    }
++                    .padding(horizontal = 12.dp, vertical = 10.dp)
++            ) {
++                Text(
++                    text = text,
++                    fontFamily = AgentInterFontFamily,
++                    fontSize = if (isHeader) 13.sp else 14.sp,
++                    lineHeight = 20.sp,
++                    fontWeight = if (isHeader) FontWeight.SemiBold else FontWeight.Normal,
++                    color = when {
++                        isPositive -> AgentColors.Positive
++                        isHeader -> AgentColors.Text
++                        else -> AgentColors.BodyText
++                    }
++                )
++            }
++        }
++    }
++}
++
++/** Column widths from the longest text in each column: about 7.4dp per character, clamped. */
++internal fun agentTableColumnWidths(headers: List<String>, rows: List<List<String>>, colCount: Int): List<Dp> =
++    (0 until colCount).map { col ->
++        val longest = maxOf(
++            headers.getOrNull(col)?.length ?: 0,
++            rows.maxOfOrNull { it.getOrNull(col)?.length ?: 0 } ?: 0
++        )
++        (longest * 7.4f + 28f).coerceIn(88f, 220f).dp
++    }
++
++private fun Modifier.horizontalEdgeFade(scrollState: ScrollState, fade: Dp = 28.dp): Modifier =
++    this
++        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
++        .drawWithContent {
++            drawContent()
++            val fadePx = fade.toPx()
++            if (scrollState.value > 0) {
++                drawRect(
++                    brush = Brush.horizontalGradient(
++                        colors = listOf(Color.Transparent, Color.Black),
++                        startX = 0f,
++                        endX = fadePx
++                    ),
++                    size = Size(fadePx, size.height),
++                    blendMode = BlendMode.DstIn
++                )
++            }
++            if (scrollState.value < scrollState.maxValue) {
++                drawRect(
++                    brush = Brush.horizontalGradient(
++                        colors = listOf(Color.Black, Color.Transparent),
++                        startX = size.width - fadePx,
++                        endX = size.width
++                    ),
++                    topLeft = Offset(size.width - fadePx, 0f),
++                    size = Size(fadePx, size.height),
++                    blendMode = BlendMode.DstIn
++                )
++            }
++        }
+diff --git a/app/src/main/java/com/example/agent/ui/AgentV2CalculatorAndArtifactRenderers.kt b/app/src/main/java/com/example/agent/ui/AgentV2CalculatorAndArtifactRenderers.kt
+index 2a94ca9..bbacdd3 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentV2CalculatorAndArtifactRenderers.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentV2CalculatorAndArtifactRenderers.kt
+@@ -987,147 +987,13 @@ fun AgentWebsiteArtifactCard(
+     var downloadStatus by remember(blockId) { mutableStateOf<String?>(null) }
+     var isDownloading by remember(blockId) { mutableStateOf(false) }
+ 
+-    Column(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .clip(RoundedCornerShape(28.dp))
+-            .background(AgentColors.Surface1)
+-            .padding(18.dp)
+-            .testTag("agent_block_website_$blockId"),
+-        verticalArrangement = Arrangement.spacedBy(12.dp)
+-    ) {
+-        Row(
+-            modifier = Modifier.fillMaxWidth(),
+-            horizontalArrangement = Arrangement.SpaceBetween,
+-            verticalAlignment = Alignment.CenterVertically
+-        ) {
+-            Row(
+-                verticalAlignment = Alignment.CenterVertically,
+-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+-                modifier = Modifier.weight(1f)
+-            ) {
+-                Box(
+-                    modifier = Modifier
+-                        .size(42.dp)
+-                        .clip(RoundedCornerShape(14.dp))
+-                        .background(AgentColors.Surface2),
+-                    contentAlignment = Alignment.Center
+-                ) {
+-                    Text(
+-                        text = "</>",
+-                        fontFamily = FontFamily.Monospace,
+-                        fontSize = 13.sp,
+-                        fontWeight = FontWeight.Bold,
+-                        color = AgentColors.Positive
+-                    )
+-                }
+-
+-                Column(modifier = Modifier.weight(1f)) {
+-                    Text(
+-                        text = website.title,
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 16.sp,
+-                        fontWeight = FontWeight.Bold,
+-                        color = AgentColors.Text,
+-                        maxLines = 1,
+-                        overflow = TextOverflow.Ellipsis
+-                    )
+-                    val metaParts = buildList {
+-                        add(website.effectiveEntryFileName)
+-                        val count = website.effectiveFileCount
+-                        add(if (count == 1) "1 file" else "$count files")
+-                        formatArtifactByteSize(website.effectiveByteSize).takeIf { it.isNotBlank() }?.let { add(it) }
+-                    }
+-                    Text(
+-                        text = metaParts.joinToString(" · "),
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 12.sp,
+-                        color = AgentColors.Muted,
+-                        maxLines = 1,
+-                        overflow = TextOverflow.Ellipsis
+-                    )
+-                }
+-            }
+-
+-            AgentPillBadge(text = "Website")
+-        }
+-
+-        if (!website.description.isNullOrBlank()) {
+-            Text(
+-                text = website.description,
+-                fontFamily = AgentInterFontFamily,
+-                fontSize = 13.sp,
+-                lineHeight = 19.sp,
+-                color = AgentColors.SubtleText
+-            )
+-        }
+-
+-        if (!downloadStatus.isNullOrBlank()) {
+-            Text(
+-                text = downloadStatus!!,
+-                fontFamily = AgentInterFontFamily,
+-                fontSize = 12.sp,
+-                color = AgentColors.Positive,
+-                modifier = Modifier.testTag("agent_website_download_status_$blockId")
+-            )
+-        }
+-
+-        val isPreparingDownload = website.artifactId.isNullOrBlank() &&
++    val isPreparingDownload = website.artifactId.isNullOrBlank() &&
+             website.previewUrl.isNullOrBlank() &&
+             website.downloadUrl.isNullOrBlank()
+ 
+-        Row(
+-            modifier = Modifier.fillMaxWidth(),
+-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+-        ) {
+-            Box(
+-                modifier = Modifier
+-                    .weight(1.3f)
+-                    .height(44.dp)
+-                    .clip(RoundedCornerShape(22.dp))
+-                    .background(AgentColors.Text)
+-                    .testTag("agent_website_open_preview_$blockId")
+-                    .clickable { onOpenWebsitePreview(website) },
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Text(
+-                    text = "Open preview",
+-                    fontFamily = AgentInterFontFamily,
+-                    fontSize = 14.sp,
+-                    fontWeight = FontWeight.Bold,
+-                    color = AgentColors.InvertedText
+-                )
+-            }
++    val startDownload: () -> Unit = {
++        if (!isDownloading) {
+ 
+-            if (isPreparingDownload) {
+-                Box(
+-                    modifier = Modifier
+-                        .weight(1f)
+-                        .height(44.dp)
+-                        .clip(RoundedCornerShape(22.dp))
+-                        .background(AgentColors.Surface2)
+-                        .border(1.dp, AgentColors.Surface3, RoundedCornerShape(22.dp))
+-                        .testTag("agent_website_preparing_$blockId"),
+-                    contentAlignment = Alignment.Center
+-                ) {
+-                    Text(
+-                        text = "Preparing...",
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 13.sp,
+-                        fontWeight = FontWeight.Medium,
+-                        color = AgentColors.Muted
+-                    )
+-                }
+-            } else {
+-                Box(
+-                    modifier = Modifier
+-                        .weight(1f)
+-                        .height(44.dp)
+-                        .clip(RoundedCornerShape(22.dp))
+-                        .background(AgentColors.Surface2)
+-                        .border(1.dp, AgentColors.BorderStrong, RoundedCornerShape(22.dp))
+-                        .testTag("agent_website_download_$blockId")
+-                        .clickable(enabled = !isDownloading) {
+                             isDownloading = true
+                             downloadStatus = "Downloading ZIP..."
+                             scope.launch {
+@@ -1162,20 +1028,27 @@ fun AgentWebsiteArtifactCard(
+                                     }
+                                 }
+                             }
+-                        },
+-                    contentAlignment = Alignment.Center
+-                ) {
+-                    Text(
+-                        text = if (isDownloading) "Saving..." else "Download",
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 14.sp,
+-                        fontWeight = FontWeight.SemiBold,
+-                        color = AgentColors.Text
+-                    )
+-                }
+-            }
+         }
+     }
++
++    AgentArtifactRowCard(
++        rootTag = "agent_block_website_$blockId",
++        openTag = "agent_website_open_preview_$blockId",
++        downloadTag = "agent_website_download_$blockId",
++        preparingTag = "agent_website_preparing_$blockId",
++        title = website.title,
++        format = "WEBSITE",
++        sizeText = formatArtifactByteSize(website.effectiveByteSize).takeIf { it.isNotBlank() },
++        extraInfo = listOf(
++            website.effectiveEntryFileName,
++            if (website.effectiveFileCount == 1) "1 file" else "${website.effectiveFileCount} files"
++        ).joinToString(" · "),
++        statusMessage = downloadStatus,
++        isPreparing = isPreparingDownload,
++        isBusy = isDownloading,
++        onOpen = { onOpenWebsitePreview(website) },
++        onDownload = if (!isPreparingDownload) startDownload else null
++    )
+ }
+ 
+ // ============================================================================
+@@ -1225,136 +1098,13 @@ fun AgentDownloadCard(
+             !download.content.isNullOrBlank()
+         )
+ 
+-    Column(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .clip(RoundedCornerShape(28.dp))
+-            .background(AgentColors.Surface1)
+-            .then(
+-                if (canOpenInViewer) {
+-                    Modifier.clickable {
+-                        onOpenArtifactViewer?.invoke(
+-                            AgentArtifactViewerTarget.fromDownload(download, threadId)
+-                        )
+-                    }
+-                } else {
+-                    Modifier
+-                }
+-            )
+-            .padding(18.dp)
+-            .testTag("agent_block_download_$blockId"),
+-        verticalArrangement = Arrangement.spacedBy(12.dp)
+-    ) {
+-        Row(
+-            modifier = Modifier.fillMaxWidth(),
+-            horizontalArrangement = Arrangement.SpaceBetween,
+-            verticalAlignment = Alignment.CenterVertically
+-        ) {
+-            Row(
+-                verticalAlignment = Alignment.CenterVertically,
+-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+-                modifier = Modifier.weight(1f)
+-            ) {
+-                Box(
+-                    modifier = Modifier
+-                        .size(42.dp)
+-                        .clip(RoundedCornerShape(14.dp))
+-                        .background(AgentColors.Surface2),
+-                    contentAlignment = Alignment.Center
+-                ) {
+-                    AgentStrokeGlyph(
+-                        type = AgentGlyphType.FILE,
+-                        modifier = Modifier.size(20.dp),
+-                        color = AgentColors.Text
+-                    )
+-                }
+-
+-                Column(modifier = Modifier.weight(1f)) {
+-                    val primaryTitle = download.effectiveTitle ?: displayFileName
+-                    val hasDistinctTitle = download.effectiveTitle != null &&
+-                        !download.effectiveTitle.equals(displayFileName, ignoreCase = true)
+-                    Text(
+-                        text = primaryTitle,
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 15.sp,
+-                        fontWeight = FontWeight.Bold,
+-                        color = AgentColors.Text,
+-                        maxLines = 1,
+-                        overflow = TextOverflow.Ellipsis,
+-                        modifier = Modifier.testTag("agent_download_filename_$blockId")
+-                    )
+-                    val meta = buildList {
+-                        if (hasDistinctTitle) add(displayFileName)
+-                        add(displayMimeType)
+-                        formatArtifactByteSize(download.effectiveByteSize).takeIf { it.isNotBlank() }?.let { add(it) }
+-                    }.joinToString(" · ")
+-                    Text(
+-                        text = meta,
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 12.sp,
+-                        color = AgentColors.Muted,
+-                        maxLines = 1,
+-                        overflow = TextOverflow.Ellipsis,
+-                        modifier = Modifier.testTag("agent_download_meta_$blockId")
+-                    )
+-                }
+-            }
+-
+-            AgentPillBadge(text = badgeFormat)
+-        }
+-
+-        if (!download.description.isNullOrBlank()) {
+-            Text(
+-                text = download.description,
+-                fontFamily = AgentInterFontFamily,
+-                fontSize = 13.sp,
+-                lineHeight = 18.sp,
+-                color = AgentColors.SubtleText
+-            )
+-        }
+-
+-        if (!statusMessage.isNullOrBlank()) {
+-            Text(
+-                text = statusMessage!!,
+-                fontFamily = AgentInterFontFamily,
+-                fontSize = 12.sp,
+-                color = AgentColors.Positive,
+-                modifier = Modifier.testTag("agent_download_status_$blockId")
+-            )
+-        }
++    val isPreparingDownload = download.artifactId.isNullOrBlank() &&
++        download.effectiveDownloadUrl.isNullOrBlank() &&
++        download.content.isNullOrBlank()
+ 
+-        val isPreparingDownload = download.artifactId.isNullOrBlank() &&
+-            download.effectiveDownloadUrl.isNullOrBlank() &&
+-            download.content.isNullOrBlank()
++    val startDownload: () -> Unit = {
++        if (!isDownloading) {
+ 
+-        if (isPreparingDownload) {
+-            Box(
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .height(44.dp)
+-                    .clip(RoundedCornerShape(22.dp))
+-                    .background(AgentColors.Surface2)
+-                    .border(1.dp, AgentColors.Surface3, RoundedCornerShape(22.dp))
+-                    .testTag("agent_download_preparing_$blockId"),
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Text(
+-                    text = "Preparing...",
+-                    fontFamily = AgentInterFontFamily,
+-                    fontSize = 14.sp,
+-                    fontWeight = FontWeight.Medium,
+-                    color = AgentColors.Muted
+-                )
+-            }
+-        } else {
+-            Box(
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .height(44.dp)
+-                    .clip(RoundedCornerShape(22.dp))
+-                    .background(AgentColors.Text)
+-                    .testTag("agent_download_button_$blockId")
+-                    .clickable(enabled = !isDownloading) {
+                         isDownloading = true
+                         statusMessage = "Downloading..."
+                         scope.launch {
+@@ -1432,19 +1182,31 @@ fun AgentDownloadCard(
+                                 }
+                             }
+                         }
+-                    },
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Text(
+-                    text = if (isDownloading) "Downloading..." else "Download",
+-                    fontFamily = AgentInterFontFamily,
+-                    fontSize = 14.sp,
+-                    fontWeight = FontWeight.Bold,
+-                    color = AgentColors.InvertedText
+-                )
+-            }
+         }
+     }
++
++    AgentArtifactRowCard(
++        rootTag = "agent_block_download_$blockId",
++        openTag = "agent_download_open_$blockId",
++        downloadTag = "agent_download_button_$blockId",
++        preparingTag = "agent_download_preparing_$blockId",
++        title = download.effectiveTitle ?: displayFileName,
++        format = badgeFormat,
++        sizeText = formatArtifactByteSize(download.effectiveByteSize).takeIf { it.isNotBlank() },
++        statusMessage = statusMessage,
++        isPreparing = isPreparingDownload,
++        isBusy = isDownloading,
++        onOpen = if (canOpenInViewer) {
++            {
++                onOpenArtifactViewer?.invoke(
++                    AgentArtifactViewerTarget.fromDownload(download, threadId)
++                )
++            }
++        } else {
++            null
++        },
++        onDownload = if (!isPreparingDownload) startDownload else null
++    )
+ }
+ 
+ // ============================================================================
+diff --git a/app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt b/app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt
+index fa24e9f..ecdb839 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt
+@@ -1486,6 +1486,8 @@ fun AgentV2DiagramBlock(
+         diagram.nodes.any { it.effectiveGroup != null || it.x != null || it.y != null } ||
+         diagram.expandable == true
+ 
++    val useFlowStack = diagram.nodes.size <= 10 && diagram.groups.isEmpty()
++
+     val selectedNode = diagram.nodes.firstOrNull { it.id == selectedNodeId } ?: diagram.nodes.first()
+     val connectedIncoming = remember(selectedNode.id, diagram.edges, diagram.nodes) {
+         diagram.edges.filter { it.to == selectedNode.id }.mapNotNull { e ->
+@@ -1556,7 +1558,46 @@ fun AgentV2DiagramBlock(
+             }
+         }
+ 
+-        if (isMultiLayerCanvas) {
++        if (useFlowStack) {
++            // Clean stacked flow (boxes + arrows) for ordinary diagrams.
++            AgentDiagramFlowStack(
++                blockId = blockId,
++                diagram = diagram,
++                selectedNodeId = selectedNode.id,
++                onSelectNode = { clickedId -> selectedNodeId = clickedId }
++            )
++            Row(
++                modifier = Modifier.fillMaxWidth(),
++                horizontalArrangement = Arrangement.SpaceBetween,
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Text(
++                    text = selectedNode.effectiveDescription ?: selectedNode.effectiveLabel,
++                    fontFamily = AgentInterFontFamily,
++                    fontSize = 12.sp,
++                    color = AgentColors.Muted,
++                    modifier = Modifier.weight(1f).padding(end = 12.dp),
++                    maxLines = 2,
++                    overflow = TextOverflow.Ellipsis
++                )
++                Box(
++                    modifier = Modifier
++                        .clip(RoundedCornerShape(999.dp))
++                        .background(AgentColors.Surface2)
++                        .testTag("agent_diagram_expand_button_$blockId")
++                        .clickable { isExpandedSheetOpen = true }
++                        .padding(horizontal = 12.dp, vertical = 6.dp)
++                ) {
++                    Text(
++                        text = "Expand",
++                        fontFamily = AgentInterFontFamily,
++                        fontSize = 12.sp,
++                        fontWeight = FontWeight.SemiBold,
++                        color = AgentColors.Text
++                    )
++                }
++            }
++        } else if (isMultiLayerCanvas) {
+             // Inline Scaled Layered Canvas Preview (matches Screenshot_20261122-182340 & 182347)
+             DiagramInlineLayeredPreview(
+                 blockId = blockId,
+diff --git a/app/src/test/java/com/example/agent/AgentRenderUiLogicTest.kt b/app/src/test/java/com/example/agent/AgentRenderUiLogicTest.kt
+new file mode 100644
+index 0000000..f4261d5
+--- /dev/null
++++ b/app/src/test/java/com/example/agent/AgentRenderUiLogicTest.kt
+@@ -0,0 +1,74 @@
++package com.example.agent
++
++import com.example.agent.model.AgentDiagramEdge
++import com.example.agent.model.AgentDiagramNode
++import com.example.agent.ui.agentTableColumnWidths
++import com.example.agent.ui.computeDiagramLayers
++import com.example.agent.ui.diagramAccentFor
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class AgentRenderUiLogicTest {
++    private fun node(id: String, category: String? = null, status: String? = null) =
++        AgentDiagramNode(id = id, text = id, category = category, status = status)
++
++    private fun edge(from: String, to: String, label: String? = null, relation: String? = null) =
++        AgentDiagramEdge(from = from, to = to, label = label, relation = relation)
++
++    @Test
++    fun linearFlowBecomesOneNodePerLayer() {
++        val layers = computeDiagramLayers(
++            listOf(node("a"), node("b"), node("c")),
++            listOf(edge("a", "b"), edge("b", "c"))
++        )
++        assertEquals(listOf(listOf("a"), listOf("b"), listOf("c")), layers.map { l -> l.map { it.id } })
++    }
++
++    @Test
++    fun branchesShareALayer() {
++        val layers = computeDiagramLayers(
++            listOf(node("start"), node("yes"), node("no"), node("end")),
++            listOf(edge("start", "yes", "Approved"), edge("start", "no", "Declined"), edge("yes", "end"), edge("no", "end"))
++        )
++        assertEquals(listOf("yes", "no"), layers[1].map { it.id })
++        assertEquals("end", layers.last().single().id)
++    }
++
++    @Test
++    fun feedbackEdgesDoNotBreakTheOrder() {
++        val layers = computeDiagramLayers(
++            listOf(node("a"), node("b")),
++            listOf(edge("a", "b"), edge("b", "a", relation = "feedback"))
++        )
++        assertEquals(listOf(listOf("a"), listOf("b")), layers.map { l -> l.map { it.id } })
++    }
++
++    @Test
++    fun cyclesStillPlaceEveryNodeOnce() {
++        val layers = computeDiagramLayers(
++            listOf(node("a"), node("b"), node("c")),
++            listOf(edge("a", "b"), edge("b", "c"), edge("c", "b"))
++        )
++        assertEquals(3, layers.sumOf { it.size })
++    }
++
++    @Test
++    fun decisionAndFailedNodesGetDistinctColours() {
++        assertNotEquals(diagramAccentFor(node("x", category = "decision"), 0), diagramAccentFor(node("x", category = "process"), 0))
++        assertNotEquals(diagramAccentFor(node("x", status = "failed"), 0), diagramAccentFor(node("x"), 0))
++    }
++
++    @Test
++    fun tableColumnsAreClampedAndConsistent() {
++        val widths = agentTableColumnWidths(
++            headers = listOf("Id", "Description"),
++            rows = listOf(listOf("1", "A very long description that keeps going well beyond the usual width of a cell")),
++            colCount = 2
++        )
++        assertEquals(2, widths.size)
++        assertTrue(widths[0].value >= 88f)
++        assertTrue(widths[1].value <= 220f)
++    }
++}

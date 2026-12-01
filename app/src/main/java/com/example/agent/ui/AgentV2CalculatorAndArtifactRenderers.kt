@@ -987,147 +987,12 @@ fun AgentWebsiteArtifactCard(
     var downloadStatus by remember(blockId) { mutableStateOf<String?>(null) }
     var isDownloading by remember(blockId) { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(AgentColors.Surface1)
-            .padding(18.dp)
-            .testTag("agent_block_website_$blockId"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(AgentColors.Surface2),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "</>",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AgentColors.Positive
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = website.title,
-                        fontFamily = AgentInterFontFamily,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AgentColors.Text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val metaParts = buildList {
-                        add(website.effectiveEntryFileName)
-                        val count = website.effectiveFileCount
-                        add(if (count == 1) "1 file" else "$count files")
-                        formatArtifactByteSize(website.effectiveByteSize).takeIf { it.isNotBlank() }?.let { add(it) }
-                    }
-                    Text(
-                        text = metaParts.joinToString(" · "),
-                        fontFamily = AgentInterFontFamily,
-                        fontSize = 12.sp,
-                        color = AgentColors.Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            AgentPillBadge(text = "Website")
-        }
-
-        if (!website.description.isNullOrBlank()) {
-            Text(
-                text = website.description,
-                fontFamily = AgentInterFontFamily,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = AgentColors.SubtleText
-            )
-        }
-
-        if (!downloadStatus.isNullOrBlank()) {
-            Text(
-                text = downloadStatus!!,
-                fontFamily = AgentInterFontFamily,
-                fontSize = 12.sp,
-                color = AgentColors.Positive,
-                modifier = Modifier.testTag("agent_website_download_status_$blockId")
-            )
-        }
-
-        val isPreparingDownload = website.artifactId.isNullOrBlank() &&
+    val isPreparingDownload = website.artifactId.isNullOrBlank() &&
             website.previewUrl.isNullOrBlank() &&
             website.downloadUrl.isNullOrBlank()
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1.3f)
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(AgentColors.Text)
-                    .testTag("agent_website_open_preview_$blockId")
-                    .clickable { onOpenWebsitePreview(website) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Open preview",
-                    fontFamily = AgentInterFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AgentColors.InvertedText
-                )
-            }
-
-            if (isPreparingDownload) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(AgentColors.Surface2)
-                        .border(1.dp, AgentColors.Surface3, RoundedCornerShape(22.dp))
-                        .testTag("agent_website_preparing_$blockId"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Preparing...",
-                        fontFamily = AgentInterFontFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = AgentColors.Muted
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(AgentColors.Surface2)
-                        .border(1.dp, AgentColors.BorderStrong, RoundedCornerShape(22.dp))
-                        .testTag("agent_website_download_$blockId")
-                        .clickable(enabled = !isDownloading) {
+    val startDownload: () -> Unit = {
+        if (!isDownloading) {
                             isDownloading = true
                             downloadStatus = "Downloading ZIP..."
                             scope.launch {
@@ -1162,20 +1027,27 @@ fun AgentWebsiteArtifactCard(
                                     }
                                 }
                             }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (isDownloading) "Saving..." else "Download",
-                        fontFamily = AgentInterFontFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AgentColors.Text
-                    )
-                }
-            }
         }
     }
+
+    AgentArtifactRowCard(
+        rootTag = "agent_block_website_$blockId",
+        openTag = "agent_website_open_preview_$blockId",
+        downloadTag = "agent_website_download_$blockId",
+        preparingTag = "agent_website_preparing_$blockId",
+        title = website.title,
+        format = "WEBSITE",
+        sizeText = formatArtifactByteSize(website.effectiveByteSize).takeIf { it.isNotBlank() },
+        extraInfo = listOf(
+            website.effectiveEntryFileName,
+            if (website.effectiveFileCount == 1) "1 file" else "${website.effectiveFileCount} files"
+        ).joinToString(" · "),
+        statusMessage = downloadStatus,
+        isPreparing = isPreparingDownload,
+        isBusy = isDownloading,
+        onOpen = { onOpenWebsitePreview(website) },
+        onDownload = if (!isPreparingDownload) startDownload else null
+    )
 }
 
 // ============================================================================
@@ -1225,136 +1097,12 @@ fun AgentDownloadCard(
             !download.content.isNullOrBlank()
         )
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(AgentColors.Surface1)
-            .then(
-                if (canOpenInViewer) {
-                    Modifier.clickable {
-                        onOpenArtifactViewer?.invoke(
-                            AgentArtifactViewerTarget.fromDownload(download, threadId)
-                        )
-                    }
-                } else {
-                    Modifier
-                }
-            )
-            .padding(18.dp)
-            .testTag("agent_block_download_$blockId"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(AgentColors.Surface2),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AgentStrokeGlyph(
-                        type = AgentGlyphType.FILE,
-                        modifier = Modifier.size(20.dp),
-                        color = AgentColors.Text
-                    )
-                }
+    val isPreparingDownload = download.artifactId.isNullOrBlank() &&
+        download.effectiveDownloadUrl.isNullOrBlank() &&
+        download.content.isNullOrBlank()
 
-                Column(modifier = Modifier.weight(1f)) {
-                    val primaryTitle = download.effectiveTitle ?: displayFileName
-                    val hasDistinctTitle = download.effectiveTitle != null &&
-                        !download.effectiveTitle.equals(displayFileName, ignoreCase = true)
-                    Text(
-                        text = primaryTitle,
-                        fontFamily = AgentInterFontFamily,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AgentColors.Text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("agent_download_filename_$blockId")
-                    )
-                    val meta = buildList {
-                        if (hasDistinctTitle) add(displayFileName)
-                        add(displayMimeType)
-                        formatArtifactByteSize(download.effectiveByteSize).takeIf { it.isNotBlank() }?.let { add(it) }
-                    }.joinToString(" · ")
-                    Text(
-                        text = meta,
-                        fontFamily = AgentInterFontFamily,
-                        fontSize = 12.sp,
-                        color = AgentColors.Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("agent_download_meta_$blockId")
-                    )
-                }
-            }
-
-            AgentPillBadge(text = badgeFormat)
-        }
-
-        if (!download.description.isNullOrBlank()) {
-            Text(
-                text = download.description,
-                fontFamily = AgentInterFontFamily,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = AgentColors.SubtleText
-            )
-        }
-
-        if (!statusMessage.isNullOrBlank()) {
-            Text(
-                text = statusMessage!!,
-                fontFamily = AgentInterFontFamily,
-                fontSize = 12.sp,
-                color = AgentColors.Positive,
-                modifier = Modifier.testTag("agent_download_status_$blockId")
-            )
-        }
-
-        val isPreparingDownload = download.artifactId.isNullOrBlank() &&
-            download.effectiveDownloadUrl.isNullOrBlank() &&
-            download.content.isNullOrBlank()
-
-        if (isPreparingDownload) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(AgentColors.Surface2)
-                    .border(1.dp, AgentColors.Surface3, RoundedCornerShape(22.dp))
-                    .testTag("agent_download_preparing_$blockId"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Preparing...",
-                    fontFamily = AgentInterFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AgentColors.Muted
-                )
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(AgentColors.Text)
-                    .testTag("agent_download_button_$blockId")
-                    .clickable(enabled = !isDownloading) {
+    val startDownload: () -> Unit = {
+        if (!isDownloading) {
                         isDownloading = true
                         statusMessage = "Downloading..."
                         scope.launch {
@@ -1432,19 +1180,31 @@ fun AgentDownloadCard(
                                 }
                             }
                         }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (isDownloading) "Downloading..." else "Download",
-                    fontFamily = AgentInterFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AgentColors.InvertedText
-                )
-            }
         }
     }
+
+    AgentArtifactRowCard(
+        rootTag = "agent_block_download_$blockId",
+        openTag = "agent_download_open_$blockId",
+        downloadTag = "agent_download_button_$blockId",
+        preparingTag = "agent_download_preparing_$blockId",
+        title = download.effectiveTitle ?: displayFileName,
+        format = badgeFormat,
+        sizeText = formatArtifactByteSize(download.effectiveByteSize).takeIf { it.isNotBlank() },
+        statusMessage = statusMessage,
+        isPreparing = isPreparingDownload,
+        isBusy = isDownloading,
+        onOpen = if (canOpenInViewer) {
+            {
+                onOpenArtifactViewer?.invoke(
+                    AgentArtifactViewerTarget.fromDownload(download, threadId)
+                )
+            }
+        } else {
+            null
+        },
+        onDownload = if (!isPreparingDownload) startDownload else null
+    )
 }
 
 // ============================================================================

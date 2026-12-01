@@ -1486,6 +1486,8 @@ fun AgentV2DiagramBlock(
         diagram.nodes.any { it.effectiveGroup != null || it.x != null || it.y != null } ||
         diagram.expandable == true
 
+    val useFlowStack = diagram.nodes.size <= 10 && diagram.groups.isEmpty()
+
     val selectedNode = diagram.nodes.firstOrNull { it.id == selectedNodeId } ?: diagram.nodes.first()
     val connectedIncoming = remember(selectedNode.id, diagram.edges, diagram.nodes) {
         diagram.edges.filter { it.to == selectedNode.id }.mapNotNull { e ->
@@ -1556,7 +1558,46 @@ fun AgentV2DiagramBlock(
             }
         }
 
-        if (isMultiLayerCanvas) {
+        if (useFlowStack) {
+            // Clean stacked flow (boxes + arrows) for ordinary diagrams.
+            AgentDiagramFlowStack(
+                blockId = blockId,
+                diagram = diagram,
+                selectedNodeId = selectedNode.id,
+                onSelectNode = { clickedId -> selectedNodeId = clickedId }
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = selectedNode.effectiveDescription ?: selectedNode.effectiveLabel,
+                    fontFamily = AgentInterFontFamily,
+                    fontSize = 12.sp,
+                    color = AgentColors.Muted,
+                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AgentColors.Surface2)
+                        .testTag("agent_diagram_expand_button_$blockId")
+                        .clickable { isExpandedSheetOpen = true }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "Expand",
+                        fontFamily = AgentInterFontFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AgentColors.Text
+                    )
+                }
+            }
+        } else if (isMultiLayerCanvas) {
             // Inline Scaled Layered Canvas Preview (matches Screenshot_20261122-182340 & 182347)
             DiagramInlineLayeredPreview(
                 blockId = blockId,
