@@ -1543,6 +1543,8 @@ class AgentRunCoordinator(
 
         val myThreadToken = activeThreadSessionToken.get()
         val earliestConfirmed = current.messages.firstOrNull { !it.isPendingLocal }
+        val cursorBeforeSeq = current.nextHistoryCursor?.beforeSeq?.takeIf { it > 0L }
+            ?: earliestConfirmed?.seq?.takeIf { it > 0L }
         val cursorBeforeCreatedAt = current.nextHistoryCursor?.beforeCreatedAt?.takeIf { it.isNotBlank() }
             ?: earliestConfirmed?.createdAtIso?.takeIf { it.isNotBlank() }
             ?: earliestConfirmed?.let { Instant.ofEpochMilli(it.createdAt).toString() }
@@ -1550,14 +1552,15 @@ class AgentRunCoordinator(
             ?: earliestConfirmed?.serverMessageId?.takeIf { it.isNotBlank() }
             ?: earliestConfirmed?.id
 
-        if (cursorBeforeCreatedAt.isNullOrBlank() && cursorBeforeId.isNullOrBlank()) return false
+        if (cursorBeforeSeq == null && (cursorBeforeCreatedAt.isNullOrBlank() || cursorBeforeId.isNullOrBlank())) return false
 
         _state.value = _state.value.copy(isLoadingOlderMessages = true)
         val olderRes = repository.fetchThreadHistoryStatus(
             threadId = canonicalThreadId,
             limit = pageLimit,
-            beforeCreatedAt = cursorBeforeCreatedAt,
-            beforeId = cursorBeforeId
+            beforeCreatedAt = if (cursorBeforeSeq == null) cursorBeforeCreatedAt else null,
+            beforeId = if (cursorBeforeSeq == null) cursorBeforeId else null,
+            beforeSeq = cursorBeforeSeq
         )
 
         if (activeThreadSessionToken.get() != myThreadToken || _state.value.conversationId != canonicalThreadId) {
