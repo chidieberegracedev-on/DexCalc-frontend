@@ -1478,7 +1478,6 @@ fun AgentV2DiagramBlock(
     var selectedNodeId by remember(blockId, diagram.highlight) {
         mutableStateOf(diagram.highlight ?: diagram.nodes.first().id)
     }
-    var isExpandedSheetOpen by remember(blockId) { mutableStateOf(false) }
 
     val layout = remember(diagram) { computeLayeredDiagramLayout(diagram) }
     val isMultiLayerCanvas = diagram.nodes.size > 5 ||
@@ -1564,35 +1563,9 @@ fun AgentV2DiagramBlock(
                 layout = layout,
                 selectedNodeId = selectedNode.id,
                 onSelectNode = { clickedId -> selectedNodeId = clickedId },
-                onOpenExpanded = { isExpandedSheetOpen = true }
+                onOpenExpanded = {}
             )
 
-            // Full-width white pill "+ Expand" button
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(AgentColors.Text)
-                    .testTag("agent_diagram_expand_button_$blockId")
-                    .clickable { isExpandedSheetOpen = true },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AgentStrokeGlyph(
-                    type = AgentGlyphType.PLUS,
-                    modifier = Modifier.size(16.dp),
-                    color = AgentColors.InvertedText
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Expand",
-                    fontFamily = AgentInterFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AgentColors.InvertedText
-                )
-            }
         } else {
             // Compact Flow Row for 2..5 node linear flow diagrams + Expand link
             val scrollState = rememberScrollState()
@@ -1680,35 +1653,12 @@ fun AgentV2DiagramBlock(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AgentColors.Surface2)
-                        .testTag("agent_diagram_expand_button_$blockId")
-                        .clickable { isExpandedSheetOpen = true }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "Expand",
-                        fontFamily = AgentInterFontFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AgentColors.Text
-                    )
-                }
+
             }
         }
     }
 
-    if (isExpandedSheetOpen) {
-        AgentExpandedDiagramSheet(
-            blockId = blockId,
-            diagram = diagram,
-            initialSelectedNodeId = selectedNode.id,
-            onSelectNode = { selectedNodeId = it },
-            onDismiss = { isExpandedSheetOpen = false }
-        )
-    }
+
 }
 
 @Composable
