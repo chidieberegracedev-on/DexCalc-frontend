@@ -1,0 +1,6 @@
+{
+  "name": "DexCalc — Business & Financial Calculator",
+  "description": "Professional dark-mode business and financial calculator with Smart Result Engine",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

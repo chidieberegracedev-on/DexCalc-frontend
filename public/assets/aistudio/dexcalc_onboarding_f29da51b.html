@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DexCalc Onboarding</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E0E0F;--s1:#1B1B1D;--s2:#262628;--s3:#2E2E31;--tx:#F5F5F5;--mu:#8E8E93;--g:#22E07A;--am:#F5B94A;--rd:#FF6B6B;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#050506}
+body{font-family:Inter,system-ui,sans-serif;color:var(--tx);display:flex;justify-content:center}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit;background:none}
+input{font-family:inherit;color:inherit}
+.app{position:relative;width:100%;max-width:430px;height:100dvh;background:var(--bg);overflow:hidden}
+@media(min-width:500px){.app{height:min(900px,100dvh);margin:auto;border-radius:36px;border:1px solid #1d1d20}}
+svg{flex:none}.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 22px calc(18px + env(safe-area-inset-bottom,0px));transition:transform .38s cubic-bezier(.3,.8,.3,1),opacity .3s;pointer-events:none;opacity:0;overflow-y:auto;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.scr.on{transform:none;opacity:1;pointer-events:auto}.scr.r{transform:translateX(60%)}.scr.l{transform:translateX(-30%)}
+.ib{width:44px;height:44px;border-radius:22px;background:var(--s1);display:flex;align-items:center;justify-content:center;flex:none}
+.ib:active,.btn:active,.chip:active{transform:scale(.97)}
+.bar{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.logo{font-size:22px;font-weight:700;letter-spacing:-.03em}
+h1{margin:0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em}
+.sub{margin:10px 0 0;font-size:16px;line-height:1.5;color:var(--mu)}
+.sub b{color:var(--tx);font-weight:600}
+.mu{color:var(--mu)}.sm{font-size:13px}
+.head{padding-top:28px;margin-bottom:26px}
+.btn{height:60px;width:100%;border-radius:30px;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--s2)}
+.btn.p{background:var(--tx);color:var(--bg)}.btn:disabled{opacity:.35;pointer-events:none}
+.btn.o{background:none;border:1.5px solid var(--s3)}
+.btn .sp{width:20px;height:20px;border-radius:10px;border:2.5px solid rgba(0,0,0,.15);border-top-color:#000;animation:sp .8s linear infinite}
+.btn.o .sp{border-color:var(--s3);border-top-color:var(--tx)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.foot{margin-top:auto;padding-top:18px;display:flex;flex-direction:column;gap:12px}
+.fld{margin-bottom:14px}
+.in{display:flex;align-items:center;gap:12px;height:60px;padding:0 18px;border-radius:30px;background:var(--s1);border:1.5px solid transparent;transition:.2s}
+.in:focus-within{border-color:var(--s3);background:var(--s2)}
+.in.bad{border-color:var(--rd);animation:sk .35s}
+@keyframes sk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.in .i{color:var(--mu)}
+.in input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;font-size:16px}
+.in input::placeholder{color:var(--mu)}
+.in button{color:var(--mu);display:flex}
+.err{color:var(--rd);font-size:13px;margin:8px 0 0 18px;display:none}.in.bad+.err{display:block}
+.rules{display:flex;flex-direction:column;gap:8px;margin:2px 0 14px 6px}
+.rl{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mu);transition:.2s}
+.rl i{width:18px;height:18px;border-radius:9px;border:2px solid var(--s3);display:flex;align-items:center;justify-content:center;transition:.2s}
+.rl i svg{width:11px;height:11px;stroke-width:3.5;opacity:0;color:var(--bg)}
+.rl.ok{color:var(--tx)}.rl.ok i{background:var(--g);border-color:var(--g)}.rl.ok i svg{opacity:1}
+.meter{display:flex;gap:6px;margin:0 6px 12px}.meter i{flex:1;height:5px;border-radius:3px;background:var(--s2);transition:.3s}
+.or{display:flex;align-items:center;gap:14px;color:var(--mu);font-size:13px;margin:18px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--s2)}
+.lnk{color:var(--tx);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.cen{text-align:center;font-size:15px;color:var(--mu)}
+.fg{align-self:flex-end;font-size:14px;font-weight:600;margin:-4px 6px 0}
+.otp{display:flex;gap:10px;justify-content:space-between}
+.otp input{width:100%;min-width:0;height:64px;border-radius:20px;background:var(--s1);border:1.5px solid transparent;text-align:center;font-size:26px;font-weight:600;outline:0;transition:.2s}
+.otp input:focus{border-color:var(--tx);background:var(--s2)}.otp.bad input{border-color:var(--rd);animation:sk .35s}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin:auto 0;gap:14px;padding-bottom:30px}
+.ring{width:112px;height:112px;border-radius:56px;background:var(--s1);display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:10px}
+.ring svg.c{position:absolute;inset:0;width:112px;height:112px;transform:rotate(-90deg)}
+.ring .k{width:56px;height:56px;border-radius:28px;background:var(--g);color:var(--bg);display:flex;align-items:center;justify-content:center;animation:pop .5s .5s both cubic-bezier(.3,1.6,.5,1)}
+.ring .k .i{width:28px;height:28px;stroke-width:3}
+@keyframes pop{from{transform:scale(0)}}
+.draw{stroke-dasharray:316;stroke-dashoffset:316;animation:dw .9s ease-out forwards}@keyframes dw{to{stroke-dashoffset:0}}
+.mailic{width:96px;height:96px;border-radius:48px;background:var(--s1);display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.mailic .i{width:38px;height:38px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{height:48px;padding:0 20px;border-radius:24px;background:var(--s1);font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px;border:1.5px solid transparent;transition:.2s}
+.chip.on{background:var(--tx);color:var(--bg)}
+.chip .i{width:16px;height:16px;display:none;stroke-width:3}.chip.on .i{display:block}
+.lbl{font-size:13px;font-weight:500;color:var(--mu);margin:0 0 12px}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;min-height:360px}
+.vis{position:relative;height:250px}
+.vis>div{position:absolute;inset:0;opacity:0;transform:translateY(12px) scale(.98);transition:.5s;display:flex;flex-direction:column;gap:12px;justify-content:center}
+.vis>div.on{opacity:1;transform:none}
+.cd{background:var(--s1);border-radius:26px;padding:16px 18px}
+.cd b{display:block;font-size:26px;letter-spacing:-.02em;margin-top:4px}
+.pb{height:6px;border-radius:3px;background:var(--s3);margin-top:12px;overflow:hidden}.pb i{display:block;height:100%;background:var(--tx);width:80%}
+.dots{display:flex;gap:8px}.dots button{width:8px;height:8px;border-radius:4px;background:var(--s3);transition:.3s}.dots button.on{width:26px;background:var(--tx)}
+.copy{min-height:116px}
+.shim{background:linear-gradient(100deg,#6b6b70 35%,#fff 50%,#6b6b70 65%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 1.5s linear infinite}
+@keyframes sh{from{background-position:120% 0}to{background-position:-120% 0}}
+.me{align-self:flex-end;background:var(--s2);padding:12px 18px;border-radius:24px 24px 8px 24px;font-size:15px;max-width:85%}
+.sum{background:var(--s1);border-radius:28px;padding:6px 18px;width:100%;text-align:left}
+.sum div{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--s2);font-size:15px}.sum div:first-child{border:0}
+.sum .i{color:var(--g);width:18px;height:18px;stroke-width:3}
+.toast{position:absolute;z-index:20;top:calc(70px + env(safe-area-inset-top,0px));left:50%;transform:translate(-50%,-20px);background:var(--tx);color:var(--bg);font-size:13px;font-weight:600;padding:10px 16px;border-radius:20px;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;z-index:30}
+.toast.o{opacity:1;transform:translate(-50%,0)}
+.hint{font-size:12px;color:#5d5d62;text-align:center}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="bk" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="ml" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M4 8l8 6 8-6"/></symbol>
+<symbol id="lk" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/></symbol>
+<symbol id="us" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0115 0"/></symbol>
+<symbol id="ey" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="eo" viewBox="0 0 24 24"><path d="M4 4l16 16M10 6a9 9 0 012-.5c6 0 9.500 6.500 9.500 6.500a15 15 0 01-3 3.800M6.200 7.500A15 15 0 002.500 12S6 18.500 12 18.500a9 9 0 003.500-.7"/></symbol>
+<symbol id="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+<symbol id="sp" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10z"/></symbol>
+<symbol id="gg" viewBox="0 0 24 24"><path fill="#4285F4" stroke="none" d="M22 12.2c0-.7-.1-1.400-.2-2H12v3.900h5.600a4.800 4.800 0 01-2.100 3.100v2.600h3.400c2-1.800 3.100-4.500 3.100-7.600z"/><path fill="#34A853" stroke="none" d="M12 22.500c2.800 0 5.200-.9 6.900-2.500l-3.400-2.600c-.9.600-2.100 1-3.500 1-2.700 0-5-1.800-5.800-4.300H2.700v2.700A10.500 10.500 0 0012 22.500z"/><path fill="#FBBC05" stroke="none" d="M6.200 14.100a6.300 6.300 0 010-4.200V7.200H2.700a10.500 10.500 0 000 9.600z"/><path fill="#EA4335" stroke="none" d="M12 5.900c1.500 0 2.900.5 4 1.600l3-3A10.500 10.500 0 002.700 7.200l3.500 2.700C7 7.700 9.300 5.900 12 5.900z"/></symbol>
+</defs></svg>
+
+<div class="app" id="app">
+
+<!-- WELCOME -->
+<section class="scr on" id="welcome">
+ <div class="bar"><span class="logo">DexCalc</span><button class="mu" style="font-weight:600;font-size:15px" data-go="signin">Sign in</button></div>
+ <div class="stage">
+  <div class="vis" id="vis">
+   <div class="on"><div class="cd"><span class="mu sm">Salary · Oct 4</span><b>$4,828.33</b><div class="pb"><i></i></div></div>
+    <div class="cd"><span class="mu sm">Compound · 10 yrs @ 8.5%</span><b style="color:var(--g)">$59,365.38</b></div></div>
+   <div><div class="cd" style="display:flex;align-items:center;gap:16px"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#2E2E31" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="#22E07A" stroke-width="8" stroke-linecap="round" stroke-dasharray="163" stroke-dashoffset="50" transform="rotate(-90 32 32)"/></svg><div><span class="mu sm">Emergency fund</span><b style="font-size:22px">70% there</b></div></div>
+    <div class="cd" style="display:flex;align-items:center;gap:14px"><div style="width:44px;height:44px;border-radius:14px;background:var(--s2);display:flex;flex-direction:column;align-items:center;justify-content:center"><small class="mu" style="font-size:10px;font-weight:600">NOV</small><b style="font-size:16px;margin:0">24</b></div><div><b style="font-size:16px;margin:0">Quarterly tax payment</b><span class="mu sm">In 7 days · $1,240</span></div></div></div>
+   <div><div class="me">What do I owe in tax this quarter?</div><div class="cd" style="display:flex;gap:12px;align-items:center"><svg class="i" style="width:16px;height:16px;fill:#8E8E93;stroke:none"><use href="#sp"/></svg><span class="shim" style="font-size:15px;font-weight:500">Reading your Salary result…</span></div><div class="cd"><span class="mu sm">Estimated tax</span><b>$1,240.00</b></div></div>
+  </div>
+  <div class="copy"><h1 id="wh"></h1><p class="sub" id="wp"></p></div>
+  <div class="dots" id="dots"><button class="on"></button><button></button><button></button></div>
+ </div>
+ <div class="foot"><button class="btn p" data-go="signup">Create account</button><button class="btn" data-go="signin">I already have an account</button>
+ <div class="hint">By continuing you agree to our Terms and Privacy Policy</div></div>
+</section>
+
+<!-- SIGN UP -->
+<section class="scr r" id="signup">
+ <div class="bar"><button class="ib" data-back><svg class="i"><use href="#bk"/></svg></button></div>
+ <div class="head"><h1>Let’s get you<br>set up</h1><p class="sub">Free to start. Takes under a minute.</p></div>
+ <div class="fld"><div class="in"><svg class="i"><use href="#us"/></svg><input id="su-n" placeholder="Your name" autocomplete="name"></div><div class="err">Tell us what to call you</div></div>
+ <div class="fld"><div class="in"><svg class="i"><use href="#ml"/></svg><input id="su-e" type="email" placeholder="Email address" autocomplete="email"></div><div class="err">That email doesn’t look right</div></div>
+ <div class="fld" style="margin-bottom:10px"><div class="in"><svg class="i"><use href="#lk"/></svg><input id="su-p" type="password" placeholder="Create a password" autocomplete="new-password"><button type="button" data-eye><svg class="i"><use href="#ey"/></svg></button></div><div class="err">Meet all three rules below</div></div>
+ <div class="meter" id="su-m"><i></i><i></i><i></i></div>
+ <div class="rules" id="su-r"><div class="rl" data-r="len"><i><svg class="i"><use href="#ck"/></svg></i>At least 8 characters</div><div class="rl" data-r="num"><i><svg class="i"><use href="#ck"/></svg></i>One number</div><div class="rl" data-r="up"><i><svg class="i"><use href="#ck"/></svg></i>One uppercase letter</div></div>
+ <div class="foot"><button class="btn p" id="su-go">Create account</button>
+  <div class="or" style="margin:4px 0">or</div>
+  <button class="btn o" data-google="signup"><svg class="i" style="width:22px;height:22px"><use href="#gg"/></svg>Continue with Google</button>
+  <div class="cen" style="margin-top:6px">Already have an account? <button class="lnk" data-go="signin">Sign in</button></div></div>
+</section>
+
+<!-- SIGN IN -->
+<section class="scr r" id="signin">
+ <div class="bar"><button class="ib" data-back><svg class="i"><use href="#bk"/></svg></button></div>
+ <div class="head"><h1>Welcome back</h1><p class="sub">Pick up right where you left off.</p></div>
+ <div class="fld"><div class="in"><svg class="i"><use href="#ml"/></svg><input id="si-e" type="email" placeholder="Email address" autocomplete="email"></div><div class="err">Enter a valid email</div></div>
+ <div class="fld" style="margin-bottom:12px"><div class="in"><svg class="i"><use href="#lk"/></svg><input id="si-p" type="password" placeholder="Password" autocomplete="current-password"><button type="button" data-eye><svg class="i"><use href="#ey"/></svg></button></div><div class="err" id="si-pe">Enter your password</div></div>
+ <button class="fg" data-go="forgot">Forgot password?</button>
+ <div class="foot"><button class="btn p" id="si-go">Sign in</button>
+  <div class="or" style="margin:4px 0">or</div>
+  <button class="btn o" data-google="signin"><svg class="i" style="width:22px;height:22px"><use href="#gg"/></svg>Continue with Google</button>
+  <div class="cen" style="margin-top:6px">New here? <button class="lnk" data-go="signup">Create account</button></div>
+  <div class="hint">Demo: type “wrong” as the password to see the error state</div></div>
+</section>
+
+<!-- FORGOT -->
+<section class="scr r" id="forgot">
+ <div class="bar"><button class="ib" data-back><svg class="i"><use href="#bk"/></svg></button></div>
+ <div class="head"><h1>Forgot your<br>password?</h1><p class="sub">No worries. Enter your email and we’ll send you a 6-digit code to reset it.</p></div>
+ <div class="fld"><div class="in"><svg class="i"><use href="#ml"/></svg><input id="fp-e" type="email" placeholder="Email address"></div><div class="err">Enter the email you signed up with</div></div>
+ <div class="foot"><button class="btn p" id="fp-go">Send reset code</button><div class="cen">Remembered it? <button class="lnk" data-go="signin">Sign in</button></div></div>
+</section>
+
+<!-- OTP -->
+<section class="scr r" id="otp">
+ <div class="bar"><button class="ib" data-back><svg class="i"><use href="#bk"/></svg></button></div>
+ <div class="head"><div class="mailic"><svg class="i"><use href="#ml"/></svg></div><h1 id="ot-h"></h1><p class="sub" id="ot-s"></p></div>
+ <div class="otp" id="otp-b"><input inputmode="numeric" maxlength="1" autocomplete="one-time-code"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>
+ <div class="err" id="ot-e" style="display:none;margin-top:14px">That code didn’t work. Check it and try again.</div>
+ <div class="cen" style="margin-top:26px" id="rs">Resend code in 0:30</div>
+ <div class="foot"><button class="btn p" id="ot-go" disabled>Verify</button><div class="hint">Demo: any 6 digits works. 000000 shows the error state.</div></div>
+</section>
+
+<!-- NEW PASSWORD -->
+<section class="scr r" id="newpass">
+ <div class="bar"><button class="ib" data-back><svg class="i"><use href="#bk"/></svg></button></div>
+ <div class="head"><h1>Create a new<br>password</h1><p class="sub">Make it something you haven’t used before.</p></div>
+ <div class="fld" style="margin-bottom:10px"><div class="in"><svg class="i"><use href="#lk"/></svg><input id="np-p" type="password" placeholder="New password"><button type="button" data-eye><svg class="i"><use href="#ey"/></svg></button></div><div class="err">Meet all three rules below</div></div>
+ <div class="meter" id="np-m"><i></i><i></i><i></i></div>
+ <div class="rules" id="np-r"><div class="rl" data-r="len"><i><svg class="i"><use href="#ck"/></svg></i>At least 8 characters</div><div class="rl" data-r="num"><i><svg class="i"><use href="#ck"/></svg></i>One number</div><div class="rl" data-r="up"><i><svg class="i"><use href="#ck"/></svg></i>One uppercase letter</div></div>
+ <div class="fld"><div class="in"><svg class="i"><use href="#lk"/></svg><input id="np-c" type="password" placeholder="Confirm new password"><button type="button" data-eye><svg class="i"><use href="#ey"/></svg></button></div><div class="err">Passwords don’t match yet</div></div>
+ <div class="foot"><button class="btn p" id="np-go">Update password</button></div>
+</section>
+
+<!-- RESET DONE -->
+<section class="scr r" id="done">
+ <div class="hero"><div class="ring"><svg class="c" viewBox="0 0 112 112"><circle class="draw" cx="56" cy="56" r="50" fill="none" stroke="#22E07A" stroke-width="4" stroke-linecap="round"/></svg><div class="k"><svg class="i"><use href="#ck"/></svg></div></div>
+  <h1>Password updated</h1><p class="sub">You’re all set. Sign in with your new password to get back to your numbers.</p></div>
+ <div class="foot"><button class="btn p" data-go="signin" data-reset>Back to sign in</button></div>
+</section>
+
+<!-- SETUP -->
+<section class="scr r" id="setup">
+ <div class="bar"><span></span><button class="mu" style="font-weight:600;font-size:15px" id="skip">Skip</button></div>
+ <div class="head"><h1 id="st-h">What will you use<br>DexCalc for?</h1><p class="sub">Pick any that fit. We’ll put them front and center.</p></div>
+ <div class="lbl">Choose all that apply</div>
+ <div class="chips" id="chips"><button class="chip"><svg class="i"><use href="#ck"/></svg>Salary & tax</button><button class="chip"><svg class="i"><use href="#ck"/></svg>Savings goals</button><button class="chip"><svg class="i"><use href="#ck"/></svg>Loans & repayments</button><button class="chip"><svg class="i"><use href="#ck"/></svg>Invoices</button><button class="chip"><svg class="i"><use href="#ck"/></svg>Business costs</button><button class="chip"><svg class="i"><use href="#ck"/></svg>Investments</button><button class="chip"><svg class="i"><use href="#ck"/></svg>Understanding documents</button></div>
+ <div class="foot"><button class="btn p" id="st-go" disabled>Continue</button></div>
+</section>
+
+<!-- READY -->
+<section class="scr r" id="ready">
+ <div class="hero"><div class="ring"><svg class="c" viewBox="0 0 112 112"><circle class="draw" cx="56" cy="56" r="50" fill="none" stroke="#22E07A" stroke-width="4" stroke-linecap="round"/></svg><div class="k"><svg class="i"><use href="#ck"/></svg></div></div>
+  <h1 id="rd-h">You’re all set</h1><p class="sub">Your account is ready. Here’s what’s waiting inside.</p>
+  <div class="sum"><div><svg class="i"><use href="#ck"/></svg>Calculators for salary, tax and more</div><div><svg class="i"><use href="#ck"/></svg>Plans and reminders for what’s due</div><div><svg class="i"><use href="#ck"/></svg>DexCalc AI to run it all for you</div></div></div>
+ <div class="foot"><button class="btn p" id="rd-go">Open DexCalc</button></div>
+</section>
+
+<div class="toast" id="toast"></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const st={stack:['welcome'],mode:'verify',email:'',name:''};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('o');setTimeout(()=>t.classList.remove('o'),1800)};
+function go(id,back){
+ const cur=$('.scr.on'),n=$('#'+id);if(cur===n)return;
+ n.style.transition='none';n.className='scr '+(back?'l':'r');n.offsetWidth;n.style.transition='';
+ cur.className='scr '+(back?'r':'l');n.className='scr on';n.scrollTop=0;
+ if(back)st.stack.pop();else st.stack.push(id);
+ const f=n.querySelector('input');if(f&&!back&&id!=='otp'&&id!=='setup')setTimeout(()=>f.focus({preventScroll:true}),400);
+}
+const back=()=>{if(st.stack.length>1)go(st.stack[st.stack.length-2],true)};
+async function load(b,ms=1100){const h=b.innerHTML;b.innerHTML='<span class="sp"></span>';b.disabled=true;await sleep(ms);b.innerHTML=h;b.disabled=false}
+const mask=e=>e.replace(/^(.).*(@.*)$/,'$1•••••$2');
+const okMail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+const bad=(i,on=true)=>i.closest('.in').classList.toggle('bad',on);
+document.addEventListener('input',e=>{const w=e.target.closest('.in');if(w)w.classList.remove('bad')});
+
+/* nav */
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){if(g.hasAttribute('data-reset')){st.stack=['welcome']}go(g.dataset.go);return}
+ if(e.target.closest('[data-back]'))back();
+ const ey=e.target.closest('[data-eye]');if(ey){const i=ey.parentElement.querySelector('input');const s=i.type==='password';i.type=s?'text':'password';ey.innerHTML=`<svg class="i"><use href="#${s?'eo':'ey'}"/></svg>`}
+ const gg=e.target.closest('[data-google]');if(gg)google(gg);
+});
+async function google(b){await load(b,1300);if(b.dataset.google==='signup'){toast('Signed in with Google');st.name='';go('setup')}else toast('Signed in with Google · opens Home')}
+
+/* welcome carousel */
+const W=[['Know your numbers','Salary, tax, loans and interest. Every result is saved so you never redo the maths.'],['Plan what’s next','Set goals, track what’s due and get reminded before it matters.'],['Just ask DexCalc AI','Type what you need. It runs the calculators, builds the plan and explains the details.']];
+let wi=0,wt;
+function wShow(i){wi=i;$$('#vis>div').forEach((d,k)=>d.classList.toggle('on',k===i));$$('#dots button').forEach((d,k)=>d.classList.toggle('on',k===i));$('#wh').textContent=W[i][0];$('#wp').textContent=W[i][1]}
+function wRun(){clearInterval(wt);wt=setInterval(()=>wShow((wi+1)%3),3800)}
+$$('#dots button').forEach((b,k)=>b.onclick=()=>{wShow(k);wRun()});wShow(0);wRun();
+
+/* password rules */
+function rules(inp,box,meter){const v=inp.value,r={len:v.length>=8,num:/\d/.test(v),up:/[A-Z]/.test(v)};let n=0;
+ $$(box+' .rl').forEach(el=>{const ok=r[el.dataset.r];el.classList.toggle('ok',ok);if(ok)n++});
+ $$(meter+' i').forEach((b,k)=>b.style.background=k<n?(n===1?'var(--rd)':n===2?'var(--am)':'var(--g)'):'var(--s2)');return n===3}
+$('#su-p').oninput=e=>{rules(e.target,'#su-r','#su-m');bad(e.target,false)};
+$('#np-p').oninput=e=>{rules(e.target,'#np-r','#np-m');bad(e.target,false)};
+
+/* sign up */
+$('#su-go').onclick=async()=>{
+ const n=$('#su-n'),e=$('#su-e'),p=$('#su-p');let ok=true;
+ if(!n.value.trim()){bad(n);ok=false}if(!okMail(e.value)){bad(e);ok=false}if(!rules(p,'#su-r','#su-m')){bad(p);ok=false}
+ if(!ok)return;st.name=n.value.trim().split(' ')[0];st.email=e.value;st.mode='verify';
+ await load($('#su-go'));otpSetup();go('otp');
+};
+/* sign in */
+$('#si-go').onclick=async()=>{
+ const e=$('#si-e'),p=$('#si-p');let ok=true;
+ if(!okMail(e.value)){bad(e);ok=false}
+ if(!p.value){$('#si-pe').textContent='Enter your password';bad(p);ok=false}
+ if(!ok)return;await load($('#si-go'));
+ if(p.value==='wrong'){$('#si-pe').textContent='That password doesn’t match. Try again or reset it.';bad(p);return}
+ toast('Signed in · opens Home');
+};
+/* forgot */
+$('#fp-go').onclick=async()=>{const e=$('#fp-e');if(!okMail(e.value)){bad(e);return}st.email=e.value;st.mode='reset';await load($('#fp-go'));otpSetup();go('otp')};
+
+/* otp */
+const boxes=$$('#otp-b input');let tm;
+function otpSetup(){
+ boxes.forEach(b=>b.value='');$('#ot-e').style.display='none';$('#otp-b').classList.remove('bad');$('#ot-go').disabled=true;
+ const v=st.mode==='verify';
+ $('#ot-h').innerHTML=v?'Check your inbox':'Enter the<br>reset code';
+ $('#ot-s').innerHTML=`We sent a 6-digit code to <b>${mask(st.email||'you@email.com')}</b>. It expires in 10 minutes.`;
+ $('#ot-go').textContent=v?'Verify email':'Verify code';
+ let s=30;clearInterval(tm);const r=$('#rs');r.textContent='Resend code in 0:30';
+ tm=setInterval(()=>{s--;if(s>0)r.textContent='Resend code in 0:'+String(s).padStart(2,'0');else{clearInterval(tm);r.innerHTML='Didn’t get it? <button class="lnk" id="rsb">Resend code</button>';$('#rsb').onclick=()=>{toast('New code sent');otpSetup()}}},1000);
+ setTimeout(()=>boxes[0].focus(),450);
+}
+boxes.forEach((b,i)=>{
+ b.oninput=()=>{b.value=b.value.replace(/\D/g,'');$('#otp-b').classList.remove('bad');$('#ot-e').style.display='none';if(b.value&&i<5)boxes[i+1].focus();$('#ot-go').disabled=boxes.some(x=>!x.value);if(boxes.every(x=>x.value))$('#ot-go').click()};
+ b.onkeydown=e=>{if(e.key==='Backspace'&&!b.value&&i>0)boxes[i-1].focus()};
+ b.onpaste=e=>{const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);if(!t)return;e.preventDefault();boxes.forEach((x,k)=>x.value=t[k]||'');b.blur();$('#ot-go').disabled=t.length<6;if(t.length===6)$('#ot-go').click()};
+});
+$('#ot-go').onclick=async()=>{
+ if(boxes.some(x=>!x.value)||$('#ot-go').dataset.b)return;$('#ot-go').dataset.b=1;
+ const code=boxes.map(x=>x.value).join('');await load($('#ot-go'),900);delete $('#ot-go').dataset.b;
+ if(code==='000000'){$('#otp-b').classList.add('bad');$('#ot-e').style.display='block';return}
+ clearInterval(tm);go(st.mode==='verify'?'setup':'newpass');
+};
+
+/* new password */
+$('#np-go').onclick=async()=>{const p=$('#np-p'),c=$('#np-c');let ok=true;
+ if(!rules(p,'#np-r','#np-m')){bad(p);ok=false}if(!c.value||c.value!==p.value){bad(c);ok=false}
+ if(!ok)return;await load($('#np-go'));go('done')};
+
+/* setup */
+$$('#chips .chip').forEach(c=>c.onclick=()=>{c.classList.toggle('on');$('#st-go').disabled=!$('#chips .on')});
+const fin=()=>{$('#rd-h').textContent=st.name?`You’re all set, ${st.name}`:'You’re all set';go('ready')};
+$('#st-go').onclick=async()=>{await load($('#st-go'),900);fin()};$('#skip').onclick=fin;
+$('#rd-go').onclick=()=>toast('Opens Home');
+</script>
+</body></html>

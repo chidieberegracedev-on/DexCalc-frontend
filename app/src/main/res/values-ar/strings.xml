@@ -1,0 +1,362 @@
+<resources>
+    <string name="app_name">DexCalc</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_calculate">حساب</string>
+    <string name="nav_calculators">الحاسبات</string>
+    <string name="nav_plans">خطط</string>
+    <string name="nav_calendar">التقويم</string>
+    <string name="nav_more">المزيد</string>
+    <string name="nav_history">السجل</string>
+    <string name="nav_learn">تعلّم</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- General Common -->
+    <string name="search">بحث</string>
+    <string name="close">إغلاق</string>
+    <string name="cancel">إلغاء</string>
+    <string name="save">حفظ</string>
+    <string name="calculate">حساب</string>
+    <string name="calculate_results">حساب النتائج</string>
+    <string name="recalculate">إعادة الحساب</string>
+    <string name="clear">مسح</string>
+    <string name="delete">حذف</string>
+    <string name="share">مشاركة</string>
+    <string name="copy">نسخ</string>
+    <string name="copied">تم النسخ إلى الحافظة</string>
+    <string name="favorite">المفضلة</string>
+    <string name="unfavorite">إزالة من المفضلة</string>
+    <string name="back">رجوع</string>
+    <string name="select">تحديد</string>
+    <string name="done">تم</string>
+    <string name="next">التالي</string>
+    <string name="repeat">إعادة</string>
+    <string name="all">الكل</string>
+    <string name="reset">إعادة ضبط</string>
+    <string name="filter">تصفية</string>
+    <string name="overview">نظرة عامة</string>
+    <string name="results">النتائج</string>
+    <string name="details">التفاصيل</string>
+    <string name="summary">الملخص</string>
+    <string name="verified">مُعتمد</string>
+    <string name="planned">مخطط له</string>
+    <string name="roadmap">خارطة الطريق</string>
+    <string name="supported">مدعوم</string>
+    <string name="not_available_yet">غير متوفر حالياً</string>
+    <string name="learn_more">معرفة المزيد</string>
+    <string name="coming_soon">قريباً</string>
+
+    <!-- Home Screen -->
+    <string name="search_home_placeholder">البحث في 11 حاسبة، السجل، الأدلة…</string>
+    <string name="continue_calculation">متابعة الحساب</string>
+    <string name="last_used">آخر استخدام</string>
+    <string name="favorites_section">الحاسبات المفضلة</string>
+    <string name="favorites_empty">لم يتم تثبيت أي حاسبة مفضلة بعد</string>
+    <string name="recent_activity">النشاط الأخير</string>
+    <string name="view_all_history">عرض الكل</string>
+    <string name="no_recent_history">لا توجد حسابات حديثة بعد</string>
+    <string name="explore_all_tools">استكشاف جميع الحاسبات</string>
+    <string name="quick_financial_tip">نصيحة مالية</string>
+    <string name="tip_title">الفائدة المركبة الذكية</string>
+    <string name="tip_body">حتى المساهمات الشهرية المنتظمة الصغيرة تتضاعف بشكل كبير على مدار 10 إلى 20 عاماً بفضل النمو الأسي للفائدة المركبة.</string>
+    <string name="time_just_now">الآن</string>
+    <string name="time_minutes_ago">منذ %1$d د</string>
+    <string name="time_hours_ago">منذ %1$d س</string>
+    <string name="time_yesterday">أمس</string>
+    <string name="time_days_ago">منذ %1$d ي</string>
+
+    <!-- Greetings & Dynamic Subtitles -->
+    <string name="greeting_morning">صباح الخير 👋</string>
+    <string name="greeting_afternoon">مساء الخير ☀️</string>
+    <string name="greeting_evening">مساء الخير 🌆</string>
+    <string name="greeting_night">تصبح على خير 🌙</string>
+    <string name="subtitle_morning_1">ما الذي ترغب في حسابه اليوم؟</string>
+    <string name="subtitle_morning_2">راجع أرقامك وخطط للمستقبل بدقة.</string>
+    <string name="subtitle_afternoon_1">جاهز لإجراء بعض الحسابات المالية؟</string>
+    <string name="subtitle_afternoon_2">تحقق من أرباحك، العائد، أو التدفق النقدي.</string>
+    <string name="subtitle_evening_1">اختتم مراجعة أرقامك المالية لليوم.</string>
+    <string name="subtitle_evening_2">راجع وضعك المالي وخطط للغد.</string>
+    <string name="subtitle_night_1">مراجعة سريعة لأرقامك وحساباتك؟</string>
+    <string name="subtitle_night_2">خطط للغد بقرارات مالية واثقة.</string>
+
+    <!-- Calculator Categories -->
+    <string name="category_all">الكل</string>
+    <string name="category_business">أعمال</string>
+    <string name="category_personal">شخصي</string>
+    <string name="category_investing">استثمار</string>
+    <string name="cat_all">الكل</string>
+    <string name="cat_most_used">الأكثر استخداماً</string>
+    <string name="cat_business">أعمال</string>
+    <string name="cat_personal">شخصي</string>
+    <string name="cat_investing">استثمار</string>
+
+    <!-- Calculator Titles & Subtitles -->
+    <string name="calc_currency_title">محول العملات</string>
+    <string name="calc_currency_sub">أسعار الصرف المباشرة اللحظية</string>
+    <string name="calc_salary_title">حاسبة الراتب</string>
+    <string name="calc_salary_sub">صافي الدخل، الضرائب والاستقطاعات</string>
+    <string name="calc_tax_title">حاسبة الضرائب</string>
+    <string name="calc_tax_sub">محرك الشرائح الضريبية العالمية والخصومات</string>
+    <string name="calc_compound_title">الفائدة المركبة</string>
+    <string name="calc_compound_sub">نمو الاستثمار والتخطيط للثروة</string>
+    <string name="calc_mortgage_title">حاسبة التمويل العقاري</string>
+    <string name="calc_mortgage_sub">قروض المنازل، الاستهلاك الشهري و PITI</string>
+    <string name="calc_business_loan_title">القرض التجاري</string>
+    <string name="calc_business_loan_sub">الأقساط الشهرية وجدول سداد الشركات</string>
+    <string name="calc_profit_margin_title">هامش الربح</string>
+    <string name="calc_profit_margin_sub">الهامش الإجمالي والصافي ونسبة الإضافة</string>
+    <string name="calc_roi_title">حاسبة عائد الاستثمار</string>
+    <string name="calc_roi_sub">عائد الاستثمار (ROI) والعائد السنوي</string>
+    <string name="calc_break_even_title">نقطة التعادل</string>
+    <string name="calc_break_even_sub">تحليل التكاليف الثابتة والمتغيرة</string>
+    <string name="calc_discount_title">حاسبة الخصم</string>
+    <string name="calc_discount_sub">توفير التخفيضات والسعر النهائي</string>
+    <string name="calc_percentage_title">حاسبة النسبة المئوية</string>
+    <string name="calc_percentage_sub">النسب، الفروقات والتغيرات</string>
+
+    <!-- Tags -->
+    <string name="tag_realtime">أسعار مباشرة</string>
+    <string name="tag_popular">شائع</string>
+    <string name="tag_wealth">ثروة</string>
+    <string name="tag_property">عقارات</string>
+    <string name="tag_business">أعمال</string>
+    <string name="tag_retail">تجزئة</string>
+    <string name="tag_essential">أساسي</string>
+    <string name="tag_most_popular">الأكثر شعبية</string>
+    <string name="tag_realtime_fx">أسعار مباشرة</string>
+    <string name="tag_tax_reform">قواعد 2026</string>
+    <string name="tag_commercial">تجاري</string>
+    <string name="tag_fast">سريع</string>
+    <string name="tag_piti_ready">جاهز لـ PITI</string>
+    <string name="tag_b2b">مبيعات وشركات</string>
+
+    <!-- Calculators Grid Screen -->
+    <string name="calculators_grid_title">الحاسبات</string>
+    <string name="calculators_grid_subtitle">أدوات التخطيط المالي والتجاري والشخصي</string>
+    <string name="search_calculators_placeholder">البحث في 11 حاسبة…</string>
+    <string name="pinned_favorites_title">المفضلة المثبتة</string>
+    <string name="pinned_favorites">المفضلة المثبتة</string>
+    <string name="no_pinned_favorites">اضغط على النجمة بجوار أي حاسبة لتثبيتها هنا</string>
+    <string name="all_calculators_title">جميع الحاسبات</string>
+    <string name="no_calculators_match">لا توجد حاسبات مطابقة لبحثك</string>
+
+    <!-- History Screen -->
+    <string name="history_title">سجل العمليات الحسابية</string>
+    <string name="history_subtitle">عرض وبحث وإدارة الحسابات السابقة</string>
+    <string name="history_search_placeholder">البحث في سجل العمليات…</string>
+    <string name="search_history_placeholder">البحث في سجل العمليات…</string>
+    <string name="history_selected_count">تم تحديد %1$d</string>
+    <string name="history_empty_title">لا يوجد سجل حسابات</string>
+    <string name="history_empty_desc">ستظهر حساباتك المكتملة هنا تلقائياً لسهولة مراجعتها وتصديرها.</string>
+    <string name="history_no_matching">لم يتم العثور على حسابات مطابقة</string>
+    <string name="history_clear_all">مسح الكل</string>
+    <string name="history_clear_dialog_title">مسح السجل بالكامل؟</string>
+    <string name="history_clear_dialog_desc">سيؤدي هذا إلى حذف جميع سجلات الحساب المحفوظة نهائياً من جهازك.</string>
+    <string name="history_batch_delete_title">حذف العناصر المحددة؟</string>
+    <string name="history_batch_delete_desc">هل أنت متأكد من رغبتك في حذف الحسابات المحددة؟</string>
+    <string name="history_delete_confirm_title">حذف %1$d عنصر(عناصر)؟</string>
+    <string name="history_delete_confirm_msg">هل أنت متأكد من رغبتك في إزالة العناصر المحددة من السجل؟</string>
+    <string name="date_today">اليوم</string>
+    <string name="date_yesterday">أمس</string>
+    <string name="date_this_week">في وقت سابق هذا الأسبوع</string>
+    <string name="date_older">سابقاً</string>
+    <string name="selected_count">تم تحديد %1$d</string>
+
+    <!-- Learn Screen -->
+    <string name="learn_title">مركز المعرفة المالية</string>
+    <string name="learn_subtitle">تعلم مهارات عملية في إدارة المال والأعمال</string>
+    <string name="learn_about_title">عن مركز المعرفة</string>
+    <string name="learn_about_desc">يوفر مركز معرفة DexCalc أدلة موجزة وعملية لمساعدتك على فهم التمويل الشخصي والضرائب والاستثمارات والمقاييس المالية للشركات.</string>
+    <string name="read_guide">قراءة الدليل</string>
+    <string name="key_takeaways">أهم النقاط</string>
+    <string name="practical_example">مثال عملي</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_subtitle">إدارة التفضيلات المالية وتجربة التطبيق</string>
+    <string name="section_calculation_preferences">تفضيلات الحساب</string>
+    <string name="section_app_experience">تجربة التطبيق</string>
+    <string name="section_data_management">إدارة البيانات</string>
+    <string name="section_support_feedback">الدعم والملاحظات</string>
+    <string name="section_legal_about">عن DEXCALC</string>
+
+    <!-- Settings Items -->
+    <string name="setting_default_currency">العملة الافتراضية</string>
+    <string name="setting_default_currency_sub">تُستخدم في الحسابات متعددة العملات</string>
+    <string name="setting_tax_country">الملف الضريبي للدولة</string>
+    <string name="setting_tax_country_sub">تحديد معدلات وشرائح الضرائب الافتراضية</string>
+    <string name="setting_language">اللغة</string>
+    <string name="setting_language_sub">لغة واجهة التطبيق</string>
+    <string name="setting_number_format">تنسيق الأرقام</string>
+    <string name="setting_number_format_sub">تنسيق القيم النقدية والمؤشرات</string>
+    <string name="setting_dex_keypad">لوحة أرقام Dex</string>
+    <string name="setting_dex_keypad_sub">استخدام لوحة الأرقام المدمجة لإدخال البيانات</string>
+    <string name="setting_auto_save">حفظ الحسابات تلقائياً</string>
+    <string name="setting_auto_save_sub">تخزين النتائج المكتملة في السجل المحلي تلقائياً</string>
+    <string name="setting_worked_examples">عرض أمثلة تفصيلية</string>
+    <string name="setting_worked_examples_sub">عرض الصيغ والخطوات الحسابية بالتفصيل</string>
+    <string name="setting_recommendations">عرض التوصيات المالية</string>
+    <string name="setting_recommendations_sub">نصائح واقتراحات لتحسين النتائج المالية</string>
+    <string name="setting_remember_inputs">تذكر المدخلات السابقة</string>
+    <string name="setting_remember_inputs_sub">ملء النماذج تلقائياً بالقيم الأخيرة</string>
+    <string name="setting_live_preview">معاينة النتائج المباشرة</string>
+    <string name="setting_live_preview_sub">تحديث النتائج فوراً أثناء الكتابة</string>
+    <string name="setting_in_app_ads">إعلانات التطبيق</string>
+    <string name="setting_in_app_ads_sub">عرض عروض وملاحظات الشركاء غير المزعجة</string>
+    <string name="setting_privacy_overview">البيانات والخصوصية</string>
+    <string name="setting_privacy_overview_sub">100% على جهازك. لا يلزم إنشاء حساب.</string>
+    <string name="setting_clear_history">مسح سجل العمليات الحسابية</string>
+    <string name="setting_clear_history_sub">حذف كافة الحسابات المحفوظة نهائياً</string>
+    <string name="setting_rate_app">تقييم DexCalc</string>
+    <string name="setting_rate_app_sub">شاركنا رأيك على متجر Google Play</string>
+    <string name="setting_send_feedback">إرسال ملاحظات</string>
+    <string name="setting_send_feedback_sub">أخبرنا بما يمكننا تحسينه</string>
+    <string name="setting_request_calc">طلب حاسبة جديدة</string>
+    <string name="setting_request_calc_sub">اقتراح معادلة أو أداة حساب جديدة</string>
+    <string name="setting_help_center">مركز المساعدة</string>
+    <string name="setting_help_center_sub">الأسئلة الشائعة وأدلة الاستخدام</string>
+    <string name="about_version">الإصدار</string>
+    <string name="about_developer">تطوير Dex Labs</string>
+    <string name="about_terms">شروط الخدمة</string>
+    <string name="about_privacy">سياسة الخصوصية</string>
+    <string name="about_licenses">تراخيص البرمجيات مفتوحة المصدر</string>
+    <string name="about_disclaimer">يقدم DexCalc تقديرات لأغراض إعلامية فقط. استشر مستشارين ماليين معتمدين للحصول على مشورة مهنية.</string>
+
+    <!-- DexCalc Pro -->
+    <string name="pro_title">DexCalc Pro</string>
+    <string name="pro_badge">مميز</string>
+    <string name="pro_tagline">أدوات احترافية غير محدودة للخبراء الماليين</string>
+    <string name="pro_feature_1">تصدير جداول استهلاك القروض إلى PDF و Excel</string>
+    <string name="pro_feature_2">أداة مخصصة لإنشاء صيغ الشرائح الضريبية</string>
+    <string name="pro_feature_3">مقارنة سيناريوهات متعددة وتحليل التدفق النقدي</string>
+    <string name="pro_feature_4">تجربة خالية تماماً من الإعلانات 100%</string>
+    <string name="pro_cta">الترقية إلى Pro • وصول مبكر</string>
+    <string name="pro_waitlist_title">الوصول المبكر إلى DexCalc Pro</string>
+    <string name="pro_waitlist_desc">سيتم إطلاق DexCalc Pro قريباً مع ميزات تصدير متقدمة وسيناريوهات غير محدودة ومزامنة سحابية. لقد تمت إضافتك إلى قائمة الأولوية!</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_select_currency">تحديد العملة الافتراضية</string>
+    <string name="dialog_select_tax_country">تحديد الملف الضريبي للدولة</string>
+    <string name="dialog_select_language">تحديد اللغة</string>
+    <string name="dialog_select_number_format">تحديد تنسيق الأرقام</string>
+    <string name="search_currencies_placeholder">البحث بالاسم أو رمز ISO أو المنطقة…</string>
+    <string name="search_countries_placeholder">البحث باسم الدولة أو الرمز…</string>
+    <string name="system_default">افتراضي النظام</string>
+
+    <!-- Global Search -->
+    <string name="search_global_title">البحث في DexCalc</string>
+    <string name="search_global_placeholder">البحث في الحاسبات، السجل، الأدلة…</string>
+    <string name="search_calculators_count">الحاسبات (%1$d)</string>
+    <string name="search_history_count">سجل العمليات السابقة (%1$d)</string>
+    <string name="search_learn_count">أدلة التعلم (%1$d)</string>
+    <string name="search_no_results">لم يتم العثور على نتائج لـ \'%1$s\'</string>
+
+    <!-- Smart Result & Keypad -->
+    <string name="result_card_title">ملخص النتيجة</string>
+    <string name="formula_breakdown">الصيغة ومثال توضيحي</string>
+    <string name="recommendations_title">توصية مالية</string>
+    <string name="copy_result">نسخ النتيجة</string>
+    <string name="share_result">مشاركة النتيجة</string>
+    <string name="keypad_done">تم</string>
+    <string name="keypad_next">التالي</string>
+    <string name="keypad_calc">حساب</string>
+    <string name="keypad_paste">لصق</string>
+    <string name="keypad_editing">تعديل: %1$s</string>
+    <string name="keypad_title">لوحة الأرقام المالية</string>
+    <string name="inputs_changed_warning">تم تغيير المدخلات — اضغط على حساب للتحديث</string>
+    <string name="key_breakdown">التفصيل الرئيسي</string>
+    <string name="smart_interpretation">التحليل الذكي</string>
+    <string name="suggested_recommendation">التوصية المقترحة</string>
+    <string name="how_calculated">كيف تم حساب هذا</string>
+    <string name="calculation_formula">صيغة الحساب</string>
+    <string name="calculation_methodology">منهجية الحساب</string>
+    <string name="assumptions_rules">الافتراضات والقواعد</string>
+
+    <!-- Calculator Specific Inputs -->
+    <string name="tax_regime_country">الدولة والنظام الضريبي</string>
+    <string name="gross_annual_income">إجمالي الدخل السنوي</string>
+    <string name="filing_status">الحالة الضريبية</string>
+
+    <!-- Additional Screen Strings -->
+    <string name="keypad_clear">مسح الإدخال</string>
+    <string name="dex_pad_panel_title">لوحة الأرقام Dex</string>
+    <string name="pinned_favorites_count">المفضلة (%1$d)</string>
+    <string name="continue_calc_badge">الأخيرة</string>
+    <string name="continue_calc_resume">متابعة</string>
+    <string name="primary_calculators">الحاسبات الرئيسية</string>
+    <string name="pinned_shortcuts">الاختصارات المثبتة</string>
+    <string name="manage">إدارة</string>
+    <string name="recent_calculations">الحسابات الأخيرة</string>
+    <string name="view_all">عرض الكل</string>
+    <string name="no_recent_calcs">لا توجد حسابات أخيرة</string>
+    <string name="daily_tip_badge">نصيحة احترافية</string>
+    <string name="daily_tip_text">راقب هوامش ربحك وتأثير الفائدة المركبة لبناء ثروة تجارية طويلة الأمد.</string>
+    <string name="quick_shortcut">اختصار سريع</string>
+    <string name="time_min_ago">منذ %1$d دقيقة</string>
+
+    <!-- Settings Additional Strings -->
+    <string name="settings_sec_calc_prefs">تفضيلات الحساب</string>
+    <string name="setting_tax_profile">الملف الضريبي للدولة</string>
+    <string name="setting_tax_profile_sub">يحدد الشرائح والقواعد الضريبية الافتراضية</string>
+    <string name="setting_autosave">حفظ الحسابات تلقائياً</string>
+    <string name="setting_autosave_sub">تخزين النتائج تلقائياً في السجل</string>
+    <string name="setting_examples">عرض أمثلة توضيحية</string>
+    <string name="setting_examples_sub">عرض الخطوات والمعادلات بالتفصيل</string>
+    <string name="setting_tips">عرض التوصيات</string>
+    <string name="setting_tips_sub">نصائح ورؤى مالية ذكية</string>
+    <string name="setting_ads">إعلانات التطبيق</string>
+    <string name="setting_ads_sub">عرض ملاحظات شركاء غير مزعجة</string>
+    <string name="settings_sec_pro">DEXCALC PRO</string>
+    <string name="settings_sec_privacy">الخصوصية والبيانات</string>
+    <string name="setting_data_privacy">نظرة عامة على الخصوصية</string>
+    <string name="setting_data_privacy_sub">الحسابات تتم بالكامل على جهازك 100%. بدون حساب.</string>
+    <string name="setting_analytics">تحليلات مجهولة المصدر</string>
+    <string name="setting_analytics_sub">تساعد في تحسين دقة الحاسبات</string>
+    <string name="setting_crash">تقارير الأعطال</string>
+    <string name="setting_crash_sub">إرسال بيانات لتصحيح الأخطاء البرمجية</string>
+    <string name="setting_fx_refresh">تحديث أسعار العملات تلقائياً</string>
+    <string name="setting_fx_refresh_sub">تحديث أسعار الصرف بانتظام</string>
+    <string name="setting_export_history">تصدير سجل الحسابات</string>
+    <string name="setting_export_history_sub">حفظ السجل كملف CSV أو JSON</string>
+    <string name="settings_sec_support">الدعم والملاحظات</string>
+    <string name="support_rate_title">تقييم DexCalc</string>
+    <string name="support_feedback_title">إرسال ملاحظات</string>
+    <string name="support_request_title">طلب حاسبة جديدة</string>
+    <string name="support_help_title">مركز المساعدة والأسئلة الشائعة</string>
+    <string name="setting_rate">التقييم على متجر Google Play</string>
+    <string name="setting_feedback">إرسال اقتراحات مباشرة</string>
+    <string name="setting_help">الأسئلة المتكررة</string>
+    <string name="settings_sec_about">حول DEXCALC</string>
+    <string name="pro_email_placeholder">أدخل بريدك الإلكتروني</string>
+    <string name="pro_waitlist_success">أنت الآن في قائمة الوصول المبكر!</string>
+    <string name="pro_join_waitlist">الانضمام لقائمة الانتظار</string>
+    <string name="dialog_clear_history_title">مسح كل السجل؟</string>
+    <string name="dialog_clear_history_msg">سيؤدي هذا إلى حذف جميع سجلات الحسابات نهائياً من جهازك.</string>
+    <string name="dialog_clear_history_confirm">مسح الكل</string>
+    <string name="support_contact_msg">يمكنك مراسلة فريقنا على support@dexcalc.app للاستفسارات والاقتراحات.</string>
+    <string name="got_it">حسناً</string>
+    <string name="legal_leaving_title">فتح رابط خارجي</string>
+    <string name="legal_leaving_msg">أنت على وشك فتح صفحة خارجية في متصفحك الافتراضي.</string>
+    <string name="continue_label">متابعة</string>
+    <string name="pro_card_title">DexCalc Pro</string>
+    <string name="pro_card_subtitle">أدوات متطورة للمحترفين في المال والأعمال</string>
+    <string name="pro_feature_adfree">تجربة خالية من الإعلانات 100%</string>
+    <string name="pro_feature_history">سجل حسابات غير محدود</string>
+    <string name="pro_feature_pdf">تصدير جداول الإهلاك كملفات PDF و CSV</string>
+    <string name="pro_feature_tax">محرر شرائح ضريبية مخصص</string>
+    <string name="pro_feature_invest">مقارنة سيناريوهات متعددة</string>
+    <string name="pro_feature_support">دعم فني ذو أولوية</string>
+    <string name="pro_upgrade_btn">الترقية إلى Pro • وصول مبكر</string>
+    <string name="about_privacy_policy">سياسة الخصوصية</string>
+    <string name="app_tagline">محرك مالي دقيق لنظام أندرويد</string>
+    <string name="open">فتح</string>
+
+    <!-- Additional Calculator Titles & Buttons -->
+    <string name="calc_breakeven_title">نقطة التعادل</string>
+    <string name="calc_loan_title">حاسبة القروض التجارية</string>
+    <string name="calc_margin_title">حاسبة هامش الربح</string>
+    <string name="swap_currencies">تبديل العملات</string>
+    <string name="to_currency">إلى العملة</string>
+    <string name="convert_now">تحويل العملة الآن</string>
+</resources>

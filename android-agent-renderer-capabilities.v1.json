@@ -1,0 +1,1575 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dexcalc.app/schemas/android-agent-renderer-capabilities.v1.json",
+  "title": "DexCalc Android Agent Renderer Capabilities Manifest v1",
+  "description": "Complete machine-readable capability manifest and JSON Schema definitions for the DexCalc Android Agent response-rendering engine (com.example.agent.ui & com.example.agent.model).",
+  "contractVersion": "dexcalc.android.renderer.v1",
+  "schemaVersion": "1.0",
+  "androidApplicationId": "com.aistudio.dexcalc.financial",
+  "androidNamespace": "com.example",
+  "androidAppVersion": "22.0",
+  "androidVersionCode": 22,
+  "minSdk": 24,
+  "targetSdk": 36,
+  "generatedAt": "2026-11-25T05:00:00Z",
+  "responseEnvelope": {
+    "dtoClass": "com.example.agent.model.AgentStructuredResponse",
+    "resolutionOrder": [
+      "1. message.structuredResponse (pre-parsed AgentStructuredResponse on AgentMessage)",
+      "2. message.metadataJson[\"structuredResponse\" | \"structured_response\" | \"response\"] (parsed via AgentStructuredResponseParser.parse(String))",
+      "3. AgentStructuredResponseParser.fromPlainText(message.content) (safe single-paragraph fallback)"
+    ],
+    "dualKeyNamingPolicy": "Both camelCase and snake_case JSON keys are accepted at top-level, block-level, and nested payload levels via AgentStructuredResponseParser.",
+    "fields": {
+      "version": { "type": "string", "default": "1.0", "aliases": ["version"] },
+      "summaryText": { "type": "string", "required": true, "aliases": ["summaryText", "summary_text", "summary", "text", "message"] },
+      "blocks": { "type": "array", "required": false, "default": [], "aliases": ["blocks"] },
+      "citations": { "type": "array", "required": false, "default": [], "aliases": ["citations"] },
+      "pendingApprovals": { "type": "array", "required": false, "default": [], "aliases": ["pendingApprovals", "pending_approvals"] },
+      "continuationSuggestions": { "type": "array", "required": false, "default": [], "maxItemsRendered": 5, "aliases": ["continuationSuggestions", "continuation_suggestions", "continuationChips", "continuation_chips"] },
+      "isPartial": { "type": "boolean", "required": false, "default": false, "aliases": ["isPartial", "is_partial"] },
+      "partialReason": { "type": "string", "required": false, "nullable": true, "aliases": ["partialReason", "partial_reason"] }
+    },
+    "summaryDeduplicationRule": "summaryText is rendered above blocks[] ONLY when blocks.isEmpty() OR the first block is NOT a paragraph/text/markdown/p block with identical trimmed text.",
+    "inlineApprovalSecurityGate": "Any block in blocks[] with type 'approval', 'approval_card', or 'appr' is intentionally resolved to ResolvedAgentUiBlock.Ignored. Native approval cards are rendered exclusively from AgentRun.pendingApprovals[]."
+  },
+  "markdownCapabilities": {
+    "engine": "com.example.agent.ui.parseInlineMarkdown",
+    "supportedInlineConstructs": [
+      {
+        "name": "bold",
+        "syntax": "**text**",
+        "rendering": "SpanStyle(fontWeight = FontWeight.SemiBold, color = palette.textPrimary)",
+        "supported": true
+      },
+      {
+        "name": "inline_code",
+        "syntax": "`code`",
+        "rendering": "SpanStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium, color = palette.accent, background = palette.surfaceElevated)",
+        "supported": true
+      },
+      {
+        "name": "italic",
+        "syntax": "*text*",
+        "rendering": "SpanStyle(fontStyle = FontStyle.Italic)",
+        "supported": true
+      },
+      {
+        "name": "link",
+        "syntax": "[label](https://...)",
+        "rendering": "PushStringAnnotation(tag = 'URL') + SpanStyle(color = palette.accent, textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Medium); opened via LocalUriHandler on tap",
+        "supported": true
+      }
+    ],
+    "unsupportedInInlineStrings": [
+      { "construct": "Fenced code blocks (```)", "requiredAlternative": "Emit a dedicated block with type: 'code'" },
+      { "construct": "Markdown tables (| col |)", "requiredAlternative": "Emit a dedicated block with type: 'table'" },
+      { "construct": "Markdown headings (#, ##, ###)", "requiredAlternative": "Emit a dedicated block with type: 'heading' and level: 1..3" },
+      { "construct": "Markdown bullet/numbered lists (-, 1.)", "requiredAlternative": "Emit a dedicated block with type: 'list' and ordered: false|true" },
+      { "construct": "Raw HTML tags (<b>, <br>, <table>)", "requiredAlternative": "Use structured blocks or type: 'website' for full HTML preview" },
+      { "construct": "LaTeX math ($...$, $$...$$)", "requiredAlternative": "Use Unicode math symbols or type: 'code' with language: 'math'" }
+    ],
+    "streamingBehavior": "Unclosed markers (** / ` / * / [label](url) during token streaming degrade gracefully to literal text without throwing exceptions."
+  },
+  "themeTokens": {
+    "provider": "com.example.agent.ui.rememberAgentPalette",
+    "typography": {
+      "proseFontFamily": "InterFontFamily (bundled R.font.inter_regular, inter_medium, inter_semibold, inter_bold)",
+      "codeAndNumericFontFamily": "FontFamily.Monospace + fontFeatureSettings = 'tnum'"
+    },
+    "darkPalette": {
+      "surface": "#111216",
+      "surfaceElevated": "#181A20",
+      "surfaceSubtle": "#0D0E12",
+      "border": "#FFFFFF14",
+      "borderStrong": "#FFFFFF24",
+      "textPrimary": "#F3F4F6",
+      "textSecondary": "#9CA3AF",
+      "textMuted": "#6B7280",
+      "accent": "#10B981",
+      "accentSoft": "#10B98124",
+      "accentBlue": "#3B82F6",
+      "accentBlueSoft": "#3B82F624",
+      "warning": "#F59E0B",
+      "warningSoft": "#F59E0B24",
+      "danger": "#EF4444",
+      "dangerSoft": "#EF444424",
+      "userBubble": "#1E222B"
+    },
+    "lightPalette": {
+      "surface": "#FFFFFF",
+      "surfaceElevated": "#F8FAFC",
+      "surfaceSubtle": "#F1F5F9",
+      "border": "#0F172A14",
+      "borderStrong": "#0F172A24",
+      "textPrimary": "#0F172A",
+      "textSecondary": "#475569",
+      "textMuted": "#94A3B8",
+      "accent": "#059669",
+      "accentSoft": "#0596691F",
+      "accentBlue": "#2563EB",
+      "accentBlueSoft": "#2563EB1A",
+      "warning": "#D97706",
+      "warningSoft": "#D977061F",
+      "danger": "#DC2626",
+      "dangerSoft": "#DC26261F",
+      "userBubble": "#EFF6FF"
+    },
+    "chartSeriesColors": ["#10B981", "#3B82F6", "#F59E0B", "#8B5CF6", "#EC4899", "#06B6D4"]
+  },
+  "supportedCalculators": [
+    {
+      "calculatorId": "standard",
+      "aliases": ["scientific", "basic"],
+      "name": "Standard & Scientific",
+      "category": "Everyday",
+      "route": "calculator/standard",
+      "allowlistedInputKeys": ["expression"]
+    },
+    {
+      "calculatorId": "compound_interest",
+      "aliases": ["compound"],
+      "name": "Compound Interest",
+      "category": "Financial",
+      "route": "calculator/compound_interest",
+      "allowlistedInputKeys": ["principal", "monthlyContribution", "annualRate", "years", "compoundingPerYear"]
+    },
+    {
+      "calculatorId": "loan",
+      "aliases": ["business_loan"],
+      "name": "Business Loan",
+      "category": "Financial",
+      "route": "calculator/loan",
+      "allowlistedInputKeys": ["principal", "annualRate", "termMonths", "years", "extraMonthlyPayment"]
+    },
+    {
+      "calculatorId": "mortgage",
+      "aliases": [],
+      "name": "Mortgage",
+      "category": "Financial",
+      "route": "calculator/mortgage",
+      "allowlistedInputKeys": ["homePrice", "downPayment", "annualRate", "termYears", "propertyTaxAnnual", "homeInsuranceAnnual", "hoaMonthly", "pmiAnnualRate"]
+    },
+    {
+      "calculatorId": "roi",
+      "aliases": [],
+      "name": "ROI",
+      "category": "Business",
+      "route": "calculator/roi",
+      "allowlistedInputKeys": ["initialInvestment", "finalValue", "years"]
+    },
+    {
+      "calculatorId": "break_even",
+      "aliases": ["breakeven"],
+      "name": "Break-Even",
+      "category": "Business",
+      "route": "calculator/break_even",
+      "allowlistedInputKeys": ["fixedCosts", "pricePerUnit", "variableCostPerUnit"]
+    },
+    {
+      "calculatorId": "profit_margin",
+      "aliases": ["margin"],
+      "name": "Profit Margin",
+      "category": "Business",
+      "route": "calculator/profit_margin",
+      "allowlistedInputKeys": ["cost", "revenue"]
+    },
+    {
+      "calculatorId": "discount",
+      "aliases": ["tax_discount"],
+      "name": "Discount & Tax",
+      "category": "Everyday",
+      "route": "calculator/discount",
+      "allowlistedInputKeys": ["originalPrice", "discountPercent", "additionalDiscountPercent", "taxPercent"]
+    },
+    {
+      "calculatorId": "percentage",
+      "aliases": ["percent"],
+      "name": "Percentage",
+      "category": "Everyday",
+      "route": "calculator/percentage",
+      "allowlistedInputKeys": ["mode", "x", "y"]
+    },
+    {
+      "calculatorId": "date_diff",
+      "aliases": ["date"],
+      "name": "Date Calculator",
+      "category": "Everyday",
+      "route": "calculator/date_diff",
+      "allowlistedInputKeys": ["mode", "startEpochDay", "endEpochDay", "daysOffset"]
+    },
+    {
+      "calculatorId": "unit_converter",
+      "aliases": ["converter", "unit"],
+      "name": "Unit Converter",
+      "category": "Everyday",
+      "route": "calculator/unit_converter",
+      "allowlistedInputKeys": ["category", "fromUnit", "toUnit", "value"]
+    }
+  ],
+  "supportedBlockActions": [
+    {
+      "type": "open_plan",
+      "requiredFields": ["targetId (or block.planId fallback)"],
+      "behavior": "Navigates to plan_detail/{planId} or plan hub"
+    },
+    {
+      "type": "open_schedule",
+      "requiredFields": [],
+      "optionalFields": ["dateKey (epochMs or YYYY-MM-DD)", "targetId"],
+      "behavior": "Navigates to calendar screen"
+    },
+    {
+      "type": "open_calculator",
+      "requiredFields": ["calculatorId (or targetId / block.calculatorId)"],
+      "behavior": "Navigates to calculator/{calculatorId}"
+    },
+    {
+      "type": "open_saved_calculation",
+      "requiredFields": [],
+      "optionalFields": ["targetId", "calculatorId"],
+      "behavior": "Opens saved calculation or history screen"
+    },
+    {
+      "type": "copy_text",
+      "requiredFields": ["text (or block.text / block.code / block.fallbackText)"],
+      "behavior": "Copies text to Android system clipboard"
+    },
+    {
+      "type": "continue_prompt",
+      "requiredFields": ["prompt (or text / label)"],
+      "behavior": "Populates Agent chat composer input draft (does NOT auto-send)"
+    }
+  ],
+  "supportedNavigationRoutes": [
+    "home",
+    "agent",
+    "agent?prompt={prompt}",
+    "agent_Block_lab",
+    "history",
+    "favorites",
+    "settings",
+    "converter",
+    "currency",
+    "plan",
+    "plan_workspace_manage",
+    "plan_detail/{planId}",
+    "plan_compare",
+    "calendar",
+    "widget_manager",
+    "calculator/standard",
+    "calculator/compound_interest",
+    "calculator/loan",
+    "calculator/mortgage",
+    "calculator/roi",
+    "calculator/break_even",
+    "calculator/profit_margin",
+    "calculator/discount",
+    "calculator/percentage",
+    "calculator/date_diff",
+    "calculator/unit_converter"
+  ],
+  "renderers": [
+    {
+      "canonicalType": "heading",
+      "aliases": ["h"],
+      "stage": "Stage 1",
+      "category": "typography",
+      "composable": "com.example.agent.ui.AgentHeadingBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["text (or title)"],
+      "optionalFields": ["level (1..3, default 2)"],
+      "supportsInlineMarkdown": true,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "Coerces level to 1..3; falls back from text to title to fallbackText."
+    },
+    {
+      "canonicalType": "paragraph",
+      "aliases": ["text", "markdown", "p"],
+      "stage": "Stage 1",
+      "category": "typography",
+      "composable": "com.example.agent.ui.AgentParagraphBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["text (or fallbackText)"],
+      "optionalFields": ["title", "subtitle", "actions"],
+      "supportsInlineMarkdown": true,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "If text and fallbackText are blank, renders nothing."
+    },
+    {
+      "canonicalType": "list",
+      "aliases": [],
+      "stage": "Stage 1",
+      "category": "typography",
+      "composable": "com.example.agent.ui.AgentListBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["items"],
+      "optionalFields": ["ordered (boolean, default false)", "title", "actions"],
+      "supportsInlineMarkdown": true,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "If items is empty, falls back to AgentParagraphBlock if text/fallbackText is present."
+    },
+    {
+      "canonicalType": "table",
+      "aliases": [],
+      "stage": "Stage 1",
+      "category": "data_display",
+      "composable": "com.example.agent.ui.AgentTableBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentTableBlockData",
+      "requiredFields": ["table (columns[], rows[][])"],
+      "optionalFields": ["title", "subtitle", "table.caption", "table.numericColumns", "actions"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "interactions": ["Tap column header to cycle sort: Unsorted -> Ascending -> Descending (numeric-aware)"],
+      "fallbackBehavior": "Accepts structured block.table OR top-level block.columns + block.rows; falls back to fallbackText if both columns and rows are empty."
+    },
+    {
+      "canonicalType": "code",
+      "aliases": [],
+      "stage": "Stage 1",
+      "category": "code_and_math",
+      "composable": "com.example.agent.ui.AgentCodeBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["code (or text)"],
+      "optionalFields": ["language", "title", "actions"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "interactions": ["1-tap Copy button with 1800ms 'Copied' confirmation state", "Horizontal scroll for long lines"],
+      "fallbackBehavior": "Falls back from block.code to block.text to block.fallbackText."
+    },
+    {
+      "canonicalType": "citation",
+      "aliases": ["cite"],
+      "stage": "Stage 1",
+      "category": "trust_and_grounding",
+      "composable": "com.example.agent.ui.AgentCitationBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentCitationItem",
+      "requiredFields": ["citations[] (label, kind)"],
+      "optionalFields": ["title", "citations[].sourceId", "citations[].route", "citations[].url", "citations[].snippet"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Tap citation with route -> navigates via onNavigate(route)",
+        "Tap citation with kind='calculation' and sourceId -> opens saved calculation",
+        "Tap citation with kind='plan' and sourceId -> opens plan_detail/{sourceId}",
+        "Tap citation with kind='schedule' -> opens calendar",
+        "Tap citation with https:// url -> opens external browser via LocalUriHandler"
+      ],
+      "fallbackBehavior": "If citations is empty, renders nothing."
+    },
+    {
+      "canonicalType": "metrics",
+      "aliases": [],
+      "stage": "Stage 2",
+      "category": "data_display",
+      "composable": "com.example.agent.ui.AgentMetricsBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentMetricCardItem",
+      "requiredFields": ["metrics[] (label, value)"],
+      "optionalFields": ["title", "subtitle", "metrics[].delta", "metrics[].sentiment (positive|negative|neutral)", "actions"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "Chunked 2-column responsive grid; hides if metrics is empty."
+    },
+    {
+      "canonicalType": "chart",
+      "aliases": [],
+      "stage": "Stage 2 + V2 Stage 1",
+      "category": "data_visualization",
+      "composable": "com.example.agent.ui.AgentV2ChartBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt",
+      "dtoClass": "com.example.agent.model.AgentChartBlockData",
+      "requiredFields": ["chart (chartType, series[] with points[])"],
+      "optionalFields": [
+        "title",
+        "subtitle",
+        "chart.xAxisLabel",
+        "chart.yAxisLabel",
+        "chart.valuePrefix",
+        "chart.valueSuffix",
+        "chart.yMin",
+        "chart.yMax",
+        "chart.annotations[]",
+        "chart.centerLabel",
+        "chart.centerValue",
+        "chart.stacked",
+        "chart.showLegend",
+        "actions"
+      ],
+      "supportedSubTypes": ["line", "bar", "scatter", "area", "donut", "pie (alias for donut)"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Tap or horizontal drag across chart canvas to scrub x-index with crosshair & floating value readout pill",
+        "Tap legend pills on multi-series charts to toggle series visibility",
+        "Tap donut/pie segments to highlight slice and update center metric label/value"
+      ],
+      "fallbackBehavior": "Renders dashed non-crashing empty-state container when points are empty or all NaN/Infinity."
+    },
+    {
+      "canonicalType": "diagram",
+      "aliases": ["flow", "canvas", "architecture_diagram"],
+      "stage": "Stage 2 + V2 Stage 2",
+      "category": "data_visualization",
+      "composable": "com.example.agent.ui.AgentV2DiagramBlock",
+      "modalCompanionComposable": "com.example.agent.ui.AgentExpandedDiagramSheet",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt",
+      "dtoClass": "com.example.agent.model.AgentDiagramBlockData",
+      "requiredFields": ["diagram (nodes[], edges[])"],
+      "optionalFields": [
+        "title",
+        "subtitle",
+        "diagram.layout (horizontal|vertical|layered|layered_lr|layered_tb)",
+        "diagram.groups[]",
+        "diagram.nodes[].subtitle",
+        "diagram.nodes[].badge",
+        "diagram.nodes[].groupId",
+        "diagram.nodes[].shape (rounded|pill|diamond|cylinder|rect)",
+        "diagram.nodes[].metadata",
+        "diagram.edges[].label",
+        "diagram.edges[].style (solid|dashed)",
+        "actions"
+      ],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Tap node in inline preview or modal to inspect node metadata & connected edges",
+        "Tap Expand icon to open AgentExpandedDiagramSheet (full pan/pinch-zoom 0.45x..2.75x, Fit button, Reset button, radar minimap)"
+      ],
+      "fallbackBehavior": "Topological Sugiyama-style layered auto-layout with cycle-breaking and deterministic barycenter ordering; shows empty state if nodes is empty."
+    },
+    {
+      "canonicalType": "options",
+      "aliases": ["opts"],
+      "stage": "Stage 3",
+      "category": "interactive_decision",
+      "composable": "com.example.agent.ui.AgentOptionsCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentOptionsBlockData",
+      "requiredFields": ["options.items[] (id, label)"],
+      "optionalFields": ["title", "subtitle", "options.prompt", "options.select (single|multi|rank)", "options.submitLabel"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "select='single': 1-tap option populates composer input draft immediately",
+        "select='multi': Toggle checkboxes + 'Apply selection (N)' button populates composer input draft",
+        "select='rank': Reorder with Up/Down arrows + 'Confirm ranking' button populates composer input draft"
+      ],
+      "fallbackBehavior": "Hides if options.items is empty."
+    },
+    {
+      "canonicalType": "draft",
+      "aliases": [],
+      "stage": "Stage 3",
+      "category": "communication_and_copy",
+      "composable": "com.example.agent.ui.AgentDraftCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentDraftBlockData",
+      "requiredFields": ["draft (body or variants[])"],
+      "optionalFields": ["title", "draft.kind (email|text|social|other)", "draft.recipient", "draft.subject", "draft.variants[] (label, subject, body)"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Variant selector pill tabs when variants.size > 1",
+        "1-tap Copy button with 1800ms 'Copied' state",
+        "1-tap Share button launching Android Intent.ACTION_SENDchooser (includes Intent.EXTRA_SUBJECT)"
+      ],
+      "fallbackBehavior": "Falls back from draft.body to block.text."
+    },
+    {
+      "canonicalType": "checklist",
+      "aliases": ["check"],
+      "stage": "Stage 3",
+      "category": "tasks_and_planning",
+      "composable": "com.example.agent.ui.AgentChecklistBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentChecklistBlockData",
+      "requiredFields": ["checklist.items[] (id, label)"],
+      "optionalFields": ["title", "checklist.planId", "checklist.persisted (boolean)", "checklist.items[].checked", "checklist.items[].dueDate", "checklist.items[].amount", "actions"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": "Conditional: requires local Room PlanRepository via onToggleChecklistItem when checklist.persisted == true and planId is non-blank; session-only when persisted == false.",
+      "interactions": [
+        "Interactive animated checkbox per item",
+        "Dynamic completion badge 'completed/total' + 'Saved to Plan' vs 'Session only' status badge"
+      ],
+      "fallbackBehavior": "When persisted=false or planId is missing, toggles session-local rememberSaveable state and displays 'Session only'."
+    },
+    {
+      "canonicalType": "recipe",
+      "aliases": [],
+      "stage": "Stage 3",
+      "category": "everyday_utility",
+      "composable": "com.example.agent.ui.AgentRecipeCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentRecipeBlockData",
+      "requiredFields": ["recipe (baseServings, ingredients[], steps[])"],
+      "optionalFields": ["title", "recipe.prepMinutes", "recipe.cookMinutes", "recipe.ingredients[].amount", "recipe.ingredients[].unit", "recipe.steps[].timerSeconds"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Interactive - / + servings stepper (1..12 servings) that proportionally scales all ingredient quantities in real time",
+        "Checkable ingredient list items and checkable instruction steps",
+        "Per-step timer pill launching Android system AlarmClock.ACTION_SET_TIMER intent"
+      ],
+      "fallbackBehavior": "Coerces baseServings to >= 1; formats scaled quantities cleanly (1/4, 1/3, 1/2, 2/3, 3/4)."
+    },
+    {
+      "canonicalType": "map",
+      "aliases": [],
+      "stage": "Stage 3",
+      "category": "location_and_itinerary",
+      "composable": "com.example.agent.ui.AgentMapCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentMapBlockData",
+      "requiredFields": ["map.Stops[] (id, name)"],
+      "optionalFields": ["title", "map.mode (markers|itinerary)", "map.regionLabel", "map.stops[].subtitle", "map.stops[].lat", "map.stops[].lng", "map.stops[].timeLabel", "map.stops[].address"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Tap any stop or open badge to launch native Android geo:lat,lng?q=... intent in Google Maps / default maps handler"
+      ],
+      "fallbackBehavior": "Uses address/name query in geo:0,0?q=... when lat/lng are omitted."
+    },
+    {
+      "canonicalType": "images",
+      "aliases": ["imgs"],
+      "stage": "Stage 4",
+      "category": "media",
+      "composable": "com.example.agent.ui.AgentImageGalleryCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentImageItem",
+      "requiredFields": ["images[] (id, url with https:// scheme)"],
+      "optionalFields": ["title", "images[].caption", "images[].sourceLabel", "images[].aspectRatio"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": true,
+      "interactions": [
+        "Tap any thumbnail in 2x2 grid to open full-screen lightbox Dialog with caption & source attribution"
+      ],
+      "fallbackBehavior": "Filters out non-https:// URLs for security; renders explicit broken-image fallback tile on network failure."
+    },
+    {
+      "canonicalType": "sports",
+      "aliases": ["score"],
+      "stage": "Stage 4",
+      "category": "live_data",
+      "composable": "com.example.agent.ui.AgentSportsCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentSportsBlockData",
+      "requiredFields": ["sports (league)"],
+      "optionalFields": ["title", "sports.asOf", "sports.providerConfigured (boolean)", "sports.games[]", "sports.standings[]"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Interactive 'Scores' and 'Standings' tab pills when both games and standings are populated"
+      ],
+      "fallbackBehavior": "Honest provider guard: renders 'Live sports feed not configured' banner when providerConfigured == false or both games and standings are empty."
+    },
+    {
+      "canonicalType": "election",
+      "aliases": ["elect"],
+      "stage": "Stage 4",
+      "category": "live_data",
+      "composable": "com.example.agent.ui.AgentElectionCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentElectionBlockData",
+      "requiredFields": ["election (raceTitle, candidates[], source, asOf)"],
+      "optionalFields": ["title", "election.region", "election.reportingPercent", "election.providerConfigured (boolean)"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "Honest provider guard: requires providerConfigured == true, non-empty candidates, and non-blank source & asOf; otherwise renders 'Verified election data feed not configured'."
+    },
+    {
+      "canonicalType": "connector",
+      "aliases": ["conn"],
+      "stage": "Stage 4",
+      "category": "app_integration",
+      "composable": "com.example.agent.ui.AgentConnectorCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentConnectorBlockData",
+      "requiredFields": ["connector (connectorId, providerName, title)"],
+      "optionalFields": ["connector.status (connected|available|unavailable)", "connector.summary", "connector.route", "connector.fields (Map<String,String>)", "connector.actionLabel"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": true,
+      "interactions": [
+        "Action button enabled ONLY when status != 'unavailable' AND route is non-blank; navigates to local app route via onNavigate(route)"
+      ],
+      "fallbackBehavior": "External unconfigured 3P connectors (status='unavailable' or blank route) render an 'UNAVAILABLE' badge and no dead action button."
+    },
+    {
+      "canonicalType": "interactive_calculator",
+      "aliases": ["interactivecalculatorblock", "calc", "calculator_widget", "interactive_calc"],
+      "stage": "Agent V2 Stage 3",
+      "category": "financial_and_math",
+      "composable": "com.example.agent.ui.AgentInteractiveCalculatorBlock",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentV2CalculatorAndArtifactRenderers.kt",
+      "dtoClass": "com.example.agent.model.AgentInteractiveCalculatorBlockData",
+      "requiredFields": ["interactiveCalculator (calculatorId, initialInputs)"],
+      "optionalFields": [
+        "title",
+        "subtitle",
+        "interactiveCalculator.mode",
+        "interactiveCalculator.editableFields[]",
+        "interactiveCalculator.sliders[] (key, label, min, max, step, prefix, suffix, decimals)",
+        "interactiveCalculator.highlightMetricKey",
+        "interactiveCalculator.showSaveToHistory (default true)",
+        "interactiveCalculator.showAttachToPlan (default true)",
+        "interactiveCalculator.showOpenFullCalculator (default true)",
+        "interactiveCalculator.planId",
+        "actions"
+      ],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": true,
+      "interactions": [
+        "Drag sliders or edit numeric text inputs to recompute all outputs synchronously in <1ms via AgentLocalCalculatorBridge (all 11 calculators supported)",
+        "Tap 'Reset' to restore initialInputs",
+        "Tap 'Open Full' to launch native calculator/{calculatorId} route",
+        "Tap 'Save to History' to persist live calculation to local Room HistoryRepository",
+        "Tap 'Attach to Plan' to attach live result to local Financial Plan"
+      ],
+      "fallbackBehavior": "Sanitizes inputs via strict per-calculator allowlist and finite bounds [-1e12, 1e12]; renders non-crashing unsupported state if calculatorId is unknown."
+    },
+    {
+      "canonicalType": "website",
+      "aliases": ["website_block", "websiteblock", "web_artifact", "html_preview"],
+      "stage": "Agent V2 Stage 4",
+      "category": "artifacts",
+      "composable": "com.example.agent.ui.AgentWebsiteArtifactCard",
+      "modalCompanionComposable": "com.example.agent.ui.AgentWebsitePreviewSheet",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentV2CalculatorAndArtifactRenderers.kt",
+      "modalSourceFile": "app/src/main/java/com/example/agent/ui/AgentWebsitePreviewSheet.kt",
+      "dtoClass": "com.example.agent.model.AgentWebsiteBlockData",
+      "requiredFields": ["website (html or files[])"],
+      "optionalFields": [
+        "title",
+        "subtitle",
+        "website.artifactId",
+        "website.css",
+        "website.js",
+        "website.files[] (path, mimeType, content, sizeBytes)",
+        "website.allowScripts (default true)",
+        "website.heightDp (default 320)",
+        "website.versionLabel",
+        "actions"
+      ],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "securitySandbox": "Isolated Android WebView: Content-Security-Policy connect-src 'none'; allowFileAccess=false; allowContentAccess=false; zero network requests permitted; no addJavascriptInterface bridge.",
+      "interactions": [
+        "Tap 'Preview' to open modal AgentWebsitePreviewSheet with live sandboxed WebView, Reload, Fullscreen toggle, and Export",
+        "Tap 'Code' to inspect syntax-highlighted HTML/CSS/JS source tabs with per-file Copy",
+        "Tap 'Save HTML' to export standalone self-contained HTML via FileProvider + Intent.ACTION_SEND"
+      ],
+      "fallbackBehavior": "Automatically strips external <script src>, <link href>, andexternal <img> tags before rendering in WebView."
+    },
+    {
+      "canonicalType": "download",
+      "aliases": ["download_block", "downloadblock", "file_download", "artifact_download"],
+      "stage": "Agent V2 Stage 4",
+      "category": "artifacts",
+      "composable": "com.example.agent.ui.AgentDownloadCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentV2CalculatorAndArtifactRenderers.kt",
+      "dtoClass": "com.example.agent.model.AgentDownloadBlockData",
+      "requiredFields": ["download (fileName, content or storagePath)"],
+      "optionalFields": [
+        "title",
+        "subtitle",
+        "download.artifactId",
+        "download.mimeType",
+        "download.encoding (utf-8|base64)",
+        "download.sizeBytes",
+        "download.sha256",
+        "download.previewSnippet",
+        "actions"
+      ],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Expandable 18-line code preview toggle",
+        "1-tap 'Save / Share' writes file to context.cacheDir/agent_artifacts/ and launches FileProvider Intent.ACTION_SEND",
+        "1-tap 'Copy' copies text content to clipboard"
+      ],
+      "fallbackBehavior": "Sanitizes file names against path traversal; supports both UTF-8 and Base64 payloads."
+    },
+    {
+      "canonicalType": "bundle",
+      "aliases": ["bundle_block", "bundleblock", "multi_file_bundle", "project_bundle"],
+      "stage": "Agent V2 Stage 4",
+      "category": "artifacts",
+      "composable": "com.example.agent.ui.AgentBundleCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentV2CalculatorAndArtifactRenderers.kt",
+      "dtoClass": "com.example.agent.model.AgentBundleBlockData",
+      "requiredFields": ["bundle (bundleName, files[])"],
+      "optionalFields": [
+        "title",
+        "subtitle",
+        "bundle.artifactId",
+        "bundle.format (zip)",
+        "bundle.readmeSnippet",
+        "bundle.totalBytes",
+        "bundle.files[] (path, mimeType, content, sizeBytes)",
+        "actions"
+      ],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "Interactive file tree inspector: tap any file row to expand inline monospace code preview & per-file Copy/Export buttons",
+        "1-tap 'Export ZIP' packages all files into a valid .zip archive via java.util.zip.ZipOutputStream and shares via FileProvider",
+        "If bundle contains an .html file, displays 'Preview App' button that opens AgentWebsitePreviewSheet"
+      ],
+      "fallbackBehavior": "Deduplicates entry names and strips '../' traversal segments when building ZIP archives."
+    },
+    {
+      "canonicalType": "calculation_card",
+      "aliases": ["calculation"],
+      "stage": "Core Domain",
+      "category": "financial_and_math",
+      "composable": "com.example.agent.ui.AgentCalculationCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["primaryValue (or text or metrics[])"],
+      "optionalFields": [
+        "title",
+        "subtitle",
+        "calculatorId",
+        "secondaryValue",
+        "expression",
+        "result",
+        "metrics[] (or breakdown[])",
+        "actions[]"
+      ],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "1-tap Copy primary value button",
+        "Block actions row (e.g. open_calculator, open_saved_calculation)"
+      ],
+      "fallbackBehavior": "Synthesizes default open_calculator action when calculatorId is provided and actions is empty."
+    },
+    {
+      "canonicalType": "plan_preview",
+      "aliases": ["plan_card"],
+      "stage": "Core Domain",
+      "category": "tasks_and_planning",
+      "composable": "com.example.agent.ui.AgentPlanPreviewCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["title (or planId)"],
+      "optionalFields": ["subtitle", "text", "planId", "primaryValue", "progress (0.0..1.0)", "metrics[]", "items[]", "actions[]"],
+      "supportsInlineMarkdown": true,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": "Conditional: requires local Room Plan database when user taps 'Open Plan' (plan_detail/{planId}).",
+      "interactions": [
+        "Animated progress bar when progress is in 0..1",
+        "Synthesizes default 'Open Plan' button when planId is present"
+      ],
+      "fallbackBehavior": "Displays up to 4 metrics and up to 5 milestone items."
+    },
+    {
+      "canonicalType": "schedule_preview",
+      "aliases": ["schedule_card"],
+      "stage": "Core Domain",
+      "category": "tasks_and_planning",
+      "composable": "com.example.agent.ui.AgentSchedulePreviewCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["title (or items[] or metrics[])"],
+      "optionalFields": ["subtitle", "text", "dateKey", "metrics[]", "items[]", "actions[]"],
+      "supportsInlineMarkdown": true,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": "Conditional: requires local Room Calendar database when user taps 'Open Calendar'.",
+      "interactions": [
+        "Synthesizes default 'Open Calendar' action button navigating to calendar route"
+      ],
+      "fallbackBehavior": "Displays metrics rows and up to 6 agenda items."
+    },
+    {
+      "canonicalType": "document_summary",
+      "aliases": [],
+      "stage": "Core Domain",
+      "category": "documents_and_attachments",
+      "composable": "com.example.agent.ui.AgentDocumentSummaryCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["title (or text or items[])"],
+      "optionalFields": ["subtitle", "text", "items[]", "metrics[]", "citations[]", "actions[]"],
+      "supportsInlineMarkdown": true,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "Combines summary prose, bullet highlights, key-value metrics, and clickable source citation chips."
+    },
+    {
+      "canonicalType": "copy_card",
+      "aliases": ["copy"],
+      "stage": "Core Domain",
+      "category": "communication_and_copy",
+      "composable": "com.example.agent.ui.AgentCopyCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["text (or code or primaryValue)"],
+      "optionalFields": ["title", "subtitle"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "interactions": [
+        "1-tap Copy button in header with 1800ms 'Copied' confirmation state"
+      ],
+      "fallbackBehavior": "Falls back from text to code to primaryValue to fallbackText."
+    },
+    {
+      "canonicalType": "partial_result",
+      "aliases": ["warning"],
+      "stage": "Core Domain",
+      "category": "status_and_alerts",
+      "composable": "com.example.agent.ui.AgentPartialResultCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["text (or fallbackText)"],
+      "optionalFields": ["title", "actions[]"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "Also rendered automatically at the bottom of a response when response.isPartial == true."
+    },
+    {
+      "canonicalType": "error_card",
+      "aliases": ["error"],
+      "stage": "Core Domain",
+      "category": "status_and_alerts",
+      "composable": "com.example.agent.ui.AgentErrorCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["text (or fallbackText)"],
+      "optionalFields": ["title"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "Delegates to AgentErrorStateCard with non-alarming dangerSoft border."
+    },
+    {
+      "canonicalType": "action_buttons",
+      "aliases": [],
+      "stage": "Core Domain",
+      "category": "navigation_and_actions",
+      "composable": "com.example.agent.ui.AgentBlockActionsRow",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentBlockAction",
+      "requiredFields": ["actions[] (type, label)"],
+      "optionalFields": ["actions[].targetId", "actions[].calculatorId", "actions[].dateKey", "actions[].text", "actions[].prompt"],
+      "supportsInlineMarkdown": false,
+      "supportsBlockActions": true,
+      "requiresAndroidOnline": "Conditional: open_plan, open_schedule, open_calculator, open_saved_calculation navigate within the Android app.",
+      "fallbackBehavior": "Unrecognized action.type values outside the 6-action allowlist are silently ignored."
+    },
+    {
+      "canonicalType": "unknown_fallback",
+      "aliases": ["*"],
+      "stage": "Core Domain",
+      "category": "fallback",
+      "composable": "com.example.agent.ui.AgentUnknownBlockFallbackView",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt",
+      "dtoClass": "com.example.agent.model.AgentUiBlock",
+      "requiredFields": ["fallbackText (or text or title)"],
+      "optionalFields": [],
+      "supportsInlineMarkdown": true,
+      "supportsBlockActions": false,
+      "requiresAndroidOnline": false,
+      "fallbackBehavior": "Invoked for any unrecognized block.type; renders fallbackText as clean muted prose or hides if blank."
+    }
+  ],
+  "envelopeLevelComponents": [
+    {
+      "componentName": "AgentApprovalCard",
+      "envelopeField": "pendingApprovals[]",
+      "composable": "com.example.agent.ui.AgentApprovalCard",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "com.example.agent.model.AgentPendingApproval",
+      "requiredFields": ["approvalId", "toolName", "title", "summary", "status"],
+      "optionalFields": ["riskLevel", "affectedEntityLabel", "previewDiff", "expiresAt"],
+      "securityConstraint": "Rendered exclusively from AgentRun.pendingApprovals[]. Never rendered from blocks[]."
+    },
+    {
+      "componentName": "AgentContinuationSuggestions",
+      "envelopeField": "continuationSuggestions[]",
+      "composable": "com.example.agent.ui.AgentContinuationSuggestions",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt",
+      "dtoClass": "kotlin.String",
+      "maxChipsRendered": 5,
+      "behavior": "Tapping a chip populates the composer input field draft via onSelectContinuation (does not auto-submit)."
+    },
+    {
+      "componentName": "AgentProgressTimeline",
+      "envelopeField": "run.progressEvents[]",
+      "composable": "com.example.agent.ui.AgentProgressTimeline",
+      "sourceFile": "app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt",
+      "dtoClass": "com.example.agent.model.AgentProgressEvent",
+      "behavior": "Single ephemeral reasoning line while run is active; collapses to 'Thought for Ns ›' summary row upon completion."
+    }
+  ],
+  "$defs": {
+    "AgentStructuredResponse": {
+      "type": "object",
+      "required": ["summaryText"],
+      "properties": {
+        "version": { "type": "string", "default": "1.0" },
+        "summaryText": { "type": "string" },
+        "blocks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentUiBlock" }
+        },
+        "citations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentCitationItem" }
+        },
+        "pendingApprovals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentPendingApproval" }
+        },
+        "continuationSuggestions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "maxItems": 5
+        },
+        "isPartial": { "type": "boolean", "default": false },
+        "partialReason": { "type": ["string", "null"] }
+      }
+    },
+    "AgentUiBlock": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "heading", "h",
+            "paragraph", "text", "markdown", "p",
+            "list",
+            "table",
+            "code",
+            "citation", "cite",
+            "metrics",
+            "chart",
+            "diagram", "flow", "canvas", "architecture_diagram",
+            "options", "opts",
+            "draft",
+            "checklist", "check",
+            "recipe",
+            "map",
+            "images", "imgs",
+            "sports", "score",
+            "election", "elect",
+            "connector", "conn",
+            "interactive_calculator", "interactivecalculatorblock", "calc", "calculator_widget", "interactive_calc",
+            "website", "website_block", "websiteblock", "web_artifact", "html_preview",
+            "download", "download_block", "downloadblock", "file_download", "artifact_download",
+            "bundle", "bundle_block", "bundleblock", "multi_file_bundle", "project_bundle",
+            "calculation_card", "calculation",
+            "plan_preview", "plan_card",
+            "schedule_preview", "schedule_card",
+            "document_summary",
+            "copy_card", "copy",
+            "partial_result", "warning",
+            "error_card", "error",
+            "action_buttons"
+          ]
+        },
+        "title": { "type": ["string", "null"] },
+        "subtitle": { "type": ["string", "null"] },
+        "text": { "type": ["string", "null"] },
+        "level": { "type": ["integer", "null"], "minimum": 1, "maximum": 3 },
+        "ordered": { "type": ["boolean", "null"] },
+        "language": { "type": ["string", "null"] },
+        "code": { "type": ["string", "null"] },
+        "calculatorId": { "type": ["string", "null"] },
+        "planId": { "type": ["string", "null"] },
+        "dateKey": { "type": ["string", "null"] },
+        "primaryValue": { "type": ["string", "null"] },
+        "secondaryValue": { "type": ["string", "null"] },
+        "progress": { "type": ["number", "null"], "minimum": 0.0, "maximum": 1.0 },
+        "metrics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentMetricItem" }
+        },
+        "metricCards": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentMetricCardItem" }
+        },
+        "items": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "table": { "$ref": "#/$defs/AgentTableBlockData" },
+        "chart": { "$ref": "#/$defs/AgentChartBlockData" },
+        "diagram": { "$ref": "#/$defs/AgentDiagramBlockData" },
+        "options": { "$ref": "#/$defs/AgentOptionsBlockData" },
+        "draft": { "$ref": "#/$defs/AgentDraftBlockData" },
+        "checklist": { "$ref": "#/$defs/AgentChecklistBlockData" },
+        "recipe": { "$ref": "#/$defs/AgentRecipeBlockData" },
+        "map": { "$ref": "#/$defs/AgentMapBlockData" },
+        "images": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentImageItem" }
+        },
+        "sports": { "$ref": "#/$defs/AgentSportsBlockData" },
+        "election": { "$ref": "#/$defs/AgentElectionBlockData" },
+        "connector": { "$ref": "#/$defs/AgentConnectorBlockData" },
+        "interactiveCalculator": { "$ref": "#/$defs/AgentInteractiveCalculatorBlockData" },
+        "website": { "$ref": "#/$defs/AgentWebsiteBlockData" },
+        "download": { "$ref": "#/$defs/AgentDownloadBlockData" },
+        "bundle": { "$ref": "#/$defs/AgentBundleBlockData" },
+        "citations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentCitationItem" }
+        },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentBlockAction" }
+        },
+        "fallbackText": { "type": ["string", "null"] }
+      }
+    },
+    "AgentMetricItem": {
+      "type": "object",
+      "required": ["label", "value"],
+      "properties": {
+        "label": { "type": "string" },
+        "value": { "type": "string" },
+        "emphasis": { "type": "boolean", "default": false }
+      }
+    },
+    "AgentMetricCardItem": {
+      "type": "object",
+      "required": ["label", "value"],
+      "properties": {
+        "label": { "type": "string" },
+        "value": { "type": "string" },
+        "delta": { "type": ["string", "null"] },
+        "sentiment": { "type": ["string", "null"], "enum": ["positive", "negative", "neutral", null] }
+      }
+    },
+    "AgentCitationItem": {
+      "type": "object",
+      "required": ["label"],
+      "properties": {
+        "label": { "type": "string" },
+        "kind": { "type": "string", "enum": ["calculation", "plan", "schedule", "attachment", "memory", "web", "source"] },
+        "sourceId": { "type": ["string", "null"] },
+        "route": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] },
+        "snippet": { "type": ["string", "null"] }
+      }
+    },
+    "AgentBlockAction": {
+      "type": "object",
+      "required": ["type", "label"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "open_plan",
+            "open_schedule",
+            "open_calculator",
+            "open_saved_calculation",
+            "copy_text",
+            "continue_prompt"
+          ]
+        },
+        "label": { "type": "string" },
+        "targetId": { "type": ["string", "null"] },
+        "calculatorId": { "type": ["string", "null"] },
+        "dateKey": { "type": ["string", "null"] },
+        "text": { "type": ["string", "null"] },
+        "prompt": { "type": ["string", "null"] }
+      }
+    },
+    "AgentTableBlockData": {
+      "type": "object",
+      "required": ["columns", "rows"],
+      "properties": {
+        "columns": { "type": "array", "items": { "type": "string" } },
+        "rows": {
+          "type": "array",
+          "items": { "type": "array", "items": { "type": "string" } }
+        },
+        "caption": { "type": ["string", "null"] },
+        "numericColumns": { "type": "array", "items": { "type": "integer" } }
+      }
+    },
+    "AgentChartBlockData": {
+      "type": "object",
+      "required": ["chartType", "series"],
+      "properties": {
+        "chartType": { "type": "string", "enum": ["line", "bar", "scatter", "area", "donut", "pie"] },
+        "title": { "type": ["string", "null"] },
+        "subtitle": { "type": ["string", "null"] },
+        "xAxisLabel": { "type": ["string", "null"] },
+        "yAxisLabel": { "type": ["string", "null"] },
+        "valuePrefix": { "type": ["string", "null"] },
+        "valueSuffix": { "type": ["string", "null"] },
+        "yMin": { "type": ["number", "null"] },
+        "yMax": { "type": ["number", "null"] },
+        "centerLabel": { "type": ["string", "null"] },
+        "centerValue": { "type": ["string", "null"] },
+        "stacked": { "type": "boolean", "default": false },
+        "showLegend": { "type": "boolean", "default": true },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "points"],
+            "properties": {
+              "name": { "type": "string" },
+              "colorHex": { "type": ["string", "null"] },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["x", "y"],
+                  "properties": {
+                    "x": { "type": "string" },
+                    "y": { "type": "number" },
+                    "xNumeric": { "type": ["number", "null"] },
+                    "label": { "type": ["string", "null"] },
+                    "colorHex": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string" },
+              "xIndex": { "type": ["integer", "null"] },
+              "yValue": { "type": ["number", "null"] },
+              "colorHex": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "AgentDiagramBlockData": {
+      "type": "object",
+      "required": ["nodes"],
+      "properties": {
+        "title": { "type": ["string", "null"] },
+        "subtitle": { "type": ["string", "null"] },
+        "layout": { "type": "string", "enum": ["horizontal", "vertical", "layered", "layered_lr", "layered_tb"], "default": "horizontal" },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "subtitle": { "type": ["string", "null"] },
+              "kind": { "type": ["string", "null"] },
+              "badge": { "type": ["string", "null"] },
+              "groupId": { "type": ["string", "null"] },
+              "shape": { "type": "string", "enum": ["rounded", "pill", "diamond", "cylinder", "rect"], "default": "rounded" },
+              "metadata": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "properties": {
+              "from": { "type": "string" },
+              "to": { "type": "string" },
+              "label": { "type": ["string", "null"] },
+              "style": { "type": "string", "enum": ["solid", "dashed"], "default": "solid" }
+            }
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "colorHex": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "AgentOptionsBlockData": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "prompt": { "type": ["string", "null"] },
+        "select": { "type": "string", "enum": ["single", "multi", "rank"], "default": "single" },
+        "submitLabel": { "type": ["string", "null"] },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "description": { "type": ["string", "null"] },
+              "badge": { "type": ["string", "null"] },
+              "recommended": { "type": "boolean", "default": false }
+            }
+          }
+        }
+      }
+    },
+    "AgentDraftBlockData": {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["email", "text", "social", "other"], "default": "text" },
+        "recipient": { "type": ["string", "null"] },
+        "subject": { "type": ["string", "null"] },
+        "body": { "type": "string" },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "body"],
+            "properties": {
+              "label": { "type": "string" },
+              "subject": { "type": ["string", "null"] },
+              "body": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "AgentChecklistBlockData": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "planId": { "type": ["string", "null"] },
+        "persisted": { "type": "boolean", "default": false },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "checked": { "type": "boolean", "default": false },
+              "dueDate": { "type": ["string", "null"] },
+              "amount": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "AgentRecipeBlockData": {
+      "type": "object",
+      "required": ["ingredients", "steps"],
+      "properties": {
+        "baseServings": { "type": "integer", "minimum": 1, "default": 2 },
+        "prepMinutes": { "type": ["integer", "null"] },
+        "cookMinutes": { "type": ["integer", "null"] },
+        "ingredients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "amount": { "type": ["number", "null"] },
+              "unit": { "type": ["string", "null"] },
+              "note": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["stepNumber", "instruction"],
+            "properties": {
+              "stepNumber": { "type": "integer" },
+              "instruction": { "type": "string" },
+              "timerSeconds": { "type": ["integer", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "AgentMapBlockData": {
+      "type": "object",
+      "required": ["stops"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["markers", "itinerary"], "default": "markers" },
+        "regionLabel": { "type": ["string", "null"] },
+        "stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "subtitle": { "type": ["string", "null"] },
+              "lat": { "type": ["number", "null"] },
+              "lng": { "type": ["number", "null"] },
+              "timeLabel": { "type": ["string", "null"] },
+              "address": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "AgentImageItem": {
+      "type": "object",
+      "required": ["id", "url"],
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string", "pattern": "^https://" },
+        "caption": { "type": ["string", "null"] },
+        "sourceLabel": { "type": ["string", "null"] },
+        "aspectRatio": { "type": "number", "default": 1.333 }
+      }
+    },
+    "AgentSportsBlockData": {
+      "type": "object",
+      "required": ["league"],
+      "properties": {
+        "league": { "type": "string" },
+        "asOf": { "type": ["string", "null"] },
+        "providerConfigured": { "type": "boolean", "default": false },
+        "games": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "homeTeam", "awayTeam", "status"],
+            "properties": {
+              "id": { "type": "string" },
+              "homeTeam": { "type": "string" },
+              "awayTeam": { "type": "string" },
+              "homeScore": { "type": ["string", "null"] },
+              "awayScore": { "type": ["string", "null"] },
+              "status": { "type": "string" },
+              "detail": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "standings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rank", "team", "record"],
+            "properties": {
+              "rank": { "type": "integer" },
+              "team": { "type": "string" },
+              "record": { "type": "string" },
+              "pointsOrPct": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "AgentElectionBlockData": {
+      "type": "object",
+      "required": ["raceTitle", "candidates"],
+      "properties": {
+        "raceTitle": { "type": "string" },
+        "region": { "type": ["string", "null"] },
+        "reportingPercent": { "type": ["number", "null"] },
+        "source": { "type": ["string", "null"] },
+        "asOf": { "type": ["string", "null"] },
+        "providerConfigured": { "type": "boolean", "default": false },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "party": { "type": ["string", "null"] },
+              "votes": { "type": ["string", "null"] },
+              "percent": { "type": ["number", "null"] },
+              "winner": { "type": "boolean", "default": false }
+            }
+          }
+        }
+      }
+    },
+    "AgentConnectorBlockData": {
+      "type": "object",
+      "required": ["connectorId", "providerName", "title"],
+      "properties": {
+        "connectorId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "status": { "type": "string", "enum": ["connected", "available", "unavailable"], "default": "available" },
+        "title": { "type": "string" },
+        "summary": { "type": ["string", "null"] },
+        "route": { "type": ["string", "null"] },
+        "fields": { "type": "object", "additionalProperties": { "type": "string" } },
+        "actionLabel": { "type": ["string", "null"] }
+      }
+    },
+    "AgentInteractiveCalculatorBlockData": {
+      "type": "object",
+      "required": ["calculatorId", "initialInputs"],
+      "properties": {
+        "calculatorId": {
+          "type": "string",
+          "enum": [
+            "standard", "scientific", "basic",
+            "compound_interest", "compound",
+            "loan", "business_loan",
+            "mortgage",
+            "roi",
+            "break_even", "breakeven",
+            "profit_margin", "margin",
+            "discount", "tax_discount",
+            "percentage", "percent",
+            "date_diff", "date",
+            "unit_converter", "converter", "unit"
+          ]
+        },
+        "title": { "type": ["string", "null"] },
+        "subtitle": { "type": ["string", "null"] },
+        "mode": { "type": ["string", "null"] },
+        "initialInputs": { "type": "object", "additionalProperties": { "type": "number" } },
+        "editableFields": { "type": "array", "items": { "type": "string" } },
+        "sliders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "label", "min", "max"],
+            "properties": {
+              "key": { "type": "string" },
+              "label": { "type": "string" },
+              "min": { "type": "number" },
+              "max": { "type": "number" },
+              "step": { "type": "number", "default": 1.0 },
+              "prefix": { "type": ["string", "null"] },
+              "suffix": { "type": ["string", "null"] },
+              "decimals": { "type": "integer", "default": 2 }
+            }
+          }
+        },
+        "highlightMetricKey": { "type": ["string", "null"] },
+        "showSaveToHistory": { "type": "boolean", "default": true },
+        "showAttachToPlan": { "type": "boolean", "default": true },
+        "showOpenFullCalculator": { "type": "boolean", "default": true },
+        "planId": { "type": ["string", "null"] }
+      }
+    },
+    "AgentWebsiteBlockData": {
+      "type": "object",
+      "properties": {
+        "artifactId": { "type": ["string", "null"] },
+        "title": { "type": "string", "default": "Web Artifact" },
+        "subtitle": { "type": ["string", "null"] },
+        "html": { "type": "string" },
+        "css": { "type": ["string", "null"] },
+        "js": { "type": ["string", "null"] },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentBundleFileEntry" }
+        },
+        "allowScripts": { "type": "boolean", "default": true },
+        "heightDp": { "type": "integer", "default": 320 },
+        "versionLabel": { "type": ["string", "null"] }
+      }
+    },
+    "AgentDownloadBlockData": {
+      "type": "object",
+      "required": ["fileName"],
+      "properties": {
+        "artifactId": { "type": ["string", "null"] },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string", "default": "text/plain" },
+        "content": { "type": ["string", "null"] },
+        "encoding": { "type": "string", "enum": ["utf-8", "base64"], "default": "utf-8" },
+        "sizeBytes": { "type": ["integer", "null"] },
+        "sha256": { "type": ["string", "null"] },
+        "storagePath": { "type": ["string", "null"] },
+        "previewSnippet": { "type": ["string", "null"] }
+      }
+    },
+    "AgentBundleBlockData": {
+      "type": "object",
+      "required": ["bundleName", "files"],
+      "properties": {
+        "artifactId": { "type": ["string", "null"] },
+        "bundleName": { "type": "string" },
+        "title": { "type": ["string", "null"] },
+        "subtitle": { "type": ["string", "null"] },
+        "format": { "type": "string", "default": "zip" },
+        "readmeSnippet": { "type": ["string", "null"] },
+        "totalBytes": { "type": ["integer", "null"] },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentBundleFileEntry" }
+        }
+      }
+    },
+    "AgentBundleFileEntry": {
+      "type": "object",
+      "required": ["path", "content"],
+      "properties": {
+        "path": { "type": "string" },
+        "mimeType": { "type": "string", "default": "text/plain" },
+        "content": { "type": "string" },
+        "sizeBytes": { "type": ["integer", "null"] }
+      }
+    },
+    "AgentPendingApproval": {
+      "type": "object",
+      "required": ["approvalId", "toolName", "title", "summary"],
+      "properties": {
+        "approvalId": { "type": "string" },
+        "runId": { "type": ["string", "null"] },
+        "toolCallId": { "type": ["string", "null"] },
+        "toolName": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "riskLevel": { "type": "string", "enum": ["high", "destructive", "medium"], "default": "high" },
+        "affectedEntityLabel": { "type": ["string", "null"] },
+        "previewDiff": { "type": ["string", "null"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "expired", "executed"], "default": "pending" },
+        "expiresAt": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

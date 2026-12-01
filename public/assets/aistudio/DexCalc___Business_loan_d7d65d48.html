@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DexCalc · Business loan</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E0E0F;--s1:#1B1B1D;--s2:#262628;--s3:#2E2E31;--tx:#F5F5F5;--mu:#8E8E93;--g:#22E07A;--am:#F5B94A;--rd:#FF6B6B;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#050506}
+body{font-family:Inter,system-ui,sans-serif;color:var(--tx);display:flex;justify-content:center}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit;background:none;padding:0;text-align:left}
+input{font-family:inherit;color:inherit;border:0;background:none;outline:0;min-width:0}
+.app{position:relative;width:100%;max-width:430px;height:100dvh;background:var(--bg);overflow:hidden}
+@media(min-width:500px){.app{height:min(900px,100dvh);margin:auto;border-radius:36px;border:1px solid #1d1d20}}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
+.top{position:sticky;top:0;z-index:5;display:flex;padding:calc(env(safe-area-inset-top,0px) + 12px) 20px 14px;background:linear-gradient(var(--bg) 55%,transparent)}
+.ib{width:44px;height:44px;border-radius:22px;background:var(--s1);display:flex;align-items:center;justify-content:center}
+.ib:active,.btn:active,.key:active{transform:scale(.96)}
+.pad{padding:0 20px 60px;transition:padding .3s}.pad.k{padding-bottom:370px}
+h1{font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em;margin:0}
+.sub{font-size:16px;line-height:1.5;color:var(--mu);margin:6px 0 20px}
+.lbl{font-size:13px;font-weight:500;color:var(--mu);margin:26px 6px 10px}
+.card{background:var(--s1);border-radius:28px;padding:18px}
+.fl{font-size:13px;font-weight:500;color:var(--mu);margin:0 4px 8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fld{margin-bottom:14px}
+.in{height:60px;border-radius:30px;background:var(--s2);border:1.5px solid transparent;display:flex;align-items:center;gap:8px;padding:0 20px;width:100%;transition:border-color .2s,background .2s}
+.in.on{background:var(--s3);border-color:#3a3a3e}
+.in i{font-style:normal;color:var(--mu);font-size:17px;font-weight:500}
+.in input{flex:1;font-size:18px;font-weight:600;width:100%}.in input::placeholder{color:#55555a;font-weight:500}
+.btn{height:60px;width:100%;border-radius:30px;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;background:var(--tx);color:var(--bg);margin-top:6px;text-align:center}
+.sp{width:20px;height:20px;border-radius:10px;border:2.5px solid rgba(14,14,15,.2);border-top-color:var(--bg);animation:rot .7s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
+.hint{display:none;font-size:13px;color:var(--am);margin:12px 6px 0}.hint.on{display:block}
+.inv{background:var(--tx);color:var(--bg);border-radius:28px;padding:20px;margin-top:18px}
+.inv.stale .big{opacity:.28}.big{transition:opacity .25s}
+.inv .cl{font-size:13px;font-weight:500;color:#55555a}
+.big{font-size:40px;font-weight:700;letter-spacing:-.03em;margin-top:6px;white-space:nowrap}.big small{font-size:18px;font-weight:600;color:#55555a;letter-spacing:0}
+.inv .m{font-size:14px;color:#55555a;margin-top:6px}
+.acts{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid #e4e4e6}
+.ab{height:40px;padding:0 14px;border-radius:20px;background:#ececee;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600}.ab .i{width:17px;height:17px}.ab.on .i{fill:var(--bg)}
+.ch{padding:18px 18px 14px}.ch .rt{display:flex;justify-content:space-between;align-items:baseline}.ch .rt span{font-size:13px;color:var(--mu);font-weight:500}.ch .rt b{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.ch .rs{font-size:13px;color:var(--mu);margin-top:4px}.ch .rs b{color:var(--tx);font-weight:600}
+.cw{position:relative;margin-top:16px;height:150px;touch-action:pan-y;cursor:crosshair}.cw svg{width:100%;height:100%;display:block}
+.vl{position:absolute;top:0;bottom:0;width:1px;background:#4a4a4f;pointer-events:none}
+.dt{position:absolute;width:12px;height:12px;border-radius:6px;background:var(--tx);border:3px solid var(--s1);margin:-6px 0 0 -6px;pointer-events:none;box-sizing:content-box}
+.ax{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-top:8px}
+.lg{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mu)}.lg span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:6px;background:var(--c)}
+.bar{display:flex;gap:3px;height:12px;margin:2px 0 16px}.bar div{border-radius:6px}
+.leg{display:flex;align-items:center;gap:10px;font-size:14px;padding:7px 0}.leg:before{content:"";width:10px;height:10px;border-radius:5px;background:var(--c)}.leg span{flex:1;color:var(--mu)}.leg b{font-weight:600}.leg em{font-style:normal;color:var(--mu);width:42px;text-align:right}
+.kvc{padding:6px 18px}.kv{display:flex;justify-content:space-between;gap:14px;padding:14px 0;font-size:15px}.kv+.kv{border-top:1px solid var(--s2)}.kv span{color:var(--mu)}.kv b{font-weight:600;text-align:right}
+.tb{padding:8px 18px}.tr{display:grid;grid-template-columns:34px 1fr 1fr 1.1fr;gap:6px;padding:11px 0;font-size:13px;text-align:right}.tr+.tr{border-top:1px solid var(--s2)}
+.tr span:first-child{text-align:left;color:var(--mu)}.tr.h{color:var(--mu);font-size:12px;font-weight:500}.tr b{font-weight:600}
+.more{width:100%;text-align:center;font-size:14px;font-weight:600;padding:14px 0 10px;border-top:1px solid var(--s2)}
+.tx p{margin:0;font-size:15px;line-height:1.55}
+.note{display:flex;gap:12px;font-size:14px;line-height:1.5;color:var(--mu);margin-top:12px;padding:0 6px}.note .i{margin-top:2px}
+.acc{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--s1);border-radius:26px;padding:18px;font-size:15px;font-weight:600;margin-top:12px}.acc .i{color:var(--mu);transition:transform .3s}.acc.on .i{transform:rotate(90deg)}
+.accb{display:none;background:var(--s1);border-radius:22px;margin-top:6px;padding:16px 18px;font-size:14px;line-height:1.6;color:var(--mu)}.accb.on{display:block}.accb b{color:var(--tx);display:block;font-weight:600;margin-bottom:6px;font-size:15px}
+.kp{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:12;background:rgba(32,32,35,.88);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.07);border-radius:32px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:10px 10px 12px;transform:translateY(125%);transition:transform .38s cubic-bezier(.3,.8,.3,1)}.kp.on{transform:none}
+.kh{display:flex;align-items:center;justify-content:space-between;padding:0 2px 8px}.kh .t{font-size:13px;font-weight:500;color:var(--mu)}.kb{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.kg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.key{height:54px;border-radius:27px;background:var(--s2);font-size:22px;font-weight:600;display:flex;align-items:center;justify-content:center;text-align:center}.key.m{background:var(--s3);font-size:14px}.key.go{background:var(--tx);color:var(--bg);grid-column:4;grid-row:3/5;height:auto;font-size:15px}
+.toast{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translate(-50%,-90px);background:var(--tx);color:var(--bg);font-size:14px;font-weight:600;padding:12px 18px;border-radius:24px;z-index:30;transition:transform .35s cubic-bezier(.3,.8,.3,1);white-space:nowrap}.toast.on{transform:translate(-50%,0)}
+.blk{animation:in .5s both}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.ln{stroke-dasharray:1;stroke-dashoffset:1;animation:dr 1.3s .2s forwards}@keyframes dr{to{stroke-dashoffset:0}}
+</style></head><body><div class="app">
+<div class="scr" id="sc"><div class="top"><button class="ib" id="back" aria-label="Back"></button></div>
+<div class="pad" id="pad"><div id="form" class="blk"></div><div id="res" class="blk"></div></div></div>
+<div class="kp" id="kp"><div class="kh"><button class="kb" id="kcol" aria-label="Hide keypad"></button><span class="t" id="kt"></span><button class="kb" id="kkb" aria-label="Standard keyboard"></button></div><div class="kg" id="kg"></div></div>
+<div class="toast" id="toast"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const IC={back:'<path d="m12 19-7-7 7-7M19 12H5"/>',star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L8 14.2 3 9.3l6.9-1z"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',share:'<path d="M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',chev:'<path d="m6 9 6 6 6-6"/>',r:'<path d="m9 18 6-6-6-6"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',del:'<path d="M21 5H9l-6 7 6 7h12zM17 9l-5 6M12 9l5 6"/>',kb:'<rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'};
+const I=n=>`<svg class="i" viewBox="0 0 24 24">${IC[n]}</svg>`;
+const num=x=>parseFloat(x)||0,fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),f0=n=>'$'+Math.round(n).toLocaleString('en-US');
+const disp=s=>{if(s==='')return'';const[a,b]=s.split('.');return(a||'0').replace(/\B(?=(\d{3})+(?!\d))/g,',')+(b!==undefined?'.'+b:'')};
+const S={v:{a:'50000',r:'8.5',y:'5'},fav:0,all:0};const snap=()=>JSON.stringify(S.v);S.shown=snap();
+const FD=[{k:'a',l:'Loan amount',pre:'$'},{k:'r',l:'Interest rate (APR)',suf:'%',half:1},{k:'y',l:'Term',suf:'years',half:1}];
+let act=null,native=0,D=null;
+function calc(){const P=num(S.v.a),i=num(S.v.r)/1200,n=Math.max(1,Math.min(600,Math.round(num(S.v.y)*12))),pmt=i?P*i/(1-Math.pow(1+i,-n)):P/n,total=pmt*n,int=total-P,Y=Math.ceil(n/12);
+ let b=P,ci=0;const bal=[P],cum=[0],yr=[];let yi=0,yp=0;
+ for(let m=1;m<=n;m++){const it=b*i,pr=pmt-it;b-=pr;ci+=it;yi+=it;yp+=pr;if(m%12===0||m===n){bal.push(Math.max(0,b));cum.push(ci);yr.push([yp,yi,Math.max(0,b)]);yi=0;yp=0}}
+ return{P,i,n,pmt,total,int,Y,bal,cum,yr,ratio:P?int/P*100:0,rate:num(S.v.r)}}
+const yrs=n=>n%12?`${n} months`:`${n/12} year${n==12?'':'s'}`;
+function form(){let h=`<h1>Business loan</h1><p class="sub">Monthly repayments, interest cost and debt service.</p><div class="card">`,half=[];const fl=()=>{if(half.length){h+=`<div class="g2">${half.join('')}</div>`;half=[]}};
+ FD.forEach(f=>{const x=`<div class="fld"><div class="fl">${f.l}</div><div class="in" data-k="${f.k}">${f.pre?`<i>${f.pre}</i>`:''}<input data-k="${f.k}" inputmode="none" autocomplete="off" placeholder="0" value="${disp(S.v[f.k])}" aria-label="${f.l}">${f.suf?`<i>${f.suf}</i>`:''}</div></div>`;if(f.half)half.push(x);else{fl();h+=x}});fl();
+ h+=`<div class="hint" id="hint">Inputs changed. Tap Calculate to update the result.</div><button class="btn" id="go">Calculate</button></div>`;$('#form').innerHTML=h}
+function results(){const d=D=calc();
+ let h=`<div class="inv" id="inv"><div class="cl">Estimated monthly repayment</div><div class="big">${fmt(d.pmt)}<small> / mo</small></div><div class="m">${fmt(d.total)} repaid over ${yrs(d.n)}</div>
+ <div class="acts"><button class="ab ${S.fav?'on':''}" id="fav">${I('star')}Favorite</button><button class="ab" id="cp">${I('copy')}Copy</button><button class="ab" id="sh">${I('share')}Share</button></div></div>
+ <div class="lbl">Where your repayment goes</div><div class="card"><div class="bar"><div style="flex:${Math.max(d.P,.0001)};background:#F5F5F5"></div><div style="flex:${Math.max(d.int,.0001)};background:#8E8E93"></div></div>
+ ${[['Principal','#F5F5F5',d.P],['Interest','#8E8E93',d.int]].map(x=>`<div class="leg" style="--c:${x[1]}"><span>${x[0]}</span><b>${fmt(x[2])}</b><em>${d.total?Math.round(x[2]/d.total*100):0}%</em></div>`).join('')}</div>
+ <div class="lbl">Balance over time</div><div class="card ch"><div class="rt"><span id="ry"></span><b id="rb"></b></div><div class="rs" id="rs"></div>
+ <div class="cw" id="cw"><svg viewBox="0 0 320 150" preserveAspectRatio="none" id="svg"></svg><div class="vl" id="vl"></div><div class="dt" id="dt"></div></div>
+ <div class="ax"><span>Start</span><span>Year ${+(d.n/24).toFixed(1)}</span><span>Year ${+(d.n/12).toFixed(1)}</span></div>
+ <div class="lg"><span style="--c:#F5F5F5">Remaining balance</span><span style="--c:#8E8E93">Interest paid so far</span></div></div>
+ <div class="lbl">Breakdown</div><div class="card kvc">${[['Loan amount',fmt(d.P)],['Interest rate (APR)',d.rate+'%'],['Term',`${yrs(d.n)} · ${d.n} payments`],['Total repayment',fmt(d.total)],['Total interest',fmt(d.int)],['Interest ratio',d.ratio.toFixed(1)+'%']].map(x=>`<div class="kv"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div>
+ <div class="lbl">Year by year</div><div class="card tb" id="tb"></div>
+ <div class="lbl">What this means</div><div class="card tx"><p>For a ${fmt(d.P)} business loan over ${yrs(d.n)} at ${d.rate}% APR, your monthly payment is ${fmt(d.pmt)}. Over the term you pay ${fmt(d.int)} in interest, which is ${d.ratio.toFixed(1)}% of what you borrowed.</p></div>
+ <div class="note">${I('info')}<span>Keep cash reserves that cover several months of repayments, so debt service never strains working capital. Lender fees are not included in this estimate.</span></div>
+ <button class="acc" id="acc">How this was calculated${I('r')}</button><div class="accb" id="accb"><b>Payment = P × i ÷ (1 − (1 + i)^−n)</b>P is the loan amount, i is the monthly rate (APR ÷ 12 = ${(d.i*100).toFixed(4)}%) and n is the number of monthly payments (${d.n}). Each payment first covers that month's interest, and the rest reduces the balance.</div>`;
+ $('#res').innerHTML=h;chart();table();stale()}
+function table(){const d=D,rows=S.all?d.Y:Math.min(5,d.Y);let h=`<div class="tr h"><span>Yr</span><span>Principal</span><span>Interest</span><span>Balance</span></div>`;
+ for(let y=1;y<=rows;y++){const r=d.yr[y-1];h+=`<div class="tr"><span>${y}</span><span>${f0(r[0])}</span><span>${f0(r[1])}</span><b>${f0(r[2])}</b></div>`}
+ if(d.Y>5)h+=`<button class="more" id="more">${S.all?'Show fewer years':'Show all '+d.Y+' years'}</button>`;$('#tb').innerHTML=h}
+function chart(){const d=D,N=d.bal.length-1,mx=d.P*1.04||1,X=i=>i*320/N,Y=v=>148-(v/mx)*140;
+ const L=a=>a.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+ $('#svg').innerHTML=`<defs><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5F5F5" stop-opacity=".16"/><stop offset="1" stop-color="#F5F5F5" stop-opacity="0"/></linearGradient></defs><path d="${L(d.bal)}L320 150L0 150Z" fill="url(#gd)"/><path d="${L(d.cum)}" fill="none" stroke="#8E8E93" stroke-width="2" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/><path class="ln" pathLength="1" d="${L(d.bal)}" fill="none" stroke="#F5F5F5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+ pick(0);const w=$('#cw'),mv=e=>{const b=w.getBoundingClientRect();pick(Math.round(Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))*N))};
+ w.onpointerdown=e=>{w.setPointerCapture(e.pointerId);mv(e)};w.onpointermove=e=>{if(e.buttons||e.pointerType=='mouse')mv(e)}}
+function pick(k){const d=D,N=d.bal.length-1,mx=d.P*1.04||1;$('#ry').textContent=k?(k==N&&d.n%12?'End of term':'Year '+k):'Start of loan';$('#rb').textContent=fmt(d.bal[k]);$('#rs').innerHTML=`Principal paid <b>${fmt(d.P-d.bal[k])}</b> · Interest paid <b>${fmt(d.cum[k])}</b>`;
+ const x=k/N*100;$('#vl').style.left=x+'%';$('#dt').style.left=x+'%';$('#dt').style.top=((148-(d.bal[k]/mx)*140)/150*100)+'%'}
+function stale(){const s=snap()!==S.shown;$('#hint').classList.toggle('on',s);$('#inv').classList.toggle('stale',s)}
+function openPad(k){if(native)return;act=k;$('#kp').classList.add('on');$('#pad').classList.add('k');mark();$('#kt').textContent=FD.find(f=>f.k==k).l;$('[data-k=go]').textContent=k==FD[FD.length-1].k?'Calculate':'Next';
+ const el=document.querySelector(`.in[data-k="${k}"]`),y=el.getBoundingClientRect().top-$('#sc').getBoundingClientRect().top;if(y>320)$('#sc').scrollBy({top:y-190,behavior:'smooth'})}
+function closePad(){act=null;$('#kp').classList.remove('on');$('#pad').classList.remove('k');mark()}
+function mark(){document.querySelectorAll('.in[data-k]').forEach(e=>e.classList.toggle('on',e.dataset.k===act))}
+function setVal(k,v){S.v[k]=v;document.querySelector(`input[data-k="${k}"]`).value=disp(v);stale()}
+function press(k){let a=S.v[act];if(k==='del')a=a.slice(0,-1);else if(k==='.'){if(a.includes('.'))return;a=(a||'0')+'.'}else{const[i,d]=a.split('.');if(d!==undefined&&d.length>=2)return;if(d===undefined&&i.length>=12)return;a=a==='0'?k:a+k}setVal(act,a)}
+function calculate(){if(snap()===S.shown){closePad();return toast('Already up to date')}
+ if(!num(S.v.a)||!num(S.v.y)){return toast('Enter a loan amount and term')}
+ const b=$('#go');b.innerHTML='<span class="sp"></span>';closePad();setTimeout(()=>{S.shown=snap();S.fav=0;S.all=0;b.textContent='Calculate';results();toast('Saved to history')},650)}
+$('#kg').innerHTML=['1','2','3','del','4','5','6','paste','7','8','9','go','.','0'].map(k=>k=='del'?`<button class="key m" data-k="del" aria-label="Delete">${I('del')}</button>`:k=='paste'?`<button class="key m" data-k="paste">Paste</button>`:k=='go'?`<button class="key go" data-k="go">Calculate</button>`:k=='0'?`<button class="key" data-k="0" style="grid-column:2/4">0</button>`:`<button class="key" data-k="${k}">${k}</button>`).join('');
+$('#kg').onclick=async e=>{const b=e.target.closest('.key');if(!b)return;const k=b.dataset.k;
+ if(k=='go'){if(b.textContent=='Next'){const n=FD[FD.findIndex(x=>x.k==act)+1];return n&&openPad(n.k)}return calculate()}
+ if(k=='paste'){try{const t=(await navigator.clipboard.readText()).replace(/[^\d.]/g,'');if(!t)throw 0;setVal(act,t.slice(0,14))}catch(_){toast('Nothing to paste')}return}press(k)};
+$('#kcol').innerHTML=I('chev');$('#kkb').innerHTML=I('kb');$('#back').innerHTML=I('back');
+$('#kcol').onclick=closePad;$('#back').onclick=()=>toast('Returns to Calculate');
+$('#kkb').onclick=()=>{const k=act;closePad();native=1;const i=document.querySelector(`input[data-k="${k}"]`);i.setAttribute('inputmode','decimal');i.focus();toast('Using the standard keyboard')};
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)};
+$('#form').addEventListener('click',e=>{if(e.target.closest('#go'))return calculate();const w=e.target.closest('.in[data-k]');if(w){if(native)w.querySelector('input').focus();else openPad(w.dataset.k)}});
+$('#form').addEventListener('input',e=>{const i=e.target;if(!i.dataset.k)return;let v=i.value.replace(/[^\d.]/g,'');const p=v.split('.');if(p.length>2)v=p[0]+'.'+p.slice(1).join('');S.v[i.dataset.k]=v;i.value=disp(v);stale()});
+$('#form').addEventListener('focusout',e=>{if(native&&e.target.tagName=='INPUT'){native=0;e.target.setAttribute('inputmode','none')}});
+$('#res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id=='fav'){S.fav^=1;b.classList.toggle('on');toast(S.fav?'Added to favorites':'Removed from favorites')}
+ if(b.id=='cp'){const v=fmt(D.pmt)+' / mo';try{navigator.clipboard.writeText(v)}catch(_){}toast('Copied '+v)}
+ if(b.id=='sh')toast('Share sheet opens here');
+ if(b.id=='more'){S.all^=1;table()}
+ if(b.id=='acc'){b.classList.toggle('on');$('#accb').classList.toggle('on')}});
+form();results();
+</script></body></html>

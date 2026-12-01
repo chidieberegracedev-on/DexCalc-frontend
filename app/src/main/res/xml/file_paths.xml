@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path
+        name="agent_camera"
+        path="agent_camera/" />
+    <cache-path
+        name="agent_doc_preview"
+        path="agent_doc_preview/" />
+    <cache-path
+        name="agent_uploads"
+        path="agent_uploads/" />
+</paths>

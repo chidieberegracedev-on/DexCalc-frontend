@@ -1,0 +1,362 @@
+<resources>
+    <string name="app_name">DexCalc</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Accueil</string>
+    <string name="nav_calculate">Calculer</string>
+    <string name="nav_calculators">Calculatrices</string>
+    <string name="nav_plans">Plans</string>
+    <string name="nav_calendar">Calendrier</string>
+    <string name="nav_more">Plus</string>
+    <string name="nav_history">Historique</string>
+    <string name="nav_learn">Apprendre</string>
+    <string name="nav_settings">Paramètres</string>
+
+    <!-- General Common -->
+    <string name="search">Rechercher</string>
+    <string name="close">Fermer</string>
+    <string name="cancel">Annuler</string>
+    <string name="save">Enregistrer</string>
+    <string name="calculate">Calculer</string>
+    <string name="calculate_results">Calculer les résultats</string>
+    <string name="recalculate">Recalculer</string>
+    <string name="clear">Effacer</string>
+    <string name="delete">Supprimer</string>
+    <string name="share">Partager</string>
+    <string name="copy">Copier</string>
+    <string name="copied">Copié dans le presse-papiers</string>
+    <string name="favorite">Favori</string>
+    <string name="unfavorite">Retirer des favoris</string>
+    <string name="back">Retour</string>
+    <string name="select">Sélectionner</string>
+    <string name="done">Terminé</string>
+    <string name="next">Suivant</string>
+    <string name="repeat">Répéter</string>
+    <string name="all">Tous</string>
+    <string name="reset">Réinitialiser</string>
+    <string name="filter">Filtrer</string>
+    <string name="overview">Aperçu</string>
+    <string name="results">Résultats</string>
+    <string name="details">Détails</string>
+    <string name="summary">Résumé</string>
+    <string name="verified">Vérifié</string>
+    <string name="planned">Prévu</string>
+    <string name="roadmap">Feuille de route</string>
+    <string name="supported">Pris en charge</string>
+    <string name="not_available_yet">Pas encore disponible</string>
+    <string name="learn_more">En savoir plus</string>
+    <string name="coming_soon">Bientôt disponible</string>
+
+    <!-- Home Screen -->
+    <string name="search_home_placeholder">Rechercher 11 calculatrices, historique, guides…</string>
+    <string name="continue_calculation">Continuer le calcul</string>
+    <string name="last_used">Dernière utilisation</string>
+    <string name="favorites_section">Calculatrices favorites</string>
+    <string name="favorites_empty">Aucune calculatrice favorite épinglée</string>
+    <string name="recent_activity">Activité récente</string>
+    <string name="view_all_history">Tout voir</string>
+    <string name="no_recent_history">Aucun calcul récent</string>
+    <string name="explore_all_tools">Explorer toutes les calculatrices</string>
+    <string name="quick_financial_tip">Conseil financier</string>
+    <string name="tip_title">Intérêts composés intelligents</string>
+    <string name="tip_body">Même de petits versements mensuels réguliers peuvent fructifier de manière exponentielle sur 10 à 20 ans.</string>
+    <string name="time_just_now">À l\'instant</string>
+    <string name="time_minutes_ago">il y a %1$d min</string>
+    <string name="time_hours_ago">il y a %1$d h</string>
+    <string name="time_yesterday">Hier</string>
+    <string name="time_days_ago">il y a %1$d j</string>
+
+    <!-- Greetings & Dynamic Subtitles -->
+    <string name="greeting_morning">Bonjour 👋</string>
+    <string name="greeting_afternoon">Bon après-midi ☀️</string>
+    <string name="greeting_evening">Bonsoir 🌆</string>
+    <string name="greeting_night">Bonne nuit 🌙</string>
+    <string name="subtitle_morning_1">Que souhaitez-vous calculer aujourd\'hui ?</string>
+    <string name="subtitle_morning_2">Vérifiez vos chiffres et planifiez à l\'avance.</string>
+    <string name="subtitle_afternoon_1">Prêt pour quelques calculs ?</string>
+    <string name="subtitle_afternoon_2">Vérifiez vos marges, rentabilité ou trésorerie.</string>
+    <string name="subtitle_evening_1">Faites le point sur vos chiffres du jour.</string>
+    <string name="subtitle_evening_2">Analysez vos finances et préparez l\'avenir.</string>
+    <string name="subtitle_night_1">Une dernière vérification de vos chiffres ?</string>
+    <string name="subtitle_night_2">Préparez demain avec des calculs précis.</string>
+
+    <!-- Calculator Categories -->
+    <string name="category_all">Tous</string>
+    <string name="category_business">Entreprise</string>
+    <string name="category_personal">Personnel</string>
+    <string name="category_investing">Investissement</string>
+    <string name="cat_all">Tous</string>
+    <string name="cat_most_used">Plus utilisés</string>
+    <string name="cat_business">Entreprise</string>
+    <string name="cat_personal">Personnel</string>
+    <string name="cat_investing">Investissement</string>
+
+    <!-- Calculator Titles & Subtitles -->
+    <string name="calc_currency_title">Convertisseur de devises</string>
+    <string name="calc_currency_sub">Taux de change en temps réel</string>
+    <string name="calc_salary_title">Calculateur de salaire</string>
+    <string name="calc_salary_sub">Salaire net, impôts et cotisations</string>
+    <string name="calc_tax_title">Calculateur d\'impôts</string>
+    <string name="calc_tax_sub">Barèmes fiscaux mondiaux et déductions</string>
+    <string name="calc_compound_title">Intérêts composés</string>
+    <string name="calc_compound_sub">Croissance des placements et patrimoine</string>
+    <string name="calc_mortgage_title">Calculateur de prêt immobilier</string>
+    <string name="calc_mortgage_sub">Mensualités, amortissement et PITI</string>
+    <string name="calc_business_loan_title">Prêt professionnel</string>
+    <string name="calc_business_loan_sub">Mensualités et amortissement pour entreprises</string>
+    <string name="calc_profit_margin_title">Marge bénéficiaire</string>
+    <string name="calc_profit_margin_sub">Marges brute, nette et taux de marque</string>
+    <string name="calc_roi_title">Calculateur de ROI</string>
+    <string name="calc_roi_sub">Retour sur investissement et rendement</string>
+    <string name="calc_break_even_title">Seuil de rentabilité</string>
+    <string name="calc_break_even_sub">Analyse des coûts fixes et variables</string>
+    <string name="calc_discount_title">Calculateur de remises</string>
+    <string name="calc_discount_sub">Économies sur soldes et prix final</string>
+    <string name="calc_percentage_title">Calculateur de pourcentage</string>
+    <string name="calc_percentage_sub">Ratios, écarts et variations</string>
+
+    <!-- Tags -->
+    <string name="tag_realtime">Devises en direct</string>
+    <string name="tag_popular">Populaire</string>
+    <string name="tag_wealth">Patrimoine</string>
+    <string name="tag_property">Immobilier</string>
+    <string name="tag_business">Entreprise</string>
+    <string name="tag_retail">Commerce</string>
+    <string name="tag_essential">Essentiel</string>
+    <string name="tag_most_popular">Très populaire</string>
+    <string name="tag_realtime_fx">Devises en direct</string>
+    <string name="tag_tax_reform">Règles 2026</string>
+    <string name="tag_commercial">Commercial</string>
+    <string name="tag_fast">Rapide</string>
+    <string name="tag_piti_ready">Prêt PITI</string>
+    <string name="tag_b2b">B2B &amp; Vente</string>
+
+    <!-- Calculators Grid Screen -->
+    <string name="calculators_grid_title">Calculatrices</string>
+    <string name="calculators_grid_subtitle">Outils financiers, professionnels et personnels</string>
+    <string name="search_calculators_placeholder">Rechercher 11 calculatrices…</string>
+    <string name="pinned_favorites_title">Favoris épinglés</string>
+    <string name="pinned_favorites">Favoris épinglés</string>
+    <string name="no_pinned_favorites">Appuyez sur l\'étoile d\'une calculatrice pour l\'épingler ici</string>
+    <string name="all_calculators_title">Toutes les calculatrices</string>
+    <string name="no_calculators_match">Aucune calculatrice ne correspond à votre recherche</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Historique des calculs</string>
+    <string name="history_subtitle">Consultez, recherchez et gérez vos calculs passés</string>
+    <string name="history_search_placeholder">Rechercher dans l\'historique…</string>
+    <string name="search_history_placeholder">Rechercher dans l\'historique…</string>
+    <string name="history_selected_count">%1$d sélectionnés</string>
+    <string name="history_empty_title">Aucun historique de calcul</string>
+    <string name="history_empty_desc">Vos calculs terminés apparaîtront ici automatiquement pour consultation et export.</string>
+    <string name="history_no_matching">Aucun calcul correspondant trouvé</string>
+    <string name="history_clear_all">Tout effacer</string>
+    <string name="history_clear_dialog_title">Effacer tout l\'historique ?</string>
+    <string name="history_clear_dialog_desc">Cela supprimera définitivement tous les enregistrements de calcul de votre appareil.</string>
+    <string name="history_batch_delete_title">Supprimer les éléments sélectionnés ?</string>
+    <string name="history_batch_delete_desc">Êtes-vous sûr de vouloir supprimer les calculs sélectionnés ?</string>
+    <string name="history_delete_confirm_title">Supprimer %1$d élément(s) ?</string>
+    <string name="history_delete_confirm_msg">Êtes-vous sûr de vouloir supprimer les éléments sélectionnés de l\'historique ?</string>
+    <string name="date_today">Aujourd\'hui</string>
+    <string name="date_yesterday">Hier</string>
+    <string name="date_this_week">Plus tôt cette semaine</string>
+    <string name="date_older">Plus anciens</string>
+    <string name="selected_count">%1$d sélectionnés</string>
+
+    <!-- Learn Screen -->
+    <string name="learn_title">Centre de connaissances financières</string>
+    <string name="learn_subtitle">Apprenez des compétences pratiques en gestion et finance</string>
+    <string name="learn_about_title">À propos du centre de connaissances</string>
+    <string name="learn_about_desc">Le Centre de connaissances DexCalc propose des guides clairs et pratiques pour vous aider à maîtriser la finance personnelle, la fiscalité, les investissements et les indicateurs d\'entreprise.</string>
+    <string name="read_guide">Lire le guide</string>
+    <string name="key_takeaways">Points clés</string>
+    <string name="practical_example">Exemple pratique</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Paramètres</string>
+    <string name="settings_subtitle">Gérez vos préférences financières et l\'expérience de l\'application</string>
+    <string name="section_calculation_preferences">PRÉFÉRENCES DE CALCUL</string>
+    <string name="section_app_experience">EXPÉRIENCE DE L\'APPLICATION</string>
+    <string name="section_data_management">GESTION DES DONNÉES</string>
+    <string name="section_support_feedback">ASSISTANCE ET COMMENTAIRES</string>
+    <string name="section_legal_about">À PROPOS DE DEXCALC</string>
+
+    <!-- Settings Items -->
+    <string name="setting_default_currency">Devise par défaut</string>
+    <string name="setting_default_currency_sub">Utilisée pour les calculs multi-devises</string>
+    <string name="setting_tax_country">Profil fiscal par pays</string>
+    <string name="setting_tax_country_sub">Définit les taux et barèmes d\'imposition par défaut</string>
+    <string name="setting_language">Langue</string>
+    <string name="setting_language_sub">Langue de l\'interface utilisateur</string>
+    <string name="setting_number_format">Format des nombres</string>
+    <string name="setting_number_format_sub">Format des montants monétaires et des mesures</string>
+    <string name="setting_dex_keypad">Pavé numérique Dex</string>
+    <string name="setting_dex_keypad_sub">Utiliser le pavé numérique intégré pour la saisie</string>
+    <string name="setting_auto_save">Enregistrement automatique</string>
+    <string name="setting_auto_save_sub">Sauvegarder automatiquement les résultats dans l\'historique</string>
+    <string name="setting_worked_examples">Afficher les exemples détaillés</string>
+    <string name="setting_worked_examples_sub">Afficher les formules et les étapes de calcul</string>
+    <string name="setting_recommendations">Recommandations financières</string>
+    <string name="setting_recommendations_sub">Conseils personnalisés et suggestions d\'optimisation</string>
+    <string name="setting_remember_inputs">Mémoriser les entrées</string>
+    <string name="setting_remember_inputs_sub">Pré-remplir les formulaires avec les dernières valeurs</string>
+    <string name="setting_live_preview">Aperçu en direct</string>
+    <string name="setting_live_preview_sub">Mettre à jour les résultats pendant la saisie</string>
+    <string name="setting_in_app_ads">Annonces dans l\'application</string>
+    <string name="setting_in_app_ads_sub">Afficher des offres et annonces partenaires discrètes</string>
+    <string name="setting_privacy_overview">Données et confidentialité</string>
+    <string name="setting_privacy_overview_sub">100% sur l\'appareil. Aucun compte requis.</string>
+    <string name="setting_clear_history">Effacer tout l\'historique</string>
+    <string name="setting_clear_history_sub">Supprimer définitivement tous les enregistrements</string>
+    <string name="setting_rate_app">Évaluer DexCalc</string>
+    <string name="setting_rate_app_sub">Donnez votre avis sur Google Play</string>
+    <string name="setting_send_feedback">Envoyer un commentaire</string>
+    <string name="setting_send_feedback_sub">Aidez-nous à améliorer l\'application</string>
+    <string name="setting_request_calc">Suggérer une calculatrice</string>
+    <string name="setting_request_calc_sub">Proposer un nouvel outil ou une nouvelle formule</string>
+    <string name="setting_help_center">Centre d\'aide</string>
+    <string name="setting_help_center_sub">Foire aux questions et guides d\'utilisation</string>
+    <string name="about_version">Version</string>
+    <string name="about_developer">Développé par Dex Labs</string>
+    <string name="about_terms">Conditions d\'utilisation</string>
+    <string name="about_privacy">Politique de confidentialité</string>
+    <string name="about_licenses">Licences open source</string>
+    <string name="about_disclaimer">DexCalc fournit des estimations à titre indicatif uniquement. Consultez des professionnels qualifiés pour tout conseil financier.</string>
+
+    <!-- DexCalc Pro -->
+    <string name="pro_title">DexCalc Pro</string>
+    <string name="pro_badge">PREMIUM</string>
+    <string name="pro_tagline">Outils puissants et illimités pour les professionnels de la finance</string>
+    <string name="pro_feature_1">Export des tableaux d\'amortissement en PDF et Excel</string>
+    <string name="pro_feature_2">Créateur personnalisé de tranches d\'imposition</string>
+    <string name="pro_feature_3">Comparaison de scénarios multiples et flux de trésorerie</string>
+    <string name="pro_feature_4">Expérience 100% sans publicité</string>
+    <string name="pro_cta">Passer à Pro • Accès anticipé</string>
+    <string name="pro_waitlist_title">Accès anticipé DexCalc Pro</string>
+    <string name="pro_waitlist_desc">DexCalc Pro arrive bientôt avec l\'export d\'amortissements, des scénarios illimités et la synchronisation cloud. Vous êtes inscrit sur la liste prioritaire !</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_select_currency">Sélectionner la devise par défaut</string>
+    <string name="dialog_select_tax_country">Sélectionner le profil fiscal</string>
+    <string name="dialog_select_language">Sélectionner la langue</string>
+    <string name="dialog_select_number_format">Sélectionner le format des nombres</string>
+    <string name="search_currencies_placeholder">Rechercher par nom, code ISO ou région…</string>
+    <string name="search_countries_placeholder">Rechercher par nom de pays ou code…</string>
+    <string name="system_default">Langue du système</string>
+
+    <!-- Global Search -->
+    <string name="search_global_title">Rechercher dans DexCalc</string>
+    <string name="search_global_placeholder">Rechercher calculatrices, historique, guides…</string>
+    <string name="search_calculators_count">CALCULATRICES (%1$d)</string>
+    <string name="search_history_count">HISTORIQUE (%1$d)</string>
+    <string name="search_learn_count">GUIDES PRATIQUES (%1$d)</string>
+    <string name="search_no_results">Aucun résultat trouvé pour \'%1$s\'</string>
+
+    <!-- Smart Result & Keypad -->
+    <string name="result_card_title">Résumé des résultats</string>
+    <string name="formula_breakdown">Formule et exemple détaillé</string>
+    <string name="recommendations_title">Recommandation financière</string>
+    <string name="copy_result">Copier le résultat</string>
+    <string name="share_result">Partager le résultat</string>
+    <string name="keypad_done">Terminé</string>
+    <string name="keypad_next">Suivant</string>
+    <string name="keypad_calc">Calculer</string>
+    <string name="keypad_paste">Coller</string>
+    <string name="keypad_editing">Modification : %1$s</string>
+    <string name="keypad_title">Pavé numérique financier</string>
+    <string name="inputs_changed_warning">Paramètres modifiés — appuyez sur Calculer pour actualiser</string>
+    <string name="key_breakdown">Détail des calculs</string>
+    <string name="smart_interpretation">Analyse intelligente</string>
+    <string name="suggested_recommendation">Recommandation suggérée</string>
+    <string name="how_calculated">Comment ce résultat a été calculé</string>
+    <string name="calculation_formula">Formule de calcul</string>
+    <string name="calculation_methodology">Méthodologie de calcul</string>
+    <string name="assumptions_rules">Hypothèses et règles</string>
+
+    <!-- Calculator Specific Inputs -->
+    <string name="tax_regime_country">PAYS DE RÉGIME FISCAL</string>
+    <string name="gross_annual_income">Revenu brut annuel</string>
+    <string name="filing_status">Statut de déclaration</string>
+
+    <!-- Additional Screen Strings -->
+    <string name="keypad_clear">Effacer la saisie</string>
+    <string name="dex_pad_panel_title">Clavier numérique Dex</string>
+    <string name="pinned_favorites_count">FAVORIS (%1$d)</string>
+    <string name="continue_calc_badge">RÉCENT</string>
+    <string name="continue_calc_resume">Reprendre</string>
+    <string name="primary_calculators">CALCULATEURS PRINCIPAUX</string>
+    <string name="pinned_shortcuts">RACCOURCIS ÉPINGLÉS</string>
+    <string name="manage">Gérer</string>
+    <string name="recent_calculations">CALCULS RÉCENTS</string>
+    <string name="view_all">Voir tout</string>
+    <string name="no_recent_calcs">Aucun calcul récent</string>
+    <string name="daily_tip_badge">ASTUCE PRO</string>
+    <string name="daily_tip_text">Suivez vos marges bénéficiaires et vos intérêts composés pour bâtir votre patrimoine d\'entreprise.</string>
+    <string name="quick_shortcut">Raccourci rapide</string>
+    <string name="time_min_ago">il y a %1$d min</string>
+
+    <!-- Settings Additional Strings -->
+    <string name="settings_sec_calc_prefs">PRÉFÉRENCES DE CALCUL</string>
+    <string name="setting_tax_profile">Profil fiscal par pays</string>
+    <string name="setting_tax_profile_sub">Définit les tranches et règles par défaut</string>
+    <string name="setting_autosave">Enregistrement automatique</string>
+    <string name="setting_autosave_sub">Sauvegarde les résultats dans l\'historique</string>
+    <string name="setting_examples">Afficher des exemples résolus</string>
+    <string name="setting_examples_sub">Affiche le détail étape par étape</string>
+    <string name="setting_tips">Afficher des recommandations</string>
+    <string name="setting_tips_sub">Conseils financiers intelligents</string>
+    <string name="setting_ads">Publicités intégrées</string>
+    <string name="setting_ads_sub">Afficher des notes partenaires discrètes</string>
+    <string name="settings_sec_pro">DEXCALC PRO</string>
+    <string name="settings_sec_privacy">CONFIDENTIALITÉ ET DONNÉES</string>
+    <string name="setting_data_privacy">Confidentialité et données</string>
+    <string name="setting_data_privacy_sub">Calculs 100% sur l\'appareil. Aucun compte requis.</string>
+    <string name="setting_analytics">Statistiques anonymes</string>
+    <string name="setting_analytics_sub">Aide à améliorer la précision du moteur</string>
+    <string name="setting_crash">Rapports de plantage</string>
+    <string name="setting_crash_sub">Envoie des données pour corriger les bugs</string>
+    <string name="setting_fx_refresh">Actualisation automatique des taux FX</string>
+    <string name="setting_fx_refresh_sub">Met à jour les devises automatiquement</string>
+    <string name="setting_export_history">Exporter l\'historique des calculs</string>
+    <string name="setting_export_history_sub">Enregistrer l\'historique en CSV ou JSON</string>
+    <string name="settings_sec_support">ASSISTANCE ET AVIS</string>
+    <string name="support_rate_title">Noter DexCalc</string>
+    <string name="support_feedback_title">Envoyer un avis</string>
+    <string name="support_request_title">Demander un calculateur</string>
+    <string name="support_help_title">Centre d\'aide et FAQ</string>
+    <string name="setting_rate">Noter sur Google Play</string>
+    <string name="setting_feedback">Envoyer des suggestions</string>
+    <string name="setting_help">Foire aux questions</string>
+    <string name="settings_sec_about">À PROPOS DE DEXCALC</string>
+    <string name="pro_email_placeholder">Entrez votre adresse e-mail</string>
+    <string name="pro_waitlist_success">Vous êtes sur la liste d\'accès anticipé !</string>
+    <string name="pro_join_waitlist">Rejoindre la liste d\'attente</string>
+    <string name="dialog_clear_history_title">Effacer tout l\'historique ?</string>
+    <string name="dialog_clear_history_msg">Cela supprimera définitivement tous les enregistrements de votre appareil.</string>
+    <string name="dialog_clear_history_confirm">Tout effacer</string>
+    <string name="support_contact_msg">Vous pouvez nous contacter à support@dexcalc.app pour toute demande.</string>
+    <string name="got_it">Compris</string>
+    <string name="legal_leaving_title">Ouverture d\'un lien externe</string>
+    <string name="legal_leaving_msg">Vous allez ouvrir une page web externe dans votre navigateur.</string>
+    <string name="continue_label">Continuer</string>
+    <string name="pro_card_title">DexCalc Pro</string>
+    <string name="pro_card_subtitle">Boîte à outils professionnelle pour la finance</string>
+    <string name="pro_feature_adfree">Expérience 100% sans publicité</string>
+    <string name="pro_feature_history">Historique de calculs illimité</string>
+    <string name="pro_feature_pdf">Exportation d\'amortissements en PDF et CSV</string>
+    <string name="pro_feature_tax">Éditeur de tranches fiscales personnalisées</string>
+    <string name="pro_feature_invest">Comparaison de scénarios multiples</string>
+    <string name="pro_feature_support">Assistance prioritaire du développeur</string>
+    <string name="pro_upgrade_btn">Passer à Pro • Accès anticipé</string>
+    <string name="about_privacy_policy">Politique de confidentialité</string>
+    <string name="app_tagline">Moteur financier de précision pour Android</string>
+    <string name="open">Ouvrir</string>
+
+    <!-- Additional Calculator Titles & Buttons -->
+    <string name="calc_breakeven_title">Seuil de rentabilité</string>
+    <string name="calc_loan_title">Prêt professionnel</string>
+    <string name="calc_margin_title">Marge bénéficiaire</string>
+    <string name="swap_currencies">Inverser les devises</string>
+    <string name="to_currency">Vers devise</string>
+    <string name="convert_now">Convertir la devise</string>
+</resources>

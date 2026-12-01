@@ -1,0 +1,362 @@
+<resources>
+    <string name="app_name">DexCalc</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_calculate">गणना</string>
+    <string name="nav_calculators">कैलकुलेटर</string>
+    <string name="nav_plans">योजनाएं</string>
+    <string name="nav_calendar">कैलेंडर</string>
+    <string name="nav_more">अधिक</string>
+    <string name="nav_history">इतिहास</string>
+    <string name="nav_learn">सीखें</string>
+    <string name="nav_settings">सेटिंग्स</string>
+
+    <!-- General Common -->
+    <string name="search">खोजें</string>
+    <string name="close">बंद करें</string>
+    <string name="cancel">रद्द करें</string>
+    <string name="save">सहेजें</string>
+    <string name="calculate">गणना करें</string>
+    <string name="calculate_results">परिणाम निकालें</string>
+    <string name="recalculate">पुनर्गणना करें</string>
+    <string name="clear">साफ़ करें</string>
+    <string name="delete">हटाएं</string>
+    <string name="share">शेयर करें</string>
+    <string name="copy">कॉपी करें</string>
+    <string name="copied">क्लिपबोर्ड पर कॉपी किया गया</string>
+    <string name="favorite">पसंदीदा</string>
+    <string name="unfavorite">पसंदीदा से हटाएं</string>
+    <string name="back">वापस</string>
+    <string name="select">चुनें</string>
+    <string name="done">पूर्ण</string>
+    <string name="next">अगला</string>
+    <string name="repeat">दोहराएं</string>
+    <string name="all">सभी</string>
+    <string name="reset">रीसेट करें</string>
+    <string name="filter">फ़िल्टर</string>
+    <string name="overview">अवलोकन</string>
+    <string name="results">परिणाम</string>
+    <string name="details">विवरण</string>
+    <string name="summary">सारांश</string>
+    <string name="verified">सत्यापित</string>
+    <string name="planned">नियोजित</string>
+    <string name="roadmap">रोडमैप</string>
+    <string name="supported">समर्थित</string>
+    <string name="not_available_yet">अभी उपलब्ध नहीं</string>
+    <string name="learn_more">और जानें</string>
+    <string name="coming_soon">जल्द आ रहा है</string>
+
+    <!-- Home Screen -->
+    <string name="search_home_placeholder">11 कैलकुलेटर, इतिहास, गाइड खोजें…</string>
+    <string name="continue_calculation">गणना जारी रखें</string>
+    <string name="last_used">अंतिम उपयोग</string>
+    <string name="favorites_section">पसंदीदा कैलकुलेटर</string>
+    <string name="favorites_empty">अभी तक कोई पसंदीदा कैलकुलेटर पिन नहीं किया गया</string>
+    <string name="recent_activity">हाल की गतिविधि</string>
+    <string name="view_all_history">सभी देखें</string>
+    <string name="no_recent_history">कोई हालिया गणना नहीं</string>
+    <string name="explore_all_tools">सभी कैलकुलेटर देखें</string>
+    <string name="quick_financial_tip">वित्तीय सुझाव</string>
+    <string name="tip_title">स्मार्ट चक्रवृद्धि ब्याज</string>
+    <string name="tip_body">नियमित रूप से छोटा मासिक योगदान भी चक्रवृद्धि ब्याज की शक्ति से 10 से 20 वर्षों में बड़ा धन बना सकता है।</string>
+    <string name="time_just_now">अभी</string>
+    <string name="time_minutes_ago">%1$d मिनट पहले</string>
+    <string name="time_hours_ago">%1$d घंटे पहले</string>
+    <string name="time_yesterday">कल</string>
+    <string name="time_days_ago">%1$d दिन पहले</string>
+
+    <!-- Greetings & Dynamic Subtitles -->
+    <string name="greeting_morning">सुप्रभात 👋</string>
+    <string name="greeting_afternoon">शुभ दोपहर ☀️</string>
+    <string name="greeting_evening">शुभ संध्या 🌆</string>
+    <string name="greeting_night">शुभ रात्रि 🌙</string>
+    <string name="subtitle_morning_1">आज आप क्या गणना करना चाहते हैं?</string>
+    <string name="subtitle_morning_2">अपने आंकड़े जांचें और योजना बनाएं।</string>
+    <string name="subtitle_afternoon_1">वित्तीय गणना के लिए तैयार हैं?</string>
+    <string name="subtitle_afternoon_2">अपना लाभ, ROI या नकदी प्रवाह जांचें।</string>
+    <string name="subtitle_evening_1">आज के वित्तीय आंकड़े समेटें।</string>
+    <string name="subtitle_evening_2">अपने वित्त की समीक्षा करें और आगे की योजना बनाएं।</string>
+    <string name="subtitle_night_1">त्वरित वित्तीय गणना करना चाहते हैं?</string>
+    <string name="subtitle_night_2">सटीक आंकड़ों के साथ कल की योजना बनाएं।</string>
+
+    <!-- Calculator Categories -->
+    <string name="category_all">सभी</string>
+    <string name="category_business">व्यापार</string>
+    <string name="category_personal">व्यक्तिगत</string>
+    <string name="category_investing">निवेश</string>
+    <string name="cat_all">सभी</string>
+    <string name="cat_most_used">सबसे लोकप्रिय</string>
+    <string name="cat_business">व्यापार</string>
+    <string name="cat_personal">व्यक्तिगत</string>
+    <string name="cat_investing">निवेश</string>
+
+    <!-- Calculator Titles & Subtitles -->
+    <string name="calc_currency_title">मुद्रा परिवर्तक</string>
+    <string name="calc_currency_sub">लाइव विदेशी मुद्रा विनिमय दरें</string>
+    <string name="calc_salary_title">वेतन कैलकुलेटर</string>
+    <string name="calc_salary_sub">शुद्ध वेतन, टैक्स व कटौतियां</string>
+    <string name="calc_tax_title">टैक्स कैलकुलेटर</string>
+    <string name="calc_tax_sub">वैश्विक टैक्स स्लैब व कटौतियां</string>
+    <string name="calc_compound_title">चक्रवृद्धि ब्याज</string>
+    <string name="calc_compound_sub">निवेश वृद्धि व धन संचय योजना</string>
+    <string name="calc_mortgage_title">होम लोन कैलकुलेटर</string>
+    <string name="calc_mortgage_sub">गृह ऋण, ईएमआई व भुगतान अनुसूची</string>
+    <string name="calc_business_loan_title">व्यापार ऋण</string>
+    <string name="calc_business_loan_sub">व्यावसायिक ईएमआई व ब्याज विवरण</string>
+    <string name="calc_profit_margin_title">लाभ मार्जिन</string>
+    <string name="calc_profit_margin_sub">मार्कअप, सकल व शुद्ध मार्जिन</string>
+    <string name="calc_roi_title">आरओआई (ROI) कैलकुलेटर</string>
+    <string name="calc_roi_sub">निवेश पर प्रतिफल व वार्षिक लाभ</string>
+    <string name="calc_break_even_title">नो-प्रॉफ़िट नो-लॉस बिंदु</string>
+    <string name="calc_break_even_sub">निश्चित व परिवर्तनीय लागत विश्लेषण</string>
+    <string name="calc_discount_title">छूट कैलकुलेटर</string>
+    <string name="calc_discount_sub">बिक्री छूट व अंतिम मूल्य</string>
+    <string name="calc_percentage_title">प्रतिशत कैलकुलेटर</string>
+    <string name="calc_percentage_sub">अनुपात, अंतर व परिवर्तन दर</string>
+
+    <!-- Tags -->
+    <string name="tag_realtime">लाइव दरें</string>
+    <string name="tag_popular">लोकप्रिय</string>
+    <string name="tag_wealth">धन</string>
+    <string name="tag_property">संपत्ति</string>
+    <string name="tag_business">व्यापार</string>
+    <string name="tag_retail">खुदरा</string>
+    <string name="tag_essential">आवश्यक</string>
+    <string name="tag_most_popular">सर्वाधिक लोकप्रिय</string>
+    <string name="tag_realtime_fx">लाइव एफएक्स</string>
+    <string name="tag_tax_reform">2026 नियम</string>
+    <string name="tag_commercial">व्यावसायिक</string>
+    <string name="tag_fast">तेज़</string>
+    <string name="tag_piti_ready">PITI समर्थित</string>
+    <string name="tag_b2b">B2B व बिक्री</string>
+
+    <!-- Calculators Grid Screen -->
+    <string name="calculators_grid_title">कैलकुलेटर</string>
+    <string name="calculators_grid_subtitle">वित्तीय, व्यापारिक और व्यक्तिगत योजना उपकरण</string>
+    <string name="search_calculators_placeholder">11 कैलकुलेटर खोजें…</string>
+    <string name="pinned_favorites_title">पिन किए गए पसंदीदा</string>
+    <string name="pinned_favorites">पिन किए गए पसंदीदा</string>
+    <string name="no_pinned_favorites">यहां पिन करने के लिए किसी भी कैलकुलेटर पर स्टार दबाएं</string>
+    <string name="all_calculators_title">सभी कैलकुलेटर</string>
+    <string name="no_calculators_match">आपकी खोज से मेल खाता कोई कैलकुलेटर नहीं मिला</string>
+
+    <!-- History Screen -->
+    <string name="history_title">गणना इतिहास</string>
+    <string name="history_subtitle">पिछली गणनाएं देखें, खोजें और प्रबंधित करें</string>
+    <string name="history_search_placeholder">गणना रिकॉर्ड खोजें…</string>
+    <string name="search_history_placeholder">इतिहास रिकॉर्ड खोजें…</string>
+    <string name="history_selected_count">%1$d चयनित</string>
+    <string name="history_empty_title">कोई गणना इतिहास नहीं</string>
+    <string name="history_empty_desc">आपकी पूर्ण की गई गणनाएं समीक्षा और निर्यात के लिए स्वचालित रूप से यहां दिखाई देंगी।</string>
+    <string name="history_no_matching">कोई मेल खाती गणना नहीं मिली</string>
+    <string name="history_clear_all">सभी साफ़ करें</string>
+    <string name="history_clear_dialog_title">पूरा इतिहास साफ़ करें?</string>
+    <string name="history_clear_dialog_desc">यह आपके डिवाइस से सभी सहेजे गए गणना रिकॉर्ड स्थायी रूप से हटा देगा।</string>
+    <string name="history_batch_delete_title">चयनित आइटम हटाएं?</string>
+    <string name="history_batch_delete_desc">क्या आप वाकई चयनित गणनाओं को हटाना चाहते हैं?</string>
+    <string name="history_delete_confirm_title">%1$d आइटम हटाएं?</string>
+    <string name="history_delete_confirm_msg">क्या आप वाकई चयनित इतिहास आइटम हटाना चाहते हैं?</string>
+    <string name="date_today">आज</string>
+    <string name="date_yesterday">कल</string>
+    <string name="date_this_week">इस सप्ताह पहले</string>
+    <string name="date_older">पुराने</string>
+    <string name="selected_count">%1$d चयनित</string>
+
+    <!-- Learn Screen -->
+    <string name="learn_title">वित्तीय ज्ञान केंद्र</string>
+    <string name="learn_subtitle">व्यावहारिक धन और व्यावसायिक कौशल सीखें</string>
+    <string name="learn_about_title">ज्ञान केंद्र के बारे में</string>
+    <string name="learn_about_desc">DexCalc ज्ञान केंद्र आपको व्यक्तिगत वित्त, टैक्स, निवेश और व्यावसायिक मेट्रिक्स को आसानी से समझने में मदद करने के लिए संक्षिप्त और व्यावहारिक गाइड प्रदान करता है।</string>
+    <string name="read_guide">गाइड पढ़ें</string>
+    <string name="key_takeaways">मुख्य बिंदु</string>
+    <string name="practical_example">व्यावहारिक उदाहरण</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_subtitle">अपनी वित्तीय प्राथमिकताएं और ऐप अनुभव प्रबंधित करें</string>
+    <string name="section_calculation_preferences">गणना प्राथमिकताएं</string>
+    <string name="section_app_experience">ऐप अनुभव</string>
+    <string name="section_data_management">डेटा प्रबंधन</string>
+    <string name="section_support_feedback">समर्थन व प्रतिक्रिया</string>
+    <string name="section_legal_about">DEXCALC के बारे में</string>
+
+    <!-- Settings Items -->
+    <string name="setting_default_currency">डिफ़ॉल्ट मुद्रा</string>
+    <string name="setting_default_currency_sub">बहु-मुद्रा गणनाओं के लिए प्रयुक्त</string>
+    <string name="setting_tax_country">टैक्स देश प्रोफ़ाइल</string>
+    <string name="setting_tax_country_sub">डिफ़ॉल्ट टैक्स दरें और स्लैब सेट करता है</string>
+    <string name="setting_language">भाषा</string>
+    <string name="setting_language_sub">ऐप इंटरफ़ेस की भाषा</string>
+    <string name="setting_number_format">संख्या प्रारूप</string>
+    <string name="setting_number_format_sub">मौद्रिक मूल्यों व आंकड़ों का प्रारूप</string>
+    <string name="setting_dex_keypad">Dex संख्यात्मक कीपैड</string>
+    <string name="setting_dex_keypad_sub">वित्तीय इनपुट के लिए विशेष इन-बिल्ट कीपैड</string>
+    <string name="setting_auto_save">गणनाएं स्वचालित सहेजें</string>
+    <string name="setting_auto_save_sub">सफलतापूर्वक पूर्ण परिणाम स्थानीय इतिहास में सहेजें</string>
+    <string name="setting_worked_examples">हल किए गए उदाहरण दिखाएं</string>
+    <string name="setting_worked_examples_sub">सूत्र और चरण-दर-चरण गणना कार्ड प्रदर्शित करें</string>
+    <string name="setting_recommendations">वित्तीय सिफारिशें दिखाएं</string>
+    <string name="setting_recommendations_sub">परिणामों के लिए स्मार्ट सुझाव और अनुकूलन</string>
+    <string name="setting_remember_inputs">अंतिम इनपुट याद रखें</string>
+    <string name="setting_remember_inputs_sub">पिछले सत्र के मान स्वतः भरें</string>
+    <string name="setting_live_preview">लाइव परिणाम पूर्वावलोकन</string>
+    <string name="setting_live_preview_sub">टाइप करते समय परिणाम स्वतः अपडेट करें</string>
+    <string name="setting_in_app_ads">इन-ऐप विज्ञापन</string>
+    <string name="setting_in_app_ads_sub">सहज व गैर-बाधक भागीदार सुझाव दिखाएं</string>
+    <string name="setting_privacy_overview">डेटा व गोपनीयता अवलोकन</string>
+    <string name="setting_privacy_overview_sub">100% ऑन-डिवाइस गणना। किसी खाते की आवश्यकता नहीं।</string>
+    <string name="setting_clear_history">सभी गणना इतिहास साफ़ करें</string>
+    <string name="setting_clear_history_sub">सहेजे गए सभी गणना रिकॉर्ड स्थायी रूप से हटाएं</string>
+    <string name="setting_rate_app">DexCalc को रेट करें</string>
+    <string name="setting_rate_app_sub">Google Play पर अपनी प्रतिक्रिया दें</string>
+    <string name="setting_send_feedback">प्रतिक्रिया भेजें</string>
+    <string name="setting_send_feedback_sub">हमें बताएं कि हम क्या सुधार सकते हैं</string>
+    <string name="setting_request_calc">कैलकुलेटर का अनुरोध करें</string>
+    <string name="setting_request_calc_sub">नया सूत्र या उपकरण सुझाएं</string>
+    <string name="setting_help_center">सहायता केंद्र</string>
+    <string name="setting_help_center_sub">अक्सर पूछे जाने वाले प्रश्न और उपयोग गाइड</string>
+    <string name="about_version">संस्करण</string>
+    <string name="about_developer">Dex Labs द्वारा विकसित</string>
+    <string name="about_terms">सेवा की शर्तें</string>
+    <string name="about_privacy">गोपनीयता नीति</string>
+    <string name="about_licenses">ओपन सोर्स लाइसेंस</string>
+    <string name="about_disclaimer">DexCalc केवल सूचनात्मक उद्देश्यों के लिए अनुमान प्रदान करता है। पेशेवर सलाह के लिए प्रमाणित वित्तीय सलाहकार से संपर्क करें।</string>
+
+    <!-- DexCalc Pro -->
+    <string name="pro_title">DexCalc Pro</string>
+    <string name="pro_badge">प्रीमियम</string>
+    <string name="pro_tagline">वित्तीय पेशेवरों के लिए असीमित शक्तिशाली उपकरण</string>
+    <string name="pro_feature_1">PDF और Excel ईएमआई अनुसूची निर्यात करें</string>
+    <string name="pro_feature_2">कस्टम टैक्स स्लैब सूत्र संपादक</string>
+    <string name="pro_feature_3">बहु-परिदृश्य तुलना और नकदी प्रवाह विश्लेषण</string>
+    <string name="pro_feature_4">100% विज्ञापन-मुक्त अनुभव</string>
+    <string name="pro_cta">Pro में अपग्रेड करें • अर्ली एक्सेस</string>
+    <string name="pro_waitlist_title">DexCalc Pro अर्ली एक्सेस</string>
+    <string name="pro_waitlist_desc">DexCalc Pro जल्द ही उन्नत ऋण निर्यात, असीमित परिदृश्य मॉडलिंग और क्लाउड सिंक के साथ लॉन्च हो रहा है। आपको प्राथमिकता सूची में जोड़ा गया है!</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_select_currency">डिफ़ॉल्ट मुद्रा चुनें</string>
+    <string name="dialog_select_tax_country">टैक्स देश प्रोफ़ाइल चुनें</string>
+    <string name="dialog_select_language">भाषा चुनें</string>
+    <string name="dialog_select_number_format">संख्या प्रारूप चुनें</string>
+    <string name="search_currencies_placeholder">नाम, ISO कोड या क्षेत्र से खोजें…</string>
+    <string name="search_countries_placeholder">देश के नाम या कोड से खोजें…</string>
+    <string name="system_default">सिस्टम डिफ़ॉल्ट</string>
+
+    <!-- Global Search -->
+    <string name="search_global_title">DexCalc खोजें</string>
+    <string name="search_global_placeholder">कैलकुलेटर, इतिहास, गाइड खोजें…</string>
+    <string name="search_calculators_count">कैलकुलेटर (%1$d)</string>
+    <string name="search_history_count">पिछली गणनाएं (%1$d)</string>
+    <string name="search_learn_count">गाइड (%1$d)</string>
+    <string name="search_no_results">\'%1$s\' के लिए कोई परिणाम नहीं मिला</string>
+
+    <!-- Smart Result & Keypad -->
+    <string name="result_card_title">परिणाम सारांश</string>
+    <string name="formula_breakdown">सूत्र और चरणबद्ध उदाहरण</string>
+    <string name="recommendations_title">वित्तीय सिफारिश</string>
+    <string name="copy_result">परिणाम कॉपी करें</string>
+    <string name="share_result">परिणाम शेयर करें</string>
+    <string name="keypad_done">पूर्ण</string>
+    <string name="keypad_next">अगला</string>
+    <string name="keypad_calc">गणना करें</string>
+    <string name="keypad_paste">पेस्ट करें</string>
+    <string name="keypad_editing">संपादन: %1$s</string>
+    <string name="keypad_title">वित्तीय कीपैड</string>
+    <string name="inputs_changed_warning">इनपुट बदल गया है — परिणाम अपडेट करने के लिए गणना करें दबाएं</string>
+    <string name="key_breakdown">मुख्य विवरण</string>
+    <string name="smart_interpretation">स्मार्ट डेटा व्याख्या</string>
+    <string name="suggested_recommendation">सुझावित रणनीति</string>
+    <string name="how_calculated">गणना कैसे की गई</string>
+    <string name="calculation_formula">गणना सूत्र</string>
+    <string name="calculation_methodology">गणना पद्धति</string>
+    <string name="assumptions_rules">मान्यताएं और नियम</string>
+
+    <!-- Calculator Specific Inputs -->
+    <string name="tax_regime_country">टैक्स व्यवस्था देश</string>
+    <string name="gross_annual_income">सकल वार्षिक आय</string>
+    <string name="filing_status">फाइलिंग स्थिति</string>
+
+    <!-- Additional Screen Strings -->
+    <string name="keypad_clear">इनपुट साफ़ करें</string>
+    <string name="dex_pad_panel_title">Dex संख्यात्मक कीपैड</string>
+    <string name="pinned_favorites_count">पसंदीदा (%1$d)</string>
+    <string name="continue_calc_badge">हालिया</string>
+    <string name="continue_calc_resume">जारी रखें</string>
+    <string name="primary_calculators">प्रमुख कैलकुलेटर</string>
+    <string name="pinned_shortcuts">पिन किए गए शॉर्टकट</string>
+    <string name="manage">प्रबंधित करें</string>
+    <string name="recent_calculations">हालिया गणनाएं</string>
+    <string name="view_all">सभी देखें</string>
+    <string name="no_recent_calcs">कोई हालिया गणना नहीं</string>
+    <string name="daily_tip_badge">प्रो टिप</string>
+    <string name="daily_tip_text">दीर्घकालिक व्यावसायिक धन के निर्माण के लिए अपने लाभ मार्जिन और चक्रवृद्धि वृद्धि पर नज़र रखें।</string>
+    <string name="quick_shortcut">त्वरित शॉर्टकट</string>
+    <string name="time_min_ago">%1$d मिनट पहले</string>
+
+    <!-- Settings Additional Strings -->
+    <string name="settings_sec_calc_prefs">गणना प्राथमिकताएं</string>
+    <string name="setting_tax_profile">टैक्स देश प्रोफ़ाइल</string>
+    <string name="setting_tax_profile_sub">डिफ़ॉल्ट स्लैब और नियम सेट करता है</string>
+    <string name="setting_autosave">गणनाएं स्वतः सहेजें</string>
+    <string name="setting_autosave_sub">परिणाम इतिहास में स्वतः सहेजें</string>
+    <string name="setting_examples">हल उदाहरण दिखाएं</string>
+    <string name="setting_examples_sub">चरणबद्ध विवरण कार्ड दिखाएं</string>
+    <string name="setting_tips">सुझाव अंतर्दृष्टि दिखाएं</string>
+    <string name="setting_tips_sub">स्मार्ट वित्तीय सुझाव व अंतर्दृष्टि</string>
+    <string name="setting_ads">इन-ऐप विज्ञापन</string>
+    <string name="setting_ads_sub">सहज प्रायोजक सुझाव दिखाएं</string>
+    <string name="settings_sec_pro">DEXCALC PRO</string>
+    <string name="settings_sec_privacy">गोपनीयता और डेटा</string>
+    <string name="setting_data_privacy">डेटा व गोपनीयता अवलोकन</string>
+    <string name="setting_data_privacy_sub">100% ऑन-डिवाइस। किसी खाते की आवश्यकता नहीं।</string>
+    <string name="setting_analytics">अनाम सांख्यिकी विश्लेषण</string>
+    <string name="setting_analytics_sub">सटीकता व स्थिरता सुधारने में मदद करें</string>
+    <string name="setting_crash">क्रैश रिपोर्टिंग</string>
+    <string name="setting_crash_sub">त्रुटियां सुधारने के लिए डेटा भेजें</string>
+    <string name="setting_fx_refresh">विदेशी मुद्रा दरें स्वतः रीफ्रेश</string>
+    <string name="setting_fx_refresh_sub">मुद्रा विनिमय दरों को स्वतः अपडेट करें</string>
+    <string name="setting_export_history">गणना इतिहास निर्यात करें</string>
+    <string name="setting_export_history_sub">पूरा इतिहास CSV या JSON के रूप में सहेजें</string>
+    <string name="settings_sec_support">समर्थन व प्रतिक्रिया</string>
+    <string name="support_rate_title">DexCalc को रेट करें</string>
+    <string name="support_feedback_title">प्रतिक्रिया भेजें</string>
+    <string name="support_request_title">कैलकुलेटर का अनुरोध करें</string>
+    <string name="support_help_title">सहायता केंद्र व FAQ</string>
+    <string name="setting_rate">Google Play पर रेटिंग दें</string>
+    <string name="setting_feedback">सुझाव सीधे भेजें</string>
+    <string name="setting_help">अक्सर पूछे जाने वाले प्रश्न</string>
+    <string name="settings_sec_about">DEXCALC के बारे में</string>
+    <string name="pro_email_placeholder">अपना ईमेल पता दर्ज करें</string>
+    <string name="pro_waitlist_success">आप अर्ली एक्सेस सूची में शामिल हो गए हैं!</string>
+    <string name="pro_join_waitlist">प्राथमिकता सूची में शामिल हों</string>
+    <string name="dialog_clear_history_title">पूरा इतिहास साफ़ करें?</string>
+    <string name="dialog_clear_history_msg">यह आपके डिवाइस से सभी गणना इतिहास स्थायी रूप से हटा देगा।</string>
+    <string name="dialog_clear_history_confirm">सब कुछ साफ़ करें</string>
+    <string name="support_contact_msg">किसी भी प्रश्न या सुविधा अनुरोध के लिए support@dexcalc.app पर संपर्क करें।</string>
+    <string name="got_it">समझ गया</string>
+    <string name="legal_leaving_title">बाहरी लिंक खोल रहे हैं</string>
+    <string name="legal_leaving_msg">आप अपने डिफ़ॉल्ट ब्राउज़र में एक बाहरी वेब पेज खोलने वाले हैं।</string>
+    <string name="continue_label">जारी रखें</string>
+    <string name="pro_card_title">DexCalc Pro</string>
+    <string name="pro_card_subtitle">वित्त व व्यापार के लिए पेशेवर टूलकिट</string>
+    <string name="pro_feature_adfree">100% विज्ञापन-मुक्त अनुभव</string>
+    <string name="pro_feature_history">असीमित गणना इतिहास</string>
+    <string name="pro_feature_pdf">ईएमआई अनुसूची PDF और CSV निर्यात</string>
+    <string name="pro_feature_tax">कस्टम टैक्स स्लैब संपादक</string>
+    <string name="pro_feature_invest">बहु-परिदृश्य निवेश तुलना</string>
+    <string name="pro_feature_support">प्राथमिक डेवलपर सहायता</string>
+    <string name="pro_upgrade_btn">Pro में अपग्रेड करें • अर्ली एक्सेस</string>
+    <string name="about_privacy_policy">गोपनीयता नीति</string>
+    <string name="app_tagline">Android के लिए सटीक वित्तीय गणना इंजन</string>
+    <string name="open">खोलें</string>
+
+    <!-- Additional Calculator Titles & Buttons -->
+    <string name="calc_breakeven_title">नो-प्रॉफ़िट नो-लॉस कैलकुलेटर</string>
+    <string name="calc_loan_title">व्यापार ऋण कैलकुलेटर</string>
+    <string name="calc_margin_title">लाभ मार्जिन कैलकुलेटर</string>
+    <string name="swap_currencies">मुद्राएं बदलें</string>
+    <string name="to_currency">लक्ष्य मुद्रा</string>
+    <string name="convert_now">अभी बदलें</string>
+</resources>

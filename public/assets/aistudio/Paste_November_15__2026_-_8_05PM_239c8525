@@ -1,0 +1,1241 @@
+# DEXCALC — HOME AND CALCULATOR UI REDESIGN
+## Visual Implementation Contract — Reference-Led Redesign
+
+### 1. Purpose and scope
+
+Redesign the existing DexCalc Home screen and Calculator discovery screen using the attached HTML prototypes and PNG/JPG screenshots as the authoritative visual references.
+
+This is an update to the existing application, not a new application.
+
+The latest reference package contains:
+
+- `Home.png` — the preferred Home screen, with an empty Upcoming state.
+- `DexCalc Home Redesign (2).html` — the comprehensive prototype containing Home, Home with Upcoming populated, and Calculators.
+- `Screenshot_20261115-171316.jpg` — overview of the Home variants.
+- `Screenshot_20261115-171903.jpg` — Calculator screen reference.
+
+If older versions of the HTML prototypes are also attached, use `DexCalc Home Redesign (2).html` as the primary structural reference.
+
+Study the actual HTML and screenshots before modifying the application.
+
+The HTML is a design and layout reference. Do not embed it in a WebView or replace the native Kotlin/Jetpack Compose screens with HTML.
+
+Implement the designs natively using the existing DexCalc architecture and reusable components.
+
+### 2. Scope restrictions
+
+This redesign changes the visual presentation and interaction hierarchy of:
+
+1. Home
+2. Calculate / Calculator discovery
+
+Preserve all existing working functionality.
+
+Do not rewrite or remove:
+
+- Calendar and scheduling
+- Android notifications and reminders
+- Widget Manager and Android widgets
+- Plans and Plan persistence
+- Saved Calculations
+- History
+- Existing calculator engines
+- Currency conversion
+- Feedback and Help
+- Authentication or settings
+- Existing navigation architecture
+- AdMob integration
+- Firebase Analytics
+- Localization and theme infrastructure
+
+Do not use this redesign as an excuse to rebuild unrelated screens.
+
+The existing notification/reminder/widget implementation requirements from the previous master specification remain in force. They are not being replaced by this UI specification.
+
+---
+
+# PART A — THE NEW VISUAL DIRECTION
+
+### 3. Product personality
+
+The new interface must feel:
+
+- Clean
+- Mature
+- Modern
+- Calm
+- Minimal
+- Financially professional
+- Easy to scan
+- Visually intentional
+
+The user should immediately know where to look and what to do.
+
+The interface must not feel like a stack of unrelated cards.
+
+It must not feel like a generic finance dashboard.
+
+### 4. Design principles
+
+Follow these principles throughout both screens:
+
+**Visual hierarchy**
+
+Every screen must have a clear starting point, a clear secondary level, and supporting information.
+
+**Restraint**
+
+Do not make everything a card. Use spacing, alignment, typography and subtle surface differences.
+
+**Progressive disclosure**
+
+Show useful previews first. Allow users to open or expand further information when requested.
+
+**Content-led design**
+
+The representation of information should depend on what it means. A saved calculation, a reminder and a goal should not all look like identical list rows.
+
+**Readable density**
+
+Avoid cramming several elements together. Avoid excessively large text, excessive bolding and redundant descriptions.
+
+**Consistent interaction**
+
+A visual control must have a real action behind it. Do not create decorative buttons or misleading interactive elements.
+
+---
+
+# PART B — COLOR AND VISUAL LANGUAGE
+
+### 5. Dark theme reference palette
+
+The supplied design uses a restrained near-black and neutral-grey palette.
+
+Use these as the screen-specific dark-mode visual targets:
+
+| Role | Reference color |
+|---|---|
+| Main background | `#0E0E0F` |
+| Main card surface | `#1B1B1D` |
+| Secondary surface | `#262628` |
+| Bottom navigation | `#171718` |
+| Primary text | `#F5F5F5` |
+| Secondary text | `#8E8E93` |
+| Subtle separator/track | `#303033` |
+| Positive progress/graph | `#00E676` |
+| Light primary action | `#F5F5F5` |
+
+The supplied reference intentionally uses very little purple.
+
+Do not turn the redesigned screens purple.
+
+Purple may remain as a restrained brand accent where necessary, but it must not dominate the background, large cards, primary surfaces or most icons.
+
+White, charcoal and grey should carry most of the visual hierarchy.
+
+Green should communicate positive progress and relevant financial growth.
+
+Do not use green to imply financial performance that the underlying data does not support.
+
+### 6. Light theme
+
+The supplied references are dark-mode designs.
+
+Create a deliberate light-mode counterpart using the existing DexCalc light theme infrastructure.
+
+Retain the same:
+
+- Layout
+- Hierarchy
+- Component proportions
+- Information order
+- Card structure
+- Icon placement
+- Interaction behaviour
+
+Use light neutral surfaces, clear dark typography and restrained semantic accents.
+
+Do not simply invert the dark palette.
+
+Do not change the global theme system to achieve this screen redesign.
+
+### 7. Typography
+
+Use the existing Inter typography or the project's currently configured equivalent.
+
+Typography should be clear and restrained.
+
+Avoid:
+
+- Huge headings
+- Excessive bold text
+- Multiple competing text sizes
+- Heavy text blocks
+- Unnecessary all-caps labels
+
+Use weight to distinguish titles and primary results, not to make every label prominent.
+
+---
+
+# PART C — HOME SCREEN
+
+### 8. Overall Home screen structure
+
+Implement this hierarchy:
+
+1. DexCalc header
+2. Search
+3. Calculate and New Plan primary actions
+4. Horizontal calculator shortcut chips
+5. Upcoming
+6. Goals & Progress
+7. Recent Work
+8. Existing bottom navigation
+
+Do not add a large greeting section.
+
+Do not add a marketing hero banner.
+
+Do not add an additional large promotional card.
+
+Do not introduce new dashboard metrics that are not part of existing DexCalc data.
+
+The Home page should feel compact, organized and easy to scan.
+
+### 9. Header
+
+Follow the attached Home reference exactly.
+
+Left:
+
+**DexCalc**
+
+Right:
+
+- Notification bell
+- Four-point sparkle/star icon representing DexCalc AI
+
+Important rules:
+
+- Remove the app logo from this Home header.
+- Remove the subtitle beneath the app name.
+- Do not display the app icon beside the name.
+- Do not display a time-based greeting.
+- Do not display an emoji greeting.
+- Do not add a second line beneath DexCalc.
+
+The word DexCalc alone identifies the application.
+
+The notification bell must open the existing Notification Inbox or notification destination.
+
+The sparkle icon should open the existing AI feature if it is implemented. Do not fabricate an AI feature or a fake action if no destination exists yet.
+
+Use compact circular or subtle tonal icon buttons.
+
+Do not make the icons excessively large.
+
+### 10. Search field
+
+Place the search field directly beneath the header.
+
+Use a wide horizontal field.
+
+Reference treatment:
+
+- Near-black background behind the field
+- Slightly lighter dark surface
+- Rounded capsule shape
+- Search icon on the left
+- Muted placeholder
+
+Placeholder:
+
+`Search calculators, history, guides`
+
+Keep the field approximately 52dp high, adapting to actual device dimensions.
+
+Preserve the existing search functionality and supported search sources.
+
+Do not create a duplicate search engine.
+
+### 11. Primary actions
+
+Directly beneath search, show two equal-width actions.
+
+**Calculate**
+
+- Light/off-white filled background in dark mode
+- Dark text and icon
+- Prominent but restrained
+
+**New Plan**
+
+- Dark secondary surface
+- White text and plus icon
+
+Both should be approximately 60dp high, with rounded capsule-style corners.
+
+These are the main Home actions.
+
+Do not add more oversized primary buttons.
+
+Calculate opens the existing calculator screen.
+
+New Plan opens the existing Create Plan flow.
+
+### 12. Horizontal calculator shortcuts
+
+Below the two primary buttons, add a horizontally scrollable row of calculator shortcut chips.
+
+This row is important.
+
+It should show frequently used or favourite calculators, for example:
+
+- Salary
+- Compound Interest
+- Tax
+- Currency
+- Business Loan
+
+The examples are for layout only. Populate the row using actual calculator records and usage/favourite data.
+
+Each chip contains:
+
+- A small relevant calculator icon
+- A short readable calculator name
+- A neutral dark surface
+- White or muted iconography
+- Rounded capsule shape
+
+Keep the row on one horizontal line.
+
+Allow horizontal scrolling.
+
+Do not wrap it into a multi-row grid.
+
+Do not create a second bottom navigation bar.
+
+These are direct calculator shortcuts, not navigation destinations.
+
+On tap, open the corresponding existing calculator.
+
+Show a reasonable number of chips at first glance and let the user scroll to discover more.
+
+Do not hard-code usage rankings.
+
+### 13. Upcoming — section header
+
+Use a simple section heading:
+
+**Upcoming**
+
+The heading should be visually restrained.
+
+Do not add an oversized subtitle or large promotional introduction.
+
+When schedules exist, a subtle `See all` action may appear on the right.
+
+The complete Calendar remains the destination for all schedules.
+
+### 14. Upcoming — empty state
+
+Follow the empty-state reference.
+
+Use one compact, wide horizontal surface.
+
+Inside:
+
+- A small calendar icon inside a circular tonal icon area
+- Title: `Nothing coming up`
+- Supporting text: `Reminders and due dates appear here`
+
+Do not create a giant empty-state card.
+
+Do not place a large decorative illustration here.
+
+The card should occupy only the space needed for its content.
+
+When tapped, it may open Calendar if appropriate.
+
+Do not show fake upcoming items.
+
+### 15. Upcoming — populated state
+
+Use the second Home design in the attached HTML:
+
+`Home with Upcoming`
+
+This is the populated version of the same Home section, not a separate screen.
+
+Its structure is:
+
+Section heading:
+
+Upcoming                                      See all
+
+One grouped dark parent surface.
+
+Inside the surface:
+
+**Featured next item**
+
+- Small label: `Next up`
+- Small countdown pill, such as `In 3 days`
+- Schedule title
+- Due date
+- Optional financial amount when the actual record contains one
+- Relevant actions, if supported
+
+Example content from the prototype:
+
+Business loan repayment
+
+Due Wed, Nov 18
+
+$850.00
+
+Actions:
+
+Mark as paid
+
+Remind me
+
+Below the featured item:
+
+Additional compact upcoming rows, each containing:
+
+- Small date tile with month and day
+- Schedule title
+- Relative date
+- Optional amount or trailing arrow
+
+Example rows:
+
+Quarterly tax payment
+
+In 9 days
+
+Savings goal check-in
+
+In 15 days
+
+Use actual schedule data.
+
+Do not hard-code the example titles, dates or amounts.
+
+Only show financial amounts when the linked schedule actually contains them.
+
+Only show `Mark as paid` if the existing financial-date model genuinely supports a paid/completed state.
+
+Do not invent an accounting or payment system for this visual redesign.
+
+`Remind me` must connect to the existing reminder configuration system.
+
+Other item types must use suitable existing actions.
+
+The featured item must remain visually distinct from the smaller upcoming rows without becoming a giant dashboard card.
+
+Display a maximum of three upcoming items in the Home preview:
+
+- One featured next item
+- Up to two additional rows
+
+The section's See all action opens Calendar Agenda.
+
+### 16. Goals & Progress card
+
+Follow the supplied Home reference.
+
+This is a single featured horizontal card, not a list of three large goal cards.
+
+Structure:
+
+Left:
+A square visual tile, approximately 104dp by 104dp.
+
+Inside the tile:
+A circular progress-ring illustration.
+
+Right:
+
+Small muted label:
+
+`Goals & progress`
+
+Main title:
+
+`Set your first financial goal`
+
+CTA:
+
+`Add goal`
+
+Visual styling:
+
+- Parent surface: `#1B1B1D` in dark theme
+- Inner visual tile: `#262628`
+- Muted circular track
+- Green progress accent
+- Off-white centre point
+- Rounded corners
+- Spacious horizontal alignment
+
+The reference uses a circular ring as the visual anchor.
+
+When the user has no goals, reproduce the onboarding/empty-state composition.
+
+When actual goal data is available, adapt the same visual component to real goal progress.
+
+Do not fabricate goal percentages, balances or targets.
+
+The Add goal action must use an existing genuine Goal creation destination if available.
+
+Do not introduce a fake Goals data system as part of this visual-only change.
+
+### 17. Recent Work section
+
+The Recent Work section is a key part of the new Home design.
+
+Use the supplied reference's two-column grid.
+
+Header:
+
+`Recent work`
+
+Right:
+
+`See all`
+
+Below it, display a two-column grid of compact calculation tiles.
+
+Do not use the former single large grouped list card.
+
+Do not use full-width recent calculation rows.
+
+Do not use oversized, empty calculator cards.
+
+### 18. Recent Work tile structure
+
+Each tile should have:
+
+**Top area**
+
+- Small calculator icon inside a subtle rounded icon surface
+- Existing overflow action menu, if supported
+
+**Middle visual area**
+
+A small, subtle visual motif relevant to the calculator.
+
+Examples from the reference:
+
+- Salary: a short horizontal indicator line
+- Compound Interest: a thin upward-curving green line
+
+These should remain subtle.
+
+Do not invent financial trends or show misleading graph data.
+
+If a real saved-data series supports a chart, use genuine data.
+
+Otherwise treat the line as a decorative visual motif, not a representation of real performance.
+
+**Bottom information**
+
+- Calculator name and date
+- Primary calculation result in larger, readable typography
+- One line of secondary context
+
+Example:
+
+Salary · Oct 4
+
+$4,828.33
+
+Gross $6,000 / mo
+
+Compound · Oct 4
+
+$59,365.38
+
+$1,000 · 10 yrs @ 8.5%
+
+The values above are examples only.
+
+Use existing Room history/saved-calculation sources.
+
+Do not hard-code sample calculations into the user's actual Home.
+
+### 19. Recent Work grid and See All tile
+
+Use two columns.
+
+Show a maximum of three recent calculation tiles.
+
+When there are more than three records, use the fourth grid position for a dedicated browse-more tile.
+
+The browse-more tile should have:
+
+- Transparent or background-matching surface
+- Subtle dashed outline
+- Circular arrow icon
+- Text: `See all N`
+
+N is the actual total count.
+
+This tile opens the existing complete History/My Calculations destination.
+
+The section header See all action should also open the same full destination.
+
+Do not create a duplicate history database.
+
+When there are three or fewer records, show the available items without inventing an empty fourth tile.
+
+### 20. Recent Work empty state
+
+If no calculation history exists:
+
+Use a restrained compact empty state.
+
+Example:
+
+`No recent calculations yet`
+
+`Start calculating to see your work here.`
+
+Use the same neutral surface language.
+
+Do not insert fake calculation results.
+
+### 21. Bottom navigation
+
+Preserve the existing primary navigation:
+
+Home
+Calculate
+Plans
+Calendar
+More
+
+Match the attached reference:
+
+- Dark bottom surface
+- Neutral inactive icons and labels
+- Active destination on a subtle rounded background
+- White/bright active icon and label
+- No large purple active pill
+- Clear spacing between navigation items
+
+Do not rename routes or rebuild navigation.
+
+Maintain proper insets and fixed bottom navigation behavior.
+
+The Home content must scroll behind/above the bottom bar without being clipped.
+
+---
+
+# PART D — CALCULATOR DISCOVERY SCREEN
+
+### 22. Important change from the previous calculator proposal
+
+The latest attached Calculator design uses a **grouped list-based catalogue**, not the previously proposed two-column tile grid.
+
+This latest reference supersedes the earlier two-column calculator-card instruction.
+
+Do not implement the old two-column card grid.
+
+Follow the Calculator screen in:
+
+`DexCalc Home Redesign (2).html`
+
+and:
+
+`Screenshot_20261115-171903.jpg`
+
+### 23. Calculator screen header
+
+Title:
+
+`Calculators`
+
+Use the same compact header language as Home.
+
+Top-right:
+
+- Notification bell
+- AI sparkle icon
+
+Use the same actual destinations as Home.
+
+Do not show the app logo or a second brand subtitle.
+
+### 24. Calculator search
+
+Use a wide rounded search field directly below the header.
+
+Placeholder:
+
+`Search 11 calculators`
+
+The count should reflect the actual calculator catalogue, not a hard-coded number.
+
+Preserve existing search behavior.
+
+### 25. Category filters
+
+Show a horizontal, scrollable category row:
+
+- All
+- Most used
+- Business
+- Personal
+- Investing
+
+Use neutral surfaces.
+
+Selected filter:
+
+Off-white surface with dark text in the dark theme.
+
+Unselected filters:
+
+Dark neutral surface with muted/light text.
+
+Keep filters compact.
+
+They should not dominate the screen.
+
+Filtering must use actual calculator category data.
+
+### 26. Favorites section
+
+When favourite calculators exist, show:
+
+`Favorites`
+
+and the live favourite count.
+
+Under it, show a horizontally scrollable row of compact calculator chips.
+
+Each chip contains:
+
+- Calculator icon
+- Calculator name
+
+Examples:
+
+Currency Converter
+
+Salary Calculator
+
+Tax Calculator
+
+Compound Interest
+
+Use real favourite data.
+
+Tapping a chip opens its existing calculator.
+
+Do not duplicate favourite state.
+
+If no favourites exist, hide the section or show an appropriate genuine empty treatment.
+
+### 27. Most used section
+
+Use a simple section title:
+
+`Most used`
+
+Below it, one grouped dark surface containing compact calculator rows.
+
+Each row contains:
+
+- A circular/subtle icon tile, approximately 44dp
+- Full calculator name
+- Short explanation
+- Favourite star on the right
+
+Examples from the reference:
+
+Currency Converter
+Real-time exchange rates
+
+Salary Calculator
+Gross pay to take-home
+
+Tax Calculator
+Income tax by country
+
+Compound Interest
+See savings grow over time
+
+Use accurate descriptions for the application's actual capabilities.
+
+Do not truncate calculator names unnecessarily.
+
+Each row should have sufficient height and spacing to be easy to scan.
+
+Tapping a row opens its calculator.
+
+Tapping the star changes favourite state without opening the calculator.
+
+The entire group should feel like one organised list surface, not many separate large cards.
+
+### 28. Sponsored content card
+
+The Calculator reference includes a compact sponsored-content strip.
+
+Keep the ad representation short and restrained.
+
+Structure:
+
+Small label:
+
+`Sponsored`
+
+Title:
+
+Short ad headline
+
+Supporting text:
+
+One concise provider/offer line
+
+Trailing chevron.
+
+Do not create a large promotional panel.
+
+Do not create a tall colorful banner.
+
+Do not hard-code a specific advertiser or offer.
+
+Use the existing AdMob/ad-content integration.
+
+If no ad content is available, omit the card rather than showing fake sponsored content.
+
+The ad must remain clearly identified as sponsored.
+
+Preserve existing ad policy and monetization behavior.
+
+### 29. Calculator category sections
+
+After Most used and any sponsored placement, display the category sections.
+
+Examples:
+
+Business
+Personal
+Investing
+
+Each category contains one grouped surface with compact list rows.
+
+Every calculator row contains:
+
+- 44dp icon tile
+- Full calculator name
+- Short explanation
+- Favourite star
+
+Example Business calculators:
+
+Business Loan
+Repayments and total interest
+
+Profit Margin
+What you keep from each sale
+
+ROI
+Return on an investment
+
+Break-even
+Sales needed to cover costs
+
+Use the actual existing calculator catalogue.
+
+Do not invent calculators.
+
+Preserve all 11 existing calculators and all working routes.
+
+### 30. Calculator screen visual hierarchy
+
+The screen should read:
+
+Title
+Search
+Category filters
+Favorites
+Most used
+Sponsored strip, when available
+Category sections
+
+Do not make every section a large standalone card.
+
+Use section spacing and compact grouped surfaces.
+
+Avoid the large unused card interiors from the old screen.
+
+Avoid tiny truncated text.
+
+The user should be able to identify what every calculator does at a glance.
+
+---
+
+# PART E — MOTION AND INTERACTION
+
+### 31. Motion
+
+Use subtle, purposeful Compose animations.
+
+Appropriate:
+
+- Smooth horizontal chip scrolling
+- Gentle selection feedback
+- Small favorite-star animation
+- Subtle card press feedback
+- Smooth progress-ring update
+- Lightweight content transitions when sections update
+- Animated expand/collapse if existing Home interactions support it
+
+Avoid:
+
+- Continuous movement
+- Excessive bounce
+- Parallax everywhere
+- Large scale effects
+- Endless pulsing
+- Animation on every scroll frame
+- Heavy animation dependencies
+
+Scrolling must remain smooth on normal Android devices.
+
+Animations must never make content harder to read.
+
+### 32. Interaction contracts
+
+Home:
+
+- Notification bell → Notification Inbox
+- AI sparkle → existing AI destination, where implemented
+- Search → existing search experience
+- Calculate → Calculate root
+- New Plan → Create Plan
+- Calculator chip → selected calculator
+- Upcoming See all → Calendar Agenda
+- Upcoming item → relevant Schedule Detail
+- Add goal → genuine existing goal destination
+- Recent tile → relevant calculation detail
+- Recent See all → existing History/Saved Calculations destination
+
+Calculate:
+
+- Search → actual calculator filtering
+- Category filter → actual category selection
+- Favourite chip → calculator destination
+- Calculator row → calculator destination
+- Star → favourite toggle
+- Sponsored card → actual ad destination
+- Bottom navigation → existing root routes
+
+Every visible interactive control must have a valid action.
+
+---
+
+# PART F — IMPLEMENTATION AND DATA REQUIREMENTS
+
+### 33. Reuse existing architecture
+
+Before creating components, inspect existing Compose components.
+
+Reuse the existing:
+
+- Theme infrastructure
+- DexCalc design tokens where appropriate
+- Navigation
+- Search component
+- Calculator catalogue
+- Favourites
+- History
+- Saved Calculations
+- Plans
+- Calendar repository
+- Schedule repository
+- Analytics
+
+Do not create duplicate ViewModels or data stores just to support the redesign.
+
+### 34. Live data only
+
+Use actual application data.
+
+Home:
+
+- Upcoming comes from existing scheduling data.
+- Recent Work comes from existing calculation/history data.
+- Goals comes from real Goal data if implemented.
+
+Calculate:
+
+- Calculator list comes from existing calculator definitions.
+- Favourites come from existing favourite state.
+- Most used comes from existing usage data where available.
+- Sponsored content comes from the existing ad system.
+
+Do not insert the design example data into Room.
+
+Do not hard-code money values.
+
+Do not fabricate goal progress.
+
+Do not fabricate upcoming events.
+
+### 35. Responsive layout
+
+The reference HTML uses a 390dp-wide mobile canvas.
+
+Use it as a proportion/layout reference, not a fixed screen size.
+
+Adapt to:
+
+- Actual device width
+- System status bar
+- Bottom navigation insets
+- Scrollable content
+- Small phones
+- Wider phones
+- Tablets where supported
+
+Do not hard-code a fixed 1200dp screen height.
+
+Use the app's existing Compose scrolling architecture.
+
+Do not allow the bottom navigation to cover recent content.
+
+### 36. Theme verification
+
+Verify both Home and Calculate in:
+
+Light
+Dark
+System
+
+Dark must closely match the supplied reference.
+
+Light must retain the same composition and hierarchy with a properly designed light surface treatment.
+
+Do not let other application screens unexpectedly inherit screen-specific colors from this redesign.
+
+### 37. Localization
+
+Use the existing localization system.
+
+Do not introduce hard-coded English strings into the new Compose screens.
+
+Support existing language and RTL behavior.
+
+### 38. Analytics and privacy
+
+Keep existing privacy-safe analytics behavior.
+
+Do not transmit:
+
+- Calculation results
+- Financial amounts
+- Schedule titles
+- Plan notes
+- Personal descriptions
+- Goal values
+
+Do not create new analytics events containing private content.
+
+---
+
+# PART G — STRICT DO-NOT LIST
+
+Do not:
+
+1. Restore a time-based greeting.
+2. Restore the app logo beside DexCalc.
+3. Add a subtitle under DexCalc.
+4. Add a large Home hero advertisement.
+5. Make purple the dominant Home color.
+6. Add a row of duplicate bottom-navigation shortcuts.
+7. Turn every Home section into a large card.
+8. Make Home a dense financial dashboard.
+9. Use the old two-column calculator card grid.
+10. Truncate calculator names.
+11. Use fake saved calculations or fake goals.
+12. Add fake financial charts.
+13. Create another History or Favourites database.
+14. Change Calendar, Plans or notification functionality.
+15. Replace native Compose UI with WebView/HTML.
+16. Rewrite the entire navigation architecture.
+17. Remove existing AdMob or Firebase integration.
+18. Change global design tokens unnecessarily.
+19. Add unnecessary animation dependencies.
+20. Claim a feature works if its action is not wired.
+
+---
+
+# PART H — FINAL ACCEPTANCE TESTS
+
+### 39. Home visual acceptance
+
+Compare the final Home against `Home.png`.
+
+It must have:
+
+- DexCalc wordmark only
+- Bell and AI sparkle icons
+- No greeting
+- No subtitle under the brand
+- Search
+- Two primary actions
+- Horizontal calculator shortcut chips
+- Upcoming section
+- Goals & Progress card
+- Recent Work two-column grid
+- Existing five-item bottom navigation
+
+The new Home should look recognisably like the supplied design, not merely be inspired by it.
+
+### 40. Upcoming states
+
+Test:
+
+- No upcoming items
+- One item
+- Three items
+- More than three items
+
+Verify:
+
+- Correct empty state
+- Featured next item when populated
+- Two additional compact rows at most
+- See all route
+- Correct item-specific actions
+- Live values from the database
+
+### 41. Goals states
+
+Test:
+
+- No goals
+- Existing real goals, if implemented
+
+Verify:
+
+- Empty-state visual
+- Add goal destination
+- Real progress values only
+- No fabricated target or percentage
+
+### 42. Recent Work states
+
+Test:
+
+- No calculations
+- One calculation
+- Two calculations
+- Three calculations
+- More than three calculations
+
+Verify:
+
+- Two-column layout
+- Correct icons
+- Readable results
+- Supporting context
+- Correct See all count
+- Correct navigation
+- No fake sparkline data
+
+### 43. Calculate acceptance
+
+Verify:
+
+- Header
+- Search
+- Category filters
+- Favorites
+- Most used
+- Compact sponsored card
+- Business/Personal/Investing sections
+- Star toggling
+- All 11 calculators retained
+- No truncated names
+- No broken calculator routes
+
+### 44. Navigation and feature regression
+
+Verify:
+
+Home
+Calculate
+Plans
+Calendar
+More
+
+remain the five primary destinations.
+
+Verify:
+
+- Calendar still works.
+- Reminders still work.
+- Android notification functionality remains unchanged.
+- Widget Manager remains accessible.
+- Widgets remain registered and functional.
+- Plans still persist.
+- Saved Calculations still persist.
+- History remains intact.
+- Settings and theme selection still work.
+
+### 45. Build and final report
+
+Run relevant automated tests.
+
+Run debug build.
+
+Run release build.
+
+Inspect actual screenshots on a real phone or a representative emulator.
+
+Report:
+
+1. Home files modified.
+2. Calculator files modified.
+3. Reusable components reused/created.
+4. Data sources connected.
+5. Upcoming empty/populated behavior.
+6. Goals behavior.
+7. Recent Work behavior.
+8. Calculator discovery behavior.
+9. Navigation verification.
+10. Light/dark verification.
+11. Regression test results.
+12. Debug and release build results.
+13. Any remaining limitations.
+
+Do not claim the visual redesign is complete merely because the project compiles.
+
+The final result must be compared directly against the supplied references.
+
+## FINAL INSTRUCTION
+
+The attached design is the visual target.
+
+Implement what the references actually show.
+
+Do not reinterpret the design into another generic finance dashboard.
+
+Do not add visual elements because they seem fashionable.
+
+Do not make the Home screen louder, chunkier or more purple.
+
+DexCalc should feel quieter, cleaner and easier to understand.
+
+The user should see the application name, understand the primary actions, recognise the next important information, and choose to open more detail only when needed.
+
+Preserve the existing application and its working functionality.
+
+END OF UI REDESIGN CONTRACT.

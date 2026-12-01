@@ -1,0 +1,136 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DexCalc · Percentage</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E0E0F;--s1:#1B1B1D;--s2:#262628;--s3:#2E2E31;--tx:#F5F5F5;--mu:#8E8E93;--g:#22E07A;--am:#F5B94A;--rd:#FF6B6B;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#050506}
+body{font-family:Inter,system-ui,sans-serif;color:var(--tx);display:flex;justify-content:center}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit;background:none;padding:0;text-align:left}
+input{font-family:inherit;color:inherit;border:0;background:none;outline:0;min-width:0}
+.app{position:relative;width:100%;max-width:430px;height:100dvh;background:var(--bg);overflow:hidden}
+@media(min-width:500px){.app{height:min(900px,100dvh);margin:auto;border-radius:36px;border:1px solid #1d1d20}}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
+.top{position:sticky;top:0;z-index:5;display:flex;padding:calc(env(safe-area-inset-top,0px) + 12px) 20px 14px;background:linear-gradient(var(--bg) 55%,transparent)}
+.ib{width:44px;height:44px;border-radius:22px;background:var(--s1);display:flex;align-items:center;justify-content:center}
+.ib:active,.btn:active,.key:active{transform:scale(.96)}
+.pad{padding:0 20px 60px;transition:padding .3s}.pad.k{padding-bottom:370px}
+h1{font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em;margin:0}
+.sub{font-size:16px;line-height:1.5;color:var(--mu);margin:6px 0 20px}
+.lbl{font-size:13px;font-weight:500;color:var(--mu);margin:26px 6px 10px}
+.card{background:var(--s1);border-radius:28px;padding:18px}
+.modes{padding:6px 8px}
+.mode{width:100%;display:flex;align-items:center;gap:12px;padding:14px 12px;border-radius:22px}
+.mode+.mode{border-top:1px solid var(--s2);border-radius:0}.mode:active{background:var(--s2)}
+.mode span{flex:1}.mode b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em}.mode small{display:block;font-size:13px;color:var(--mu);margin-top:3px}
+.mode .rd{width:24px;height:24px;border-radius:12px;border:2px solid #4a4a4f;flex:none;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.mode.on .rd{background:var(--tx);border-color:var(--tx)}.mode.on .rd:after{content:"";width:8px;height:8px;border-radius:4px;background:var(--bg)}
+.fl{font-size:13px;font-weight:500;color:var(--mu);margin:0 4px 8px}.fld{margin-bottom:14px}
+.in{height:60px;border-radius:30px;background:var(--s2);border:1.5px solid transparent;display:flex;align-items:center;gap:8px;padding:0 20px;width:100%;transition:border-color .2s,background .2s}
+.in.on{background:var(--s3);border-color:#3a3a3e}
+.in i{font-style:normal;color:var(--mu);font-size:17px;font-weight:500}
+.in input{flex:1;font-size:18px;font-weight:600;width:100%}.in input::placeholder{color:#55555a;font-weight:500}
+.btn{height:60px;width:100%;border-radius:30px;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;background:var(--tx);color:var(--bg);margin-top:6px;text-align:center}
+.sp{width:20px;height:20px;border-radius:10px;border:2.5px solid rgba(14,14,15,.2);border-top-color:var(--bg);animation:rot .7s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
+.hint{display:none;font-size:13px;color:var(--am);margin:12px 6px 0}.hint.on{display:block}
+.inv{background:var(--tx);color:var(--bg);border-radius:28px;padding:20px;margin-top:18px}
+.inv.stale .big{opacity:.28}.big{transition:opacity .25s}
+.inv .cl{font-size:13px;font-weight:500;color:#55555a}
+.big{font-size:44px;font-weight:700;letter-spacing:-.03em;margin-top:6px;white-space:nowrap}
+.inv .m{font-size:14px;color:#55555a;margin-top:6px;line-height:1.45}
+.acts{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid #e4e4e6}
+.ab{height:40px;padding:0 14px;border-radius:20px;background:#ececee;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600}.ab .i{width:17px;height:17px}.ab.on .i{fill:var(--bg)}
+.cmp+.cmp{margin-top:16px}.cmp .h{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}.cmp .h span{color:var(--mu)}.cmp .h b{font-weight:600}
+.cmp .t{height:12px;border-radius:6px;background:var(--s2)}.cmp .t div{height:100%;border-radius:6px;transition:width .6s cubic-bezier(.3,.8,.3,1)}
+.cap{font-size:13px;color:var(--mu);margin-top:14px;line-height:1.5}
+.kvc{padding:6px 18px}.kv{display:flex;justify-content:space-between;gap:14px;padding:14px 0;font-size:15px}.kv+.kv{border-top:1px solid var(--s2)}.kv span{color:var(--mu)}.kv b{font-weight:600;text-align:right}
+.tx p{margin:0;font-size:15px;line-height:1.55}
+.note{display:flex;gap:12px;font-size:14px;line-height:1.5;color:var(--mu);margin-top:12px;padding:0 6px}.note .i{margin-top:2px}
+.acc{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--s1);border-radius:26px;padding:18px;font-size:15px;font-weight:600;margin-top:12px}.acc .i{color:var(--mu);transition:transform .3s}.acc.on .i{transform:rotate(90deg)}
+.accb{display:none;background:var(--s1);border-radius:22px;margin-top:6px;padding:16px 18px;font-size:14px;line-height:1.6;color:var(--mu)}.accb.on{display:block}.accb b{color:var(--tx);display:block;font-weight:600;margin-bottom:6px;font-size:15px}
+.kp{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:12;background:rgba(32,32,35,.88);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.07);border-radius:32px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:10px 10px 12px;transform:translateY(125%);transition:transform .38s cubic-bezier(.3,.8,.3,1)}.kp.on{transform:none}
+.kh{display:flex;align-items:center;justify-content:space-between;padding:0 2px 8px}.kh .t{font-size:13px;font-weight:500;color:var(--mu)}.kb{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.kg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.key{height:54px;border-radius:27px;background:var(--s2);font-size:22px;font-weight:600;display:flex;align-items:center;justify-content:center;text-align:center}.key.m{background:var(--s3);font-size:14px}.key.go{background:var(--tx);color:var(--bg);grid-column:4;grid-row:3/5;height:auto;font-size:15px}
+.toast{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translate(-50%,-90px);background:var(--tx);color:var(--bg);font-size:14px;font-weight:600;padding:12px 18px;border-radius:24px;z-index:30;transition:transform .35s cubic-bezier(.3,.8,.3,1);white-space:nowrap}.toast.on{transform:translate(-50%,0)}
+.blk{animation:in .5s both}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+</style></head><body><div class="app">
+<div class="scr" id="sc"><div class="top"><button class="ib" id="back" aria-label="Back"></button></div>
+<div class="pad" id="pad"><div id="head" class="blk"></div><div id="form"></div><div id="res" class="blk"></div></div></div>
+<div class="kp" id="kp"><div class="kh"><button class="kb" id="kcol" aria-label="Hide keypad"></button><span class="t" id="kt"></span><button class="kb" id="kkb" aria-label="Standard keyboard"></button></div><div class="kg" id="kg"></div></div>
+<div class="toast" id="toast"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const IC={back:'<path d="m12 19-7-7 7-7M19 12H5"/>',star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L8 14.2 3 9.3l6.9-1z"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',share:'<path d="M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',chev:'<path d="m6 9 6 6 6-6"/>',r:'<path d="m9 18 6-6-6-6"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',del:'<path d="M21 5H9l-6 7 6 7h12zM17 9l-5 6M12 9l5 6"/>',kb:'<rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'};
+const I=n=>`<svg class="i" viewBox="0 0 24 24">${IC[n]}</svg>`;
+const num=x=>parseFloat(x)||0,n2=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sg=(n,d=1)=>(n>0?'+':n<0?'−':'')+Math.abs(n).toFixed(d)+'%';
+const disp=s=>{if(s==='')return'';const[a,b]=s.split('.');return(a||'0').replace(/\B(?=(\d{3})+(?!\d))/g,',')+(b!==undefined?'.'+b:'')};
+const MD=[{id:1,t:'What is X% of Y?',d:'Find a portion, such as 15% of 250',f:[['Percentage (X)','%'],['Base amount (Y)']]},
+ {id:2,t:'X is what % of Y?',d:'Find a share, such as 35 out of 140',f:[['Part (X)'],['Whole (Y)']]},
+ {id:3,t:'% increase or decrease',d:'Find the change from X to Y, such as 200 to 280',f:[['Starting value (X)'],['Ending value (Y)']]}];
+const S={m:1,v:{1:{a:'15',b:'250'},2:{a:'35',b:'140'},3:{a:'200',b:'280'}},sh:{},fav:0};
+const snap=()=>S.m+JSON.stringify(S.v[S.m]);S.sh[1]=null;S.shown=snap();
+let act=null,native=0,D=null;
+const KEY=['a','b'];
+function calc(){const v=S.v[S.m],a=num(v.a),b=num(v.b);
+ if(S.m==1)return{a,b,res:a/100*b};
+ if(S.m==2)return{a,b,res:b?a/b*100:null};
+ return{a,b,res:a?(b-a)/a*100:null,abs:b-a}}
+function head(){$('#head').innerHTML=`<h1>Percentage</h1><p class="sub">Portions, shares and percentage change.</p><div class="card modes">${MD.map(m=>`<button class="mode ${S.m==m.id?'on':''}" data-m="${m.id}"><span><b>${m.t}</b><small>${m.d}</small></span><i class="rd"></i></button>`).join('')}</div>`}
+function form(){const M=MD[S.m-1];let h=`<div class="card" style="margin-top:12px">`;
+ M.f.forEach((f,i)=>{h+=`<div class="fld"><div class="fl">${f[0]}</div><div class="in" data-k="${KEY[i]}"><input data-k="${KEY[i]}" inputmode="none" autocomplete="off" placeholder="0" value="${disp(S.v[S.m][KEY[i]])}" aria-label="${f[0]}">${f[1]?`<i>${f[1]}</i>`:''}</div></div>`});
+ h+=`<div class="hint" id="hint">Inputs changed. Tap Calculate to update the result.</div><button class="btn" id="go">Calculate</button></div>`;$('#form').innerHTML=h}
+function results(){const d=D=calc(),m=S.m;let lab,big,sub,vis,rows,interp,tip,calcT,copy;
+ if(m==1){lab=`${n2(d.a)}% of ${n2(d.b)}`;big=n2(d.res);copy=big;sub=`${n2(d.b)} plus ${n2(d.a)}% is ${n2(d.b+d.res)}`;
+  vis=`<div class="lbl">Portion of the base</div><div class="card"><div class="cmp"><div class="h"><span>${n2(d.res)} of ${n2(d.b)}</span><b>${n2(d.a)}%</b></div><div class="t"><div style="width:${Math.min(100,d.a)}%;background:#22E07A"></div></div></div>${d.a>100?'<div class="cap">The percentage is above 100%, so the portion is larger than the base.</div>':''}</div>`;
+  rows=[['Percentage (X)',n2(d.a)+'%'],['Base value (Y)',n2(d.b)],['Calculated portion',n2(d.res)],['Base plus '+n2(d.a)+'%',n2(d.b+d.res)],['Base minus '+n2(d.a)+'%',n2(d.b-d.res)]];
+  interp=`${n2(d.a)}% of ${n2(d.b)} equals ${n2(d.res)}. Adding it to the base gives ${n2(d.b+d.res)}, and taking it off gives ${n2(d.b-d.res)}.`;
+  tip='Useful for tax, tips, discounts, commissions and equity splits.';calcT=`<b>Portion = (X ÷ 100) × Y</b>(${n2(d.a)} ÷ 100) × ${n2(d.b)} = ${n2(d.res)}.`}
+ else if(m==2){const r=d.res;lab=`${n2(d.a)} out of ${n2(d.b)}`;big=r===null?'Not defined':n2(r)+'%';copy=big;sub=r===null?'The whole (Y) cannot be zero.':`${n2(d.b-d.a)} remains, which is ${n2(100-r)}% of the whole`;
+  vis=r===null?'':`<div class="lbl">Share of the whole</div><div class="card"><div class="cmp"><div class="h"><span>${n2(d.a)} of ${n2(d.b)}</span><b>${n2(r)}%</b></div><div class="t"><div style="width:${Math.max(0,Math.min(100,r))}%;background:#22E07A"></div></div></div></div>`;
+  rows=[['Part (X)',n2(d.a)],['Whole (Y)',n2(d.b)],['Share of whole',r===null?'Not defined':n2(r)+'%'],['Remainder',n2(d.b-d.a)],['Remainder share',r===null?'Not defined':n2(100-r)+'%']];
+  interp=r===null?'Enter a whole amount above zero to find the share.':`${n2(d.a)} is ${n2(r)}% of ${n2(d.b)}. The remaining ${n2(d.b-d.a)} makes up the other ${n2(100-r)}%.`;
+  tip='Useful for budget shares, completion rates and market share.';calcT=`<b>Share = (X ÷ Y) × 100</b>(${n2(d.a)} ÷ ${n2(d.b)}) × 100 ${r===null?'is undefined when Y is zero':'= '+n2(r)+'%'}.`}
+ else{const r=d.res,up=d.abs>=0,mx=Math.max(d.a,d.b,1);lab=`${up?'Increase':'Decrease'} from ${n2(d.a)} to ${n2(d.b)}`;big=r===null?'Not defined':sg(r);copy=big;sub=r===null?'The starting value (X) cannot be zero.':`${n2(Math.abs(d.abs))} ${up?'higher':'lower'} than where you started`;
+  vis=`<div class="lbl">Start vs end</div><div class="card"><div class="cmp"><div class="h"><span>Start</span><b>${n2(d.a)}</b></div><div class="t"><div style="width:${d.a/mx*100}%;background:#8E8E93"></div></div></div><div class="cmp"><div class="h"><span>End</span><b>${n2(d.b)}</b></div><div class="t"><div style="width:${d.b/mx*100}%;background:${up?'#22E07A':'#FF6B6B'}"></div></div></div></div>`;
+  const back=d.b?(d.a-d.b)/d.b*100:null;
+  rows=[['Starting value (X)',n2(d.a)],['Ending value (Y)',n2(d.b)],['Absolute change',(d.abs>0?'+':'')+n2(d.abs)],['Percentage change',r===null?'Not defined':sg(r,2)],['Change needed to return',back===null?'Not defined':sg(back,2)]];
+  interp=r===null?'Enter a starting value above zero to find the change.':`The value ${up?'rose':'fell'} from ${n2(d.a)} to ${n2(d.b)}, a change of ${sg(r)}. To get back to ${n2(d.a)}, it would need to move ${back===null?'—':sg(back)}.`;
+  tip='A fall needs a larger rise to recover. A 50% drop needs a 100% rise to get back.';calcT=`<b>Change = ((Y − X) ÷ X) × 100</b>((${n2(d.b)} − ${n2(d.a)}) ÷ ${n2(d.a)}) × 100 ${r===null?'is undefined when X is zero':'= '+sg(r,2)}.`}
+ $('#res').innerHTML=`<div class="inv" id="inv"><div class="cl">${lab}</div><div class="big">${big}</div><div class="m">${sub}</div>
+ <div class="acts"><button class="ab ${S.fav?'on':''}" id="fav">${I('star')}Favorite</button><button class="ab" id="cp" data-v="${copy}">${I('copy')}Copy</button><button class="ab" id="sh">${I('share')}Share</button></div></div>${vis}
+ <div class="lbl">Breakdown</div><div class="card kvc">${rows.map(x=>`<div class="kv"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div>
+ <div class="lbl">What this means</div><div class="card tx"><p>${interp}</p></div><div class="note">${I('info')}<span>${tip}</span></div>
+ <button class="acc" id="acc">How this was calculated${I('r')}</button><div class="accb" id="accb">${calcT}</div>`;stale()}
+function stale(){const s=snap()!==S.shown;$('#hint').classList.toggle('on',s);$('#inv').classList.toggle('stale',s)}
+function openPad(k){if(native)return;act=k;$('#kp').classList.add('on');$('#pad').classList.add('k');mark();$('#kt').textContent=MD[S.m-1].f[KEY.indexOf(k)][0];$('[data-k=go]').textContent=k=='b'?'Calculate':'Next';
+ const el=document.querySelector(`.in[data-k="${k}"]`),y=el.getBoundingClientRect().top-$('#sc').getBoundingClientRect().top;if(y>320)$('#sc').scrollBy({top:y-190,behavior:'smooth'})}
+function closePad(){act=null;$('#kp').classList.remove('on');$('#pad').classList.remove('k');mark()}
+function mark(){document.querySelectorAll('.in[data-k]').forEach(e=>e.classList.toggle('on',e.dataset.k===act))}
+function setVal(k,v){S.v[S.m][k]=v;document.querySelector(`input[data-k="${k}"]`).value=disp(v);stale()}
+function press(k){let a=S.v[S.m][act];if(k==='del')a=a.slice(0,-1);else if(k==='.'){if(a.includes('.'))return;a=(a||'0')+'.'}else{const[i,d]=a.split('.');if(d!==undefined&&d.length>=2)return;if(d===undefined&&i.length>=12)return;a=a==='0'?k:a+k}setVal(act,a)}
+function calculate(){if(snap()===S.shown){closePad();return toast('Already up to date')}
+ const b=$('#go');b.innerHTML='<span class="sp"></span>';closePad();setTimeout(()=>{S.shown=snap();S.fav=0;b.textContent='Calculate';results();toast('Saved to history')},650)}
+$('#kg').innerHTML=['1','2','3','del','4','5','6','paste','7','8','9','go','.','0'].map(k=>k=='del'?`<button class="key m" data-k="del" aria-label="Delete">${I('del')}</button>`:k=='paste'?`<button class="key m" data-k="paste">Paste</button>`:k=='go'?`<button class="key go" data-k="go">Calculate</button>`:k=='0'?`<button class="key" data-k="0" style="grid-column:2/4">0</button>`:`<button class="key" data-k="${k}">${k}</button>`).join('');
+$('#kg').onclick=async e=>{const b=e.target.closest('.key');if(!b)return;const k=b.dataset.k;
+ if(k=='go'){if(b.textContent=='Next')return openPad('b');return calculate()}
+ if(k=='paste'){try{const t=(await navigator.clipboard.readText()).replace(/[^\d.]/g,'');if(!t)throw 0;setVal(act,t.slice(0,14))}catch(_){toast('Nothing to paste')}return}press(k)};
+$('#kcol').innerHTML=I('chev');$('#kkb').innerHTML=I('kb');$('#back').innerHTML=I('back');
+$('#kcol').onclick=closePad;$('#back').onclick=()=>toast('Returns to Calculate');
+$('#kkb').onclick=()=>{const k=act;closePad();native=1;const i=document.querySelector(`input[data-k="${k}"]`);i.setAttribute('inputmode','decimal');i.focus();toast('Using the standard keyboard')};
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)};
+$('#head').addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(!m||+m.dataset.m===S.m)return;closePad();S.m=+m.dataset.m;S.shown=snap();S.fav=0;head();form();results();$('#sc').scrollTo({top:0,behavior:'smooth'})});
+$('#form').addEventListener('click',e=>{if(e.target.closest('#go'))return calculate();const w=e.target.closest('.in[data-k]');if(w){if(native)w.querySelector('input').focus();else openPad(w.dataset.k)}});
+$('#form').addEventListener('input',e=>{const i=e.target;if(!i.dataset.k)return;let v=i.value.replace(/[^\d.]/g,'');const p=v.split('.');if(p.length>2)v=p[0]+'.'+p.slice(1).join('');S.v[S.m][i.dataset.k]=v;i.value=disp(v);stale()});
+$('#form').addEventListener('focusout',e=>{if(native&&e.target.tagName=='INPUT'){native=0;e.target.setAttribute('inputmode','none')}});
+$('#res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id=='fav'){S.fav^=1;b.classList.toggle('on');toast(S.fav?'Added to favorites':'Removed from favorites')}
+ if(b.id=='cp'){const v=b.dataset.v;try{navigator.clipboard.writeText(v)}catch(_){}toast('Copied '+v)}
+ if(b.id=='sh')toast('Share sheet opens here');
+ if(b.id=='acc'){b.classList.toggle('on');$('#accb').classList.toggle('on')}});
+head();form();results();
+</script></body></html>

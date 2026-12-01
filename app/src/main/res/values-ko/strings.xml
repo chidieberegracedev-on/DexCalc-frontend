@@ -1,0 +1,362 @@
+<resources>
+    <string name="app_name">DexCalc</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">홈</string>
+    <string name="nav_calculate">계산</string>
+    <string name="nav_calculators">계산기</string>
+    <string name="nav_plans">계획</string>
+    <string name="nav_calendar">캘린더</string>
+    <string name="nav_more">더보기</string>
+    <string name="nav_history">기록</string>
+    <string name="nav_learn">학습</string>
+    <string name="nav_settings">설정</string>
+
+    <!-- General Common -->
+    <string name="search">검색</string>
+    <string name="close">닫기</string>
+    <string name="cancel">취소</string>
+    <string name="save">저장</string>
+    <string name="calculate">계산</string>
+    <string name="calculate_results">결과 계산</string>
+    <string name="recalculate">다시 계산</string>
+    <string name="clear">지우기</string>
+    <string name="delete">삭제</string>
+    <string name="share">공유</string>
+    <string name="copy">복사</string>
+    <string name="copied">클립보드에 복사되었습니다</string>
+    <string name="favorite">즐겨찾기</string>
+    <string name="unfavorite">즐겨찾기 해제</string>
+    <string name="back">뒤로</string>
+    <string name="select">선택</string>
+    <string name="done">완료</string>
+    <string name="next">다음</string>
+    <string name="repeat">반복</string>
+    <string name="all">전체</string>
+    <string name="reset">재설정</string>
+    <string name="filter">필터</string>
+    <string name="overview">개요</string>
+    <string name="results">결과</string>
+    <string name="details">상세 정보</string>
+    <string name="summary">요약</string>
+    <string name="verified">검증됨</string>
+    <string name="planned">예정됨</string>
+    <string name="roadmap">로드맵</string>
+    <string name="supported">지원됨</string>
+    <string name="not_available_yet">아직 이용 불가</string>
+    <string name="learn_more">자세히 알아보기</string>
+    <string name="coming_soon">출시 예정</string>
+
+    <!-- Home Screen -->
+    <string name="search_home_placeholder">11가지 계산기, 기록, 가이드 검색…</string>
+    <string name="continue_calculation">계산 계속하기</string>
+    <string name="last_used">최근 사용</string>
+    <string name="favorites_section">즐겨찾는 계산기</string>
+    <string name="favorites_empty">즐겨찾는 계산기가 아직 고정되지 않았습니다</string>
+    <string name="recent_activity">최근 활동</string>
+    <string name="view_all_history">전체 보기</string>
+    <string name="no_recent_history">최근 계산 내역이 없습니다</string>
+    <string name="explore_all_tools">모든 계산기 둘러보기</string>
+    <string name="quick_financial_tip">금융 팁</string>
+    <string name="tip_title">스마트한 복리 효과</string>
+    <string name="tip_body">소액의 정기적인 월 납입이라도 지수함수적 이자 성장에 힘입어 10~20년에 걸쳐 놀라운 자산 증식을 이룰 수 있습니다.</string>
+    <string name="time_just_now">방금 전</string>
+    <string name="time_minutes_ago">%1$d분 전</string>
+    <string name="time_hours_ago">%1$d시간 전</string>
+    <string name="time_yesterday">어제</string>
+    <string name="time_days_ago">%1$d일 전</string>
+
+    <!-- Greetings & Dynamic Subtitles -->
+    <string name="greeting_morning">좋은 아침입니다 👋</string>
+    <string name="greeting_afternoon">좋은 오후입니다 ☀️</string>
+    <string name="greeting_evening">좋은 저녁입니다 🌆</string>
+    <string name="greeting_night">편안한 밤 되세요 🌙</string>
+    <string name="subtitle_morning_1">오늘 어떤 계산을 해볼까요?</string>
+    <string name="subtitle_morning_2">수치를 확인하고 미래를 계획하세요.</string>
+    <string name="subtitle_afternoon_1">계산할 준비가 되셨나요?</string>
+    <string name="subtitle_afternoon_2">이익, 투자수익률, 현금흐름을 확인하세요.</string>
+    <string name="subtitle_evening_1">오늘의 금융 수치를 정리해보세요.</string>
+    <string name="subtitle_evening_2">재정 상태를 점검하고 다음을 계획하세요.</string>
+    <string name="subtitle_night_1">간단히 수치를 확인해보시겠어요?</string>
+    <string name="subtitle_night_2">더 나은 계산으로 내일을 준비하세요.</string>
+
+    <!-- Calculator Categories -->
+    <string name="category_all">전체</string>
+    <string name="category_business">비즈니스</string>
+    <string name="category_personal">개인</string>
+    <string name="category_investing">투자</string>
+    <string name="cat_all">전체</string>
+    <string name="cat_most_used">가장 많이 사용됨</string>
+    <string name="cat_business">비즈니스</string>
+    <string name="cat_personal">개인</string>
+    <string name="cat_investing">투자</string>
+
+    <!-- Calculator Titles & Subtitles -->
+    <string name="calc_currency_title">환율 계산기</string>
+    <string name="calc_currency_sub">실시간 환율 및 통화 변환</string>
+    <string name="calc_salary_title">급여 계산기</string>
+    <string name="calc_salary_sub">실수령액, 세금 및 공제액</string>
+    <string name="calc_tax_title">세금 계산기</string>
+    <string name="calc_tax_sub">글로벌 과세표준 및 소득공제 엔진</string>
+    <string name="calc_compound_title">복리 계산기</string>
+    <string name="calc_compound_sub">투자 성장 및 자산 증식 설계</string>
+    <string name="calc_mortgage_title">주택담보대출 계산기</string>
+    <string name="calc_mortgage_sub">주택 대출, 상환 스케줄 및 원리금</string>
+    <string name="calc_business_loan_title">사업자 대출</string>
+    <string name="calc_business_loan_sub">상업 대출 원리금 균등상환</string>
+    <string name="calc_profit_margin_title">마진율 계산기</string>
+    <string name="calc_profit_margin_sub">마크업, 매출총이익률 및 순이익률</string>
+    <string name="calc_roi_title">투자수익률 (ROI)</string>
+    <string name="calc_roi_sub">투자 수익률 및 연간 수익률</string>
+    <string name="calc_break_even_title">손익분기점 (BEP)</string>
+    <string name="calc_break_even_sub">고정비 및 변동비 분석</string>
+    <string name="calc_discount_title">할인율 계산기</string>
+    <string name="calc_discount_sub">할인 절감액 및 최종 결제액</string>
+    <string name="calc_percentage_title">백분율 계산기</string>
+    <string name="calc_percentage_sub">비율, 증감률 및 변동폭</string>
+
+    <!-- Tags -->
+    <string name="tag_realtime">실시간 FX</string>
+    <string name="tag_popular">인기</string>
+    <string name="tag_wealth">자산</string>
+    <string name="tag_property">부동산</string>
+    <string name="tag_business">비즈니스</string>
+    <string name="tag_retail">유통/소매</string>
+    <string name="tag_essential">필수</string>
+    <string name="tag_most_popular">인기 도구</string>
+    <string name="tag_realtime_fx">실시간 FX</string>
+    <string name="tag_tax_reform">2026 기준</string>
+    <string name="tag_commercial">상업용</string>
+    <string name="tag_fast">빠른 계산</string>
+    <string name="tag_piti_ready">PITI 원리금 지원</string>
+    <string name="tag_b2b">B2B 및 영업</string>
+
+    <!-- Calculators Grid Screen -->
+    <string name="calculators_grid_title">계산기</string>
+    <string name="calculators_grid_subtitle">금융, 비즈니스 및 개인 재무 계획 도구</string>
+    <string name="search_calculators_placeholder">11가지 계산기 검색…</string>
+    <string name="pinned_favorites_title">고정된 즐겨찾기</string>
+    <string name="pinned_favorites">고정된 즐겨찾기</string>
+    <string name="no_pinned_favorites">계산기의 별표를 눌러 여기에 고정하세요</string>
+    <string name="all_calculators_title">모든 계산기</string>
+    <string name="no_calculators_match">검색과 일치하는 계산기가 없습니다</string>
+
+    <!-- History Screen -->
+    <string name="history_title">계산 기록</string>
+    <string name="history_subtitle">이전 계산 내역 조회, 검색 및 관리</string>
+    <string name="history_search_placeholder">계산 기록 검색…</string>
+    <string name="search_history_placeholder">기록 내역 검색…</string>
+    <string name="history_selected_count">%1$d개 선택됨</string>
+    <string name="history_empty_title">계산 기록 없음</string>
+    <string name="history_empty_desc">완료된 계산 결과가 여기에 자동으로 저장되어 쉽게 확인하고 내보낼 수 있습니다.</string>
+    <string name="history_no_matching">일치하는 계산 내역을 찾을 수 없습니다</string>
+    <string name="history_clear_all">전체 삭제</string>
+    <string name="history_clear_dialog_title">모든 기록을 삭제할까요?</string>
+    <string name="history_clear_dialog_desc">기기에 저장된 모든 계산 내역이 영구적으로 삭제됩니다.</string>
+    <string name="history_batch_delete_title">선택한 항목을 삭제할까요?</string>
+    <string name="history_batch_delete_desc">선택한 계산 기록을 삭제하시겠습니까?</string>
+    <string name="history_delete_confirm_title">%1$d개 항목 삭제</string>
+    <string name="history_delete_confirm_msg">선택한 기록 항목을 삭제하시겠습니까?</string>
+    <string name="date_today">오늘</string>
+    <string name="date_yesterday">어제</string>
+    <string name="date_this_week">이번 주 초</string>
+    <string name="date_older">이전 기록</string>
+    <string name="selected_count">%1$d개 선택됨</string>
+
+    <!-- Learn Screen -->
+    <string name="learn_title">금융 지식 센터</string>
+    <string name="learn_subtitle">실용적인 재무 및 비즈니스 역량 기르기</string>
+    <string name="learn_about_title">지식 센터 소개</string>
+    <string name="learn_about_desc">DexCalc 지식 센터는 개인 금융, 세금, 투자 및 비즈니스 핵심 지표를 쉽게 이해할 수 있도록 명확하고 실용적인 가이드를 제공합니다.</string>
+    <string name="read_guide">가이드 읽기</string>
+    <string name="key_takeaways">핵심 요약</string>
+    <string name="practical_example">실전 예시</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">설정</string>
+    <string name="settings_subtitle">금융 설정 및 앱 환경 관리</string>
+    <string name="section_calculation_preferences">계산 설정</string>
+    <string name="section_app_experience">앱 환경</string>
+    <string name="section_data_management">데이터 관리</string>
+    <string name="section_support_feedback">지원 및 피드백</string>
+    <string name="section_legal_about">DEXCALC 정보</string>
+
+    <!-- Settings Items -->
+    <string name="setting_default_currency">기본 통화</string>
+    <string name="setting_default_currency_sub">다중 통화 계산 및 환산에 사용</string>
+    <string name="setting_tax_country">세무 국가 프로필</string>
+    <string name="setting_tax_country_sub">기본 세율 및 과세구간 설정</string>
+    <string name="setting_language">언어</string>
+    <string name="setting_language_sub">앱 인터페이스 표시 언어</string>
+    <string name="setting_number_format">숫자 형식</string>
+    <string name="setting_number_format_sub">금액 및 지표 표기 형식</string>
+    <string name="setting_dex_keypad">Dex 숫자 키패드</string>
+    <string name="setting_dex_keypad_sub">금융 데이터 입력에 최적화된 내장 키패드 사용</string>
+    <string name="setting_auto_save">계산 결과 자동 저장</string>
+    <string name="setting_auto_save_sub">완료된 계산을 로컬 기록에 자동으로 보관</string>
+    <string name="setting_worked_examples">공식 및 풀이 과정 표시</string>
+    <string name="setting_worked_examples_sub">수식 및 단계별 계산 과정 카드 표시</string>
+    <string name="setting_recommendations">재무 권장사항 표시</string>
+    <string name="setting_recommendations_sub">계산 결과에 대한 스마트한 최적화 팁 제공</string>
+    <string name="setting_remember_inputs">마지막 입력값 기억</string>
+    <string name="setting_remember_inputs_sub">이전 세션에서 입력한 값을 자동으로 채움</string>
+    <string name="setting_live_preview">실시간 결과 미리보기</string>
+    <string name="setting_live_preview_sub">입력하는 동안 결과를 실시간으로 업데이트</string>
+    <string name="setting_in_app_ads">앱 내 광고</string>
+    <string name="setting_in_app_ads_sub">비침해적인 파트너 혜택 및 알림 표시</string>
+    <string name="setting_privacy_overview">데이터 및 개인정보 개요</string>
+    <string name="setting_privacy_overview_sub">100% 온디바이스 계산. 계정 불필요.</string>
+    <string name="setting_clear_history">모든 계산 기록 삭제</string>
+    <string name="setting_clear_history_sub">저장된 모든 계산 내역을 영구 삭제</string>
+    <string name="setting_rate_app">DexCalc 평가하기</string>
+    <string name="setting_rate_app_sub">Google Play에 소중한 리뷰를 남겨주세요</string>
+    <string name="setting_send_feedback">피드백 보내기</string>
+    <string name="setting_send_feedback_sub">개선할 점을 알려주세요</string>
+    <string name="setting_request_calc">새 계산기 제안</string>
+    <string name="setting_request_calc_sub">새로운 공식이나 계산 도구 제안하기</string>
+    <string name="setting_help_center">고객센터</string>
+    <string name="setting_help_center_sub">자주 묻는 질문 및 사용 가이드</string>
+    <string name="about_version">버전</string>
+    <string name="about_developer">Dex Labs 개발</string>
+    <string name="about_terms">서비스 이용약관</string>
+    <string name="about_privacy">개인정보 처리방침</string>
+    <string name="about_licenses">오픈소스 라이선스</string>
+    <string name="about_disclaimer">DexCalc의 계산 결과는 참고용 추정치입니다. 중요한 재무 결정은 전문 재무상담사와 상의하세요.</string>
+
+    <!-- DexCalc Pro -->
+    <string name="pro_title">DexCalc Pro</string>
+    <string name="pro_badge">프리미엄</string>
+    <string name="pro_tagline">금융 전문가를 위한 무제한 파워 툴킷</string>
+    <string name="pro_feature_1">PDF 및 Excel 원리금 상환 계획표 내보내기</string>
+    <string name="pro_feature_2">맞춤형 과세구간 공식 편집기</string>
+    <string name="pro_feature_3">다중 시나리오 비교 및 현금흐름 심층 분석</string>
+    <string name="pro_feature_4">100% 광고 없는 쾌적한 환경</string>
+    <string name="pro_cta">Pro로 업그레이드 • 사전 신청</string>
+    <string name="pro_waitlist_title">DexCalc Pro 사전 신청</string>
+    <string name="pro_waitlist_desc">DexCalc Pro가 고급 상환표 내보내기, 무제한 시나리오 모델링, 클라우드 동기화와 함께 곧 출시됩니다. 우선 대기자 명단에 등록되었습니다!</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_select_currency">기본 통화 선택</string>
+    <string name="dialog_select_tax_country">세무 국가 프로필 선택</string>
+    <string name="dialog_select_language">언어 선택</string>
+    <string name="dialog_select_number_format">숫자 형식 선택</string>
+    <string name="search_currencies_placeholder">통화명, ISO 코드 또는 지역으로 검색…</string>
+    <string name="search_countries_placeholder">국가명 또는 코드로 검색…</string>
+    <string name="system_default">시스템 기본값</string>
+
+    <!-- Global Search -->
+    <string name="search_global_title">DexCalc 검색</string>
+    <string name="search_global_placeholder">계산기, 기록, 가이드 검색…</string>
+    <string name="search_calculators_count">계산기 (%1$d)</string>
+    <string name="search_history_count">지난 계산 기록 (%1$d)</string>
+    <string name="search_learn_count">학습 가이드 (%1$d)</string>
+    <string name="search_no_results">\'%1$s\'에 대한 결과가 없습니다</string>
+
+    <!-- Smart Result & Keypad -->
+    <string name="result_card_title">결과 요약</string>
+    <string name="formula_breakdown">공식 및 풀이 과정</string>
+    <string name="recommendations_title">재무 권장사항</string>
+    <string name="copy_result">결과 복사</string>
+    <string name="share_result">결과 공유</string>
+    <string name="keypad_done">완료</string>
+    <string name="keypad_next">다음</string>
+    <string name="keypad_calc">계산</string>
+    <string name="keypad_paste">붙여넣기</string>
+    <string name="keypad_editing">입력 중: %1$s</string>
+    <string name="keypad_title">금융 키패드</string>
+    <string name="inputs_changed_warning">입력값이 변경되었습니다 — 계산을 눌러 업데이트하세요</string>
+    <string name="key_breakdown">주요 항목 세부내역</string>
+    <string name="smart_interpretation">스마트 분석 해석</string>
+    <string name="suggested_recommendation">권장 전략</string>
+    <string name="how_calculated">계산 원리</string>
+    <string name="calculation_formula">계산 공식</string>
+    <string name="calculation_methodology">계산 방법론</string>
+    <string name="assumptions_rules">적용 가설 및 규칙</string>
+
+    <!-- Calculator Specific Inputs -->
+    <string name="tax_regime_country">과세 기준 국가</string>
+    <string name="gross_annual_income">연간 총소득</string>
+    <string name="filing_status">신고 유형</string>
+
+    <!-- Additional Screen Strings -->
+    <string name="keypad_clear">입력값 지우기</string>
+    <string name="dex_pad_panel_title">Dex 숫자 키패드</string>
+    <string name="pinned_favorites_count">즐겨찾기 (%1$d)</string>
+    <string name="continue_calc_badge">최근</string>
+    <string name="continue_calc_resume">이어하기</string>
+    <string name="primary_calculators">핵심 계산기</string>
+    <string name="pinned_shortcuts">고정된 바로가기</string>
+    <string name="manage">관리</string>
+    <string name="recent_calculations">최근 계산</string>
+    <string name="view_all">전체 보기</string>
+    <string name="no_recent_calcs">최근 계산 내역 없음</string>
+    <string name="daily_tip_badge">전문가 팁</string>
+    <string name="daily_tip_text">마진율과 복리 성장을 면밀히 추적하여 장기적인 비즈니스 자산을 구축하세요.</string>
+    <string name="quick_shortcut">빠른 바로가기</string>
+    <string name="time_min_ago">%1$d분 전</string>
+
+    <!-- Settings Additional Strings -->
+    <string name="settings_sec_calc_prefs">계산 설정</string>
+    <string name="setting_tax_profile">세무 국가 프로필</string>
+    <string name="setting_tax_profile_sub">기본 과세구간 및 규칙 설정</string>
+    <string name="setting_autosave">계산 결과 자동 저장</string>
+    <string name="setting_autosave_sub">결과를 기록에 자동 저장</string>
+    <string name="setting_examples">계산 예시 표시</string>
+    <string name="setting_examples_sub">단계별 세부 과정 표시</string>
+    <string name="setting_tips">추천 인사이트 표시</string>
+    <string name="setting_tips_sub">스마트 재무 팁 및 인사이트</string>
+    <string name="setting_ads">앱 내 광고</string>
+    <string name="setting_ads_sub">비침해적 스폰서 알림 표시</string>
+    <string name="settings_sec_pro">DEXCALC PRO</string>
+    <string name="settings_sec_privacy">개인정보 및 데이터</string>
+    <string name="setting_data_privacy">데이터 및 개인정보 개요</string>
+    <string name="setting_data_privacy_sub">100% 온디바이스 처리. 계정 불필요.</string>
+    <string name="setting_analytics">익명 통계 분석</string>
+    <string name="setting_analytics_sub">계산 정밀도 및 안정성 향상에 기여</string>
+    <string name="setting_crash">오류 보고</string>
+    <string name="setting_crash_sub">버그 수정을 위한 원격 측정 데이터 전송</string>
+    <string name="setting_fx_refresh">환율 자동 새로고침</string>
+    <string name="setting_fx_refresh_sub">실시간 환율 데이터를 자동으로 업데이트</string>
+    <string name="setting_export_history">계산 기록 내보내기</string>
+    <string name="setting_export_history_sub">모든 기록을 CSV 또는 JSON으로 저장</string>
+    <string name="settings_sec_support">지원 및 피드백</string>
+    <string name="support_rate_title">DexCalc 평가하기</string>
+    <string name="support_feedback_title">피드백 보내기</string>
+    <string name="support_request_title">새 계산기 요청</string>
+    <string name="support_help_title">고객센터 및 FAQ</string>
+    <string name="setting_rate">Google Play에서 평가하기</string>
+    <string name="setting_feedback">직접 의견 제안하기</string>
+    <string name="setting_help">자주 묻는 질문</string>
+    <string name="settings_sec_about">DEXCALC 정보</string>
+    <string name="pro_email_placeholder">이메일 주소를 입력하세요</string>
+    <string name="pro_waitlist_success">사전 신청 명단에 등록되었습니다!</string>
+    <string name="pro_join_waitlist">우선 대기자 등록</string>
+    <string name="dialog_clear_history_title">모든 기록을 삭제할까요?</string>
+    <string name="dialog_clear_history_msg">기기에 저장된 모든 계산 내역이 영구적으로 제거됩니다.</string>
+    <string name="dialog_clear_history_confirm">모두 삭제</string>
+    <string name="support_contact_msg">문의사항이나 기능 요청은 support@dexcalc.app 으로 연락해 주세요.</string>
+    <string name="got_it">확인</string>
+    <string name="legal_leaving_title">외부 링크 열기</string>
+    <string name="legal_leaving_msg">기본 웹 브라우저에서 외부 페이지로 이동합니다.</string>
+    <string name="continue_label">계속</string>
+    <string name="pro_card_title">DexCalc Pro</string>
+    <string name="pro_card_subtitle">금융 및 비즈니스를 위한 전문 툴킷</string>
+    <string name="pro_feature_adfree">100% 광고 없는 쾌적한 환경</string>
+    <string name="pro_feature_history">무제한 계산 기록 보관</string>
+    <string name="pro_feature_pdf">상환 계획표 PDF 및 CSV 내보내기</string>
+    <string name="pro_feature_tax">맞춤형 과세구간 편집기</string>
+    <string name="pro_feature_invest">다중 시나리오 투자 비교</string>
+    <string name="pro_feature_support">우선 개발자 기술 지원</string>
+    <string name="pro_upgrade_btn">Pro로 업그레이드 • 사전 신청</string>
+    <string name="about_privacy_policy">개인정보 처리방침</string>
+    <string name="app_tagline">Android를 위한 정밀 금융 연산 엔진</string>
+    <string name="open">열기</string>
+
+    <!-- Additional Calculator Titles & Buttons -->
+    <string name="calc_breakeven_title">손익분기점 계산기</string>
+    <string name="calc_loan_title">사업자 대출 계산기</string>
+    <string name="calc_margin_title">마진율 계산기</string>
+    <string name="swap_currencies">통화 전환</string>
+    <string name="to_currency">대상 통화</string>
+    <string name="convert_now">환전 계산</string>
+</resources>

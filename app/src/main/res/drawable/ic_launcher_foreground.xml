@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Card Shield -->
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M34,26 h40 a8,8 0 0,1 8,8 v40 a8,8 0 0,1 -8,8 h-40 a8,8 0 0,1 -8,-8 v-40 a8,8 0 0,1 8,-8 z" />
+    <!-- Screen Display -->
+    <path
+        android:fillColor="#12121A"
+        android:pathData="M38,32 h32 a4,4 0 0,1 4,4 v10 a4,4 0 0,1 -4,4 h-32 a4,4 0 0,1 -4,-4 v-10 a4,4 0 0,1 4,-4 z" />
+    <!-- Display value indicator bar -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M56,38 h12 v2 h-12 z" />
+    <!-- Keypad buttons -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,54 h8 v8 h-8 z M50,54 h8 v8 h-8 z M62,54 h8 v8 h-8 z M38,66 h8 v8 h-8 z M50,66 h8 v8 h-8 z M62,66 h8 v8 h-8 z" />
+</vector>
