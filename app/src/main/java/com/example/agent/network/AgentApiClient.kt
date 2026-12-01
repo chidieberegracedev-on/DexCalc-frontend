@@ -599,6 +599,7 @@ class AgentApiClient(
         limit: Int = 100,
         beforeCreatedAt: String? = null,
         beforeId: String? = null,
+        beforeSeq: Long? = null,
         afterSeq: Long? = null
     ): AgentApiResult<com.example.agent.model.AgentThreadStatusResponse> {
         val v12 = executeWithPolicy(isIdempotentGet = true) { headers ->
@@ -609,6 +610,7 @@ class AgentApiClient(
                 limit = limit,
                 beforeCreatedAt = beforeCreatedAt,
                 beforeId = beforeId,
+                beforeSeq = beforeSeq,
                 headers = headers
             )
         }
@@ -619,6 +621,7 @@ class AgentApiClient(
                     limit = if (limit == 100) 50 else limit,
                     beforeCreatedAt = beforeCreatedAt,
                     beforeId = beforeId,
+                    beforeSeq = beforeSeq,
                     headers = headers
                 )
             }
