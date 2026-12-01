@@ -1214,6 +1214,8 @@ class AgentSubmissionAndHistoryAcceptanceTest {
     fun auditTest07_oneUserMessageAndOneAssistantMessagePerRunOrderedBySeq() = runBlocking {
         val serverThreadId = "a7777777-7777-4777-8777-777777777777"
         var pollCount = 0
+        lateinit var coordinator: AgentRunCoordinator
+        val assistantRowsObservedAtPoll = mutableListOf<List<AgentMessage>>()
 
         val fakeApi = object : BaseFakeAgentApiService() {
             override suspend fun startRun(
@@ -1241,6 +1243,9 @@ class AgentSubmissionAndHistoryAcceptanceTest {
                 headers: Map<String, String>
             ): Response<AgentRun> {
                 pollCount++
+                assistantRowsObservedAtPoll.add(
+                    coordinator.state.value.messages.filter { it.role == "assistant" }
+                )
                 return if (pollCount == 1) {
                     Response.success(
                         AgentRun(
@@ -1275,10 +1280,17 @@ class AgentSubmissionAndHistoryAcceptanceTest {
             }
         }
 
-        val (_, repository, coordinator) = buildHarness(fakeApi)
+        val (_, repository, builtCoordinator) = buildHarness(fakeApi)
+        coordinator = builtCoordinator
         coordinator.startNewConversation()
         coordinator.startRun("What is 25 * 48?")
 
+        assertTrue(
+            "The /start assistant placeholder must already exist before the first /status response",
+            assistantRowsObservedAtPoll.firstOrNull().orEmpty().any {
+                it.id == "srv-asst-102" && it.seq == 2L && it.status == "running"
+            }
+        )
         val inMemoryMessages = coordinator.state.value.messages
         assertEquals("In-memory state must have exactly 2 messages (1 user + 1 assistant)", 2, inMemoryMessages.size)
         val userMsg = inMemoryMessages[0]
