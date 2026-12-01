@@ -3305,7 +3305,8 @@ data class AgentArtifactResolveFileResponse(
 @JsonClass(generateAdapter = true)
 data class AgentThreadCursor(
     @Json(name = "beforeCreatedAt") val beforeCreatedAt: String? = null,
-    @Json(name = "beforeId") val beforeId: String? = null
+    @Json(name = "beforeId") val beforeId: String? = null,
+    @Json(name = "seq") val beforeSeq: Long? = null
 )
 
 @JsonClass(generateAdapter = true)
