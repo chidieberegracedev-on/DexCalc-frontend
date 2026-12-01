@@ -1410,6 +1410,7 @@ class AgentRepository(
         limit: Int = 100,
         beforeCreatedAt: String? = null,
         beforeId: String? = null,
+        beforeSeq: Long? = null,
         afterSeq: Long? = null
     ): AgentApiResult<AgentThreadStatusResponse> {
         return apiClient.getThreadHistoryStatus(
@@ -1417,6 +1418,7 @@ class AgentRepository(
             limit = limit,
             beforeCreatedAt = beforeCreatedAt,
             beforeId = beforeId,
+            beforeSeq = beforeSeq,
             afterSeq = afterSeq
         )
     }
