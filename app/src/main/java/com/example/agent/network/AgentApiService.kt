@@ -111,6 +111,7 @@ interface AgentApiService {
         @Query("limit") limit: Int = 50,
         @Query("beforeCreatedAt") beforeCreatedAt: String? = null,
         @Query("beforeId") beforeId: String? = null,
+        @Query("beforeSeq") beforeSeq: Long? = null,
         @HeaderMap headers: Map<String, String> = emptyMap()
     ): Response<com.example.agent.model.AgentThreadStatusResponse>
 
@@ -215,6 +216,7 @@ interface AgentApiService {
         @Query("limit") limit: Int = 100,
         @Query("beforeCreatedAt") beforeCreatedAt: String? = null,
         @Query("beforeId") beforeId: String? = null,
+        @Query("beforeSeq") beforeSeq: Long? = null,
         @HeaderMap headers: Map<String, String> = emptyMap()
     ): Response<com.example.agent.model.AgentThreadStatusResponse>
 
