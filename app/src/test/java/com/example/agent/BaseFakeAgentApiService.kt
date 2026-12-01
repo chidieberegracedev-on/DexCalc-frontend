@@ -95,6 +95,7 @@ open class BaseFakeAgentApiService : AgentApiService {
         limit: Int,
         beforeCreatedAt: String?,
         beforeId: String?,
+        beforeSeq: Long?,
         headers: Map<String, String>
     ): Response<AgentThreadStatusResponse> =
         throw UnsupportedOperationException("getThreadHistoryStatus not stubbed in test")
@@ -190,6 +191,7 @@ open class BaseFakeAgentApiService : AgentApiService {
         limit: Int,
         beforeCreatedAt: String?,
         beforeId: String?,
+        beforeSeq: Long?,
         headers: Map<String, String>
     ): Response<AgentThreadStatusResponse> =
         throw UnsupportedOperationException("getThreadMessagesV12 not stubbed in test")
