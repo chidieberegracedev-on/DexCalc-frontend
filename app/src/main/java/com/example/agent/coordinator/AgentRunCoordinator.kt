@@ -3689,6 +3689,42 @@ class AgentRunCoordinator(
                     )
                 )
             }
+        } else if (!topLevelServerAsstId.isNullOrBlank() || !effectiveRunId.isNullOrBlank()) {
+            // Keep the server-declared assistant row visible from the first /start response,
+            // even before text or structured content arrives. /status will update this same row.
+            val activeAssistantIdx = result.indices.lastOrNull { idx ->
+                matchesCurrentRunAssistant(result[idx], topLevelServerAsstId)
+            }
+            val existing = activeAssistantIdx?.let { result[it] }
+            val assistantId = topLevelServerAsstId
+                ?: existing?.id?.takeIf { it.isNotBlank() }
+                ?: "msg_assistant_$effectiveRunId"
+            val assistantSeq = run.assistantSeq?.takeIf { it > 0L }
+                ?: existing?.seq?.takeIf { it > 0L }
+                ?: ((result.maxOfOrNull { it.seq ?: 0L } ?: 0L) + 1L)
+            val placeholder = (existing ?: AgentMessage(
+                id = assistantId,
+                role = "assistant",
+                content = "",
+                serverMessageId = topLevelServerAsstId,
+                turnRunId = effectiveRunId,
+                runId = effectiveRunId,
+                isPendingLocal = false,
+                seq = assistantSeq,
+                status = run.assistantMessageStatus?.takeIf { it.isNotBlank() } ?: "running"
+            )).copy(
+                id = assistantId,
+                serverMessageId = topLevelServerAsstId ?: existing?.serverMessageId,
+                turnRunId = effectiveRunId ?: existing?.turnRunId,
+                runId = effectiveRunId ?: existing?.runId,
+                seq = assistantSeq,
+                status = run.assistantMessageStatus?.takeIf { it.isNotBlank() } ?: "running"
+            )
+            if (activeAssistantIdx != null) {
+                result[activeAssistantIdx] = placeholder
+            } else {
+                result.add(placeholder)
+            }
         } else if (effectiveStatus == AgentRunStatus.COMPLETED) {
             // Attach elapsed duration & completed steps ONLY to this run's own assistant message (never an older turn's)
             val currentRunAssistantIdx = (currentTurnSearchStart until result.size).lastOrNull { idx ->
