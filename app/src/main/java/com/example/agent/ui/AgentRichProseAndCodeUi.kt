@@ -1409,124 +1409,16 @@ internal fun highlightCodeSyntax(
 fun AgentSyntaxCodeBlock(
     blockId: String,
     codeData: AgentCodeBlockData
-) {
-    val context = LocalContext.current
-    val isDark = AgentColors.IsDark
-    var copyFeedback by remember(blockId, codeData.content) { mutableStateOf<String?>(null) }
-    val horizontalScroll = rememberScrollState()
-
-    val cardBg = if (isDark) Color(0xFF15171A) else Color(0xFFF6F7F9)
-    val headerBg = if (isDark) Color(0xFF1E2025) else Color(0xFFECEFF4)
-    val cardBorder = if (isDark) Color(0xFF2B2E36) else Color(0xFFE0E4EC)
-    val shape = RoundedCornerShape(20.dp)
-
-    val cleanLang = codeData.language.trim().ifBlank { "text" }
-    val headerLabel = buildString {
-        if (!codeData.fileName.isNullOrBlank()) {
-            append(codeData.fileName)
-            if (!cleanLang.equals("text", ignoreCase = true) && !contains(cleanLang, ignoreCase = true)) {
-                append(" · ")
-                append(cleanLang.lowercase(Locale.US))
-            }
-        } else if (!cleanLang.equals("text", ignoreCase = true)) {
-            append(cleanLang.lowercase(Locale.US))
-        } else {
-            append(codeData.label.ifBlank { "code" })
-        }
-    }
-
-    val highlightedCode = remember(codeData.content, cleanLang, isDark) {
-        highlightCodeSyntax(
-            code = codeData.content,
-            language = cleanLang,
-            isDark = isDark
+)  {
+    AgentPartCCopyCard(
+        blockId = blockId,
+        title = codeData.fileName,
+        copy = AgentCopyCardData(
+            label = codeData.language.ifBlank { codeData.label.ifBlank { "text" } },
+            text = codeData.content,
+            contentType = "code",
+            format = "code",
+            kind = codeData.language.ifBlank { codeData.label.ifBlank { "text" } }
         )
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(cardBg)
-            .border(1.dp, cardBorder, shape)
-            .testTag("agent_block_code_$blockId")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(headerBg)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = headerLabel,
-                fontFamily = AgentInterFontFamily,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = AgentColors.Muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("agent_code_header_$blockId")
-            )
-
-            Row(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (isDark) Color(0xFF2B2E36) else Color(0xFFE1E5EE))
-                    .testTag("agent_code_copy_button_$blockId")
-                    .clickable(role = Role.Button) {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        if (clipboard != null) {
-                            clipboard.setPrimaryClip(
-                                ClipData.newPlainText(
-                                    codeData.fileName ?: cleanLang,
-                                    codeData.content
-                                )
-                            )
-                            copyFeedback = "Copied"
-                        } else {
-                            copyFeedback = "Copy failed"
-                        }
-                    }
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                    .semantics { contentDescription = "Copy $headerLabel code" },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                AgentStrokeGlyph(
-                    type = if (copyFeedback == "Copied") AgentGlyphType.CHECK else AgentGlyphType.COPY,
-                    modifier = Modifier.size(13.dp),
-                    color = if (copyFeedback == "Copied") AgentColors.Positive else AgentColors.Text
-                )
-                Text(
-                    text = copyFeedback ?: "Copy",
-                    fontFamily = AgentInterFontFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (copyFeedback == "Copied") AgentColors.Positive else AgentColors.Text
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(horizontalScroll)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .testTag("agent_code_content_$blockId")
-        ) {
-            SelectionContainer {
-                Text(
-                    text = highlightedCode,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.5.sp,
-                    lineHeight = 21.sp
-                )
-            }
-        }
-    }
+    )
 }
