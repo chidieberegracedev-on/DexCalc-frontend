@@ -13,10 +13,12 @@ import com.example.agent.model.AgentEventType
 import com.example.agent.model.AgentLibraryUploadItem
 import com.example.agent.model.AgentMessage
 import com.example.agent.model.AgentPendingSubmission
+import com.example.agent.model.AgentProject
 import com.example.agent.model.AgentRun
 import com.example.agent.model.AgentRunStatus
 import com.example.agent.model.AgentStructuredResponse
 import com.example.agent.model.AgentThreadCursor
+import com.example.agent.model.AgentThreadMutationResult
 import com.example.agent.model.AgentThreadsListCursor
 import com.example.agent.model.AgentToolRequest
 import com.example.agent.model.AgentToolResult
@@ -103,6 +105,20 @@ data class AgentCoordinatorState(
     val elapsedSeconds: Int? = null,
     val submittingApprovalId: String? = null,
     val conversationHistory: List<AgentConversationThread> = emptyList(),
+    val pinnedConversationHistory: List<AgentConversationThread> = emptyList(),
+    val archivedConversationHistory: List<AgentConversationThread> = emptyList(),
+    val hasMoreArchivedThreads: Boolean = false,
+    val isLoadingArchivedThreads: Boolean = false,
+    val nextArchivedThreadsCursor: AgentThreadsListCursor? = null,
+    val archivedThreadsCount: Int? = null,
+    val projects: List<AgentProject> = emptyList(),
+    val isLoadingProjects: Boolean = false,
+    val projectThreadsByProjectId: Map<String, List<AgentConversationThread>> = emptyMap(),
+    val hasMoreProjectThreadsByProjectId: Map<String, Boolean> = emptyMap(),
+    val nextProjectThreadsCursorByProjectId: Map<String, AgentThreadsListCursor?> = emptyMap(),
+    val isLoadingProjectThreads: Boolean = false,
+    val pinCount: Int = 0,
+    val pinLimit: Int = 5,
     val hasMoreAccountThreads: Boolean = false,
     val isRefreshingAccountThreads: Boolean = false,
     val isLoadingMoreAccountThreads: Boolean = false,
@@ -1037,12 +1053,32 @@ class AgentRunCoordinator(
         runStartMonotonicMillis = 0L
         repository.clearPersistedSnapshot()
         repository.clearPendingSubmission()
+        val prev = _state.value
+        val activeHistory = repository.getConversationHistory().filter { !it.isArchived }
+        val pinnedHistory = activeHistory
+            .filter { it.isPinned }
+            .sortedWith(
+                compareByDescending<AgentConversationThread> { it.pinnedAt ?: 0L }
+                    .thenByDescending { it.updatedAt }
+            )
+            .take(5)
         _state.value = AgentCoordinatorState(
             isIncognito = incognito,
             currentAccountUserId = repository.currentAccountUserId(),
-            conversationHistory = repository.getConversationHistory(),
-            hasMoreAccountThreads = _state.value.hasMoreAccountThreads,
-            nextAccountThreadsCursor = _state.value.nextAccountThreadsCursor
+            conversationHistory = activeHistory,
+            pinnedConversationHistory = pinnedHistory,
+            archivedConversationHistory = prev.archivedConversationHistory,
+            hasMoreArchivedThreads = prev.hasMoreArchivedThreads,
+            nextArchivedThreadsCursor = prev.nextArchivedThreadsCursor,
+            archivedThreadsCount = prev.archivedThreadsCount,
+            projects = prev.projects,
+            projectThreadsByProjectId = prev.projectThreadsByProjectId,
+            hasMoreProjectThreadsByProjectId = prev.hasMoreProjectThreadsByProjectId,
+            nextProjectThreadsCursorByProjectId = prev.nextProjectThreadsCursorByProjectId,
+            pinCount = pinnedHistory.size,
+            pinLimit = prev.pinLimit,
+            hasMoreAccountThreads = prev.hasMoreAccountThreads,
+            nextAccountThreadsCursor = prev.nextAccountThreadsCursor
         )
     }
 
@@ -1073,6 +1109,15 @@ class AgentRunCoordinator(
         completedResultsForCurrentRound.clear()
         completedRunsByRunId.clear()
         val resolvedConvId = AgentRepository.sanitizeServerConversationId(thread.conversationId) ?: thread.conversationId
+        val prev = _state.value
+        val activeHistory = repository.getConversationHistory().filter { !it.isArchived }
+        val pinnedHistory = activeHistory
+            .filter { it.isPinned }
+            .sortedWith(
+                compareByDescending<AgentConversationThread> { it.pinnedAt ?: 0L }
+                    .thenByDescending { it.updatedAt }
+            )
+            .take(5)
         _state.value = AgentCoordinatorState(
             activeRunId = thread.runId,
             activeClientMessageId = null,
@@ -1087,9 +1132,20 @@ class AgentRunCoordinator(
             messages = AgentRepository.mergeAndSortThreadMessages(thread.messages, emptyList()),
             structuredResponse = thread.structuredResponse,
             elapsedSeconds = thread.elapsedSeconds,
-            conversationHistory = repository.getConversationHistory(),
-            hasMoreAccountThreads = _state.value.hasMoreAccountThreads,
-            nextAccountThreadsCursor = _state.value.nextAccountThreadsCursor
+            conversationHistory = activeHistory,
+            pinnedConversationHistory = pinnedHistory,
+            archivedConversationHistory = prev.archivedConversationHistory,
+            hasMoreArchivedThreads = prev.hasMoreArchivedThreads,
+            nextArchivedThreadsCursor = prev.nextArchivedThreadsCursor,
+            archivedThreadsCount = prev.archivedThreadsCount,
+            projects = prev.projects,
+            projectThreadsByProjectId = prev.projectThreadsByProjectId,
+            hasMoreProjectThreadsByProjectId = prev.hasMoreProjectThreadsByProjectId,
+            nextProjectThreadsCursorByProjectId = prev.nextProjectThreadsCursorByProjectId,
+            pinCount = pinnedHistory.size,
+            pinLimit = prev.pinLimit,
+            hasMoreAccountThreads = prev.hasMoreAccountThreads,
+            nextAccountThreadsCursor = prev.nextAccountThreadsCursor
         )
         attachRoomObserverForThread(resolvedConvId)
     }
@@ -1101,15 +1157,24 @@ class AgentRunCoordinator(
     suspend fun hydrateFromLocalCache() {
         val accountId = repository.currentAccountUserId()
         val threads = repository.loadAllThreadsFromRoom(accountId)
+        val pinned = repository.loadPinnedThreadsFromRoom(accountId)
+        val archived = repository.loadArchivedThreadsFromRoom(accountId)
+        val projects = repository.loadProjectsFromRoom(accountId)
+        val archivedCount = repository.resolveVerifiedArchivedCount(accountId)
         _state.value = _state.value.copy(
             currentAccountUserId = accountId,
-            conversationHistory = threads
+            conversationHistory = threads,
+            pinnedConversationHistory = pinned,
+            archivedConversationHistory = archived,
+            archivedThreadsCount = archivedCount,
+            projects = projects,
+            pinCount = pinned.size
         )
     }
 
     /**
      * Phase 2: Discovers all account-wide conversations across devices via
-     * `GET /api/v1/agent/status?mode=threads&limit=30`, merges into the current account's isolated
+     * `GET /api/v1/agent/status?mode=threads&limit=50`, merges into the current account's isolated
      * Room cache, and updates `conversationHistory` without deleting local data on network failure.
      */
     suspend fun syncAccountThreads(limit: Int = 30): Boolean {
@@ -1133,6 +1198,10 @@ class AgentRunCoordinator(
                 _state.value = _state.value.copy(
                     currentAccountUserId = expectedAccountId,
                     conversationHistory = synced.threads,
+                    pinnedConversationHistory = synced.pinnedThreads,
+                    archivedThreadsCount = synced.archivedCount ?: _state.value.archivedThreadsCount,
+                    pinCount = synced.pinCount,
+                    pinLimit = synced.pinLimit,
                     hasMoreAccountThreads = synced.hasMore,
                     isRefreshingAccountThreads = false,
                     accountThreadsErrorMessage = null,
@@ -1205,6 +1274,10 @@ class AgentRunCoordinator(
                 _state.value = _state.value.copy(
                     currentAccountUserId = expectedAccountId,
                     conversationHistory = synced.threads,
+                    pinnedConversationHistory = synced.pinnedThreads,
+                    archivedThreadsCount = synced.archivedCount ?: _state.value.archivedThreadsCount,
+                    pinCount = synced.pinCount,
+                    pinLimit = synced.pinLimit,
                     hasMoreAccountThreads = synced.hasMore,
                     nextAccountThreadsCursor = synced.nextCursor,
                     isLoadingMoreAccountThreads = false
@@ -1244,9 +1317,18 @@ class AgentRunCoordinator(
             repository.onAccountSwitched()
 
             val newAccountThreads = repository.loadAllThreadsFromRoom(newAccountUserId)
+            val newAccountPinned = repository.loadPinnedThreadsFromRoom(newAccountUserId)
+            val newAccountArchived = repository.loadArchivedThreadsFromRoom(newAccountUserId)
+            val newAccountProjects = repository.loadProjectsFromRoom(newAccountUserId)
+            val newArchivedCount = repository.resolveVerifiedArchivedCount(newAccountUserId)
             _state.value = AgentCoordinatorState(
                 currentAccountUserId = newAccountUserId,
                 conversationHistory = newAccountThreads,
+                pinnedConversationHistory = newAccountPinned,
+                archivedConversationHistory = newAccountArchived,
+                archivedThreadsCount = newArchivedCount,
+                projects = newAccountProjects,
+                pinCount = newAccountPinned.size,
                 libraryState = AgentLibraryUiState(),
                 newlyCompletedAssistantMessageIds = emptySet()
             )
@@ -1296,6 +1378,9 @@ class AgentRunCoordinator(
             ?: cachedThread?.structuredResponse
 
         val resolvedOpenId = canonicalThreadId ?: cachedThread?.conversationId ?: conversationId
+        val prev = _state.value
+        val activeThreads = repository.loadAllThreadsFromRoom()
+        val pinnedThreads = repository.loadPinnedThreadsFromRoom()
         _state.value = AgentCoordinatorState(
             activeRunId = cachedThread?.runId,
             activeClientMessageId = null,
@@ -1310,9 +1395,20 @@ class AgentRunCoordinator(
             messages = initialMessages,
             structuredResponse = latestAssistantStructured,
             elapsedSeconds = cachedThread?.elapsedSeconds,
-            conversationHistory = repository.loadAllThreadsFromRoom(),
-            hasMoreAccountThreads = _state.value.hasMoreAccountThreads,
-            nextAccountThreadsCursor = _state.value.nextAccountThreadsCursor,
+            conversationHistory = activeThreads,
+            pinnedConversationHistory = pinnedThreads,
+            archivedConversationHistory = prev.archivedConversationHistory,
+            hasMoreArchivedThreads = prev.hasMoreArchivedThreads,
+            nextArchivedThreadsCursor = prev.nextArchivedThreadsCursor,
+            archivedThreadsCount = prev.archivedThreadsCount,
+            projects = prev.projects,
+            projectThreadsByProjectId = prev.projectThreadsByProjectId,
+            hasMoreProjectThreadsByProjectId = prev.hasMoreProjectThreadsByProjectId,
+            nextProjectThreadsCursorByProjectId = prev.nextProjectThreadsCursorByProjectId,
+            pinCount = pinnedThreads.size,
+            pinLimit = prev.pinLimit,
+            hasMoreAccountThreads = prev.hasMoreAccountThreads,
+            nextAccountThreadsCursor = prev.nextAccountThreadsCursor,
             hasMoreHistory = cachedSnapshot?.hasMore ?: false,
             nextHistoryCursor = cachedSnapshot?.nextCursor,
             isSyncingHistory = canonicalThreadId != null
@@ -4418,23 +4514,222 @@ class AgentRunCoordinator(
     }
 
     // ========================================================================
-    // Spec v1.2 Phase 2: Chats History Search/Rename/Delete & Artifact Actions
+    // Spec v1.2 Phase 2 & Chat History Organization (Pinned, Archived, Projects, Share)
     // ========================================================================
 
-    suspend fun searchThreads(query: String, limit: Int = 30): List<AgentConversationThread> {
+    private suspend fun refreshHistoryListsFromRoom() {
+        val accountId = repository.currentAccountUserId()
+        val updatedActive = repository.loadAllThreadsFromRoom(accountId)
+        val updatedPinned = repository.loadPinnedThreadsFromRoom(accountId)
+        val updatedArchived = repository.loadArchivedThreadsFromRoom(accountId)
+        val updatedProjects = repository.loadProjectsFromRoom(accountId)
+        val verifiedArchivedCount = repository.resolveVerifiedArchivedCount(accountId)
+        val cur = _state.value
+        val allProjectIds = cur.projectThreadsByProjectId.keys + updatedProjects.map { it.id }
+        val updatedProjectMap = allProjectIds.associateWith { projId ->
+            updatedActive.filter { !it.isArchived && it.projectId == projId }.sortedByDescending { it.updatedAt }
+        }
+        _state.value = cur.copy(
+            conversationHistory = updatedActive,
+            pinnedConversationHistory = updatedPinned,
+            archivedConversationHistory = updatedArchived,
+            archivedThreadsCount = verifiedArchivedCount,
+            projects = updatedProjects,
+            projectThreadsByProjectId = updatedProjectMap,
+            pinCount = updatedPinned.size
+        )
+    }
+
+    suspend fun syncArchivedThreads(limit: Int = 50): Boolean {
+        val expectedAccountId = repository.currentAccountUserId()
+        _state.value = _state.value.copy(isLoadingArchivedThreads = true)
+        val res = repository.syncArchivedThreadsToRoom(limit = limit)
+        if (repository.currentAccountUserId() != expectedAccountId) {
+            incrementIgnoredStaleResponses("account_switched_during_archived_sync")
+            return false
+        }
+        return when (res) {
+            is AgentApiResult.Success -> {
+                val synced = res.data
+                val verifiedCount = repository.resolveVerifiedArchivedCount(expectedAccountId)
+                _state.value = _state.value.copy(
+                    archivedConversationHistory = synced.threads,
+                    hasMoreArchivedThreads = synced.hasMore,
+                    nextArchivedThreadsCursor = synced.nextCursor,
+                    archivedThreadsCount = verifiedCount ?: synced.threads.size,
+                    isLoadingArchivedThreads = false
+                )
+                true
+            }
+            else -> {
+                val localArchived = repository.loadArchivedThreadsFromRoom(expectedAccountId)
+                _state.value = _state.value.copy(
+                    archivedConversationHistory = localArchived,
+                    isLoadingArchivedThreads = false
+                )
+                false
+            }
+        }
+    }
+
+    suspend fun loadMoreArchivedThreads(limit: Int = 50): Boolean {
+        val cur = _state.value
+        val cursor = cur.nextArchivedThreadsCursor
+        if (cur.isLoadingArchivedThreads || !cur.hasMoreArchivedThreads || cursor == null) {
+            return false
+        }
+        val expectedAccountId = repository.currentAccountUserId()
+        _state.value = cur.copy(isLoadingArchivedThreads = true)
+        val res = repository.syncArchivedThreadsToRoom(
+            limit = limit,
+            beforeUpdatedAt = cursor.beforeUpdatedAt,
+            beforeId = cursor.beforeId
+        )
+        if (repository.currentAccountUserId() != expectedAccountId) {
+            incrementIgnoredStaleResponses("account_switched_during_archived_pagination")
+            return false
+        }
+        return when (res) {
+            is AgentApiResult.Success -> {
+                val synced = res.data
+                val verifiedCount = repository.resolveVerifiedArchivedCount(expectedAccountId)
+                _state.value = _state.value.copy(
+                    archivedConversationHistory = synced.threads,
+                    hasMoreArchivedThreads = synced.hasMore,
+                    nextArchivedThreadsCursor = synced.nextCursor,
+                    archivedThreadsCount = verifiedCount ?: synced.threads.size,
+                    isLoadingArchivedThreads = false
+                )
+                true
+            }
+            else -> {
+                _state.value = _state.value.copy(isLoadingArchivedThreads = false)
+                false
+            }
+        }
+    }
+
+    suspend fun syncProjects(): Boolean {
+        val expectedAccountId = repository.currentAccountUserId()
+        _state.value = _state.value.copy(isLoadingProjects = true)
+        val res = repository.syncProjectsToRoom()
+        if (repository.currentAccountUserId() != expectedAccountId) {
+            incrementIgnoredStaleResponses("account_switched_during_projects_sync")
+            return false
+        }
+        return when (res) {
+            is AgentApiResult.Success -> {
+                _state.value = _state.value.copy(
+                    projects = res.data,
+                    isLoadingProjects = false
+                )
+                true
+            }
+            else -> {
+                val cached = repository.loadProjectsFromRoom(expectedAccountId)
+                _state.value = _state.value.copy(
+                    projects = cached,
+                    isLoadingProjects = false
+                )
+                false
+            }
+        }
+    }
+
+    suspend fun syncProjectThreads(projectId: String, limit: Int = 50): Boolean {
+        val cleanProjectId = projectId.trim()
+        if (cleanProjectId.isBlank()) return false
+        val expectedAccountId = repository.currentAccountUserId()
+        _state.value = _state.value.copy(isLoadingProjectThreads = true)
+        val res = repository.syncProjectThreadsToRoom(projectId = cleanProjectId, limit = limit)
+        if (repository.currentAccountUserId() != expectedAccountId) {
+            incrementIgnoredStaleResponses("account_switched_during_project_threads_sync")
+            return false
+        }
+        return when (res) {
+            is AgentApiResult.Success -> {
+                val synced = res.data
+                val cur = _state.value
+                _state.value = cur.copy(
+                    projectThreadsByProjectId = cur.projectThreadsByProjectId + (cleanProjectId to synced.threads),
+                    hasMoreProjectThreadsByProjectId = cur.hasMoreProjectThreadsByProjectId + (cleanProjectId to synced.hasMore),
+                    nextProjectThreadsCursorByProjectId = cur.nextProjectThreadsCursorByProjectId + (cleanProjectId to synced.nextCursor),
+                    isLoadingProjectThreads = false
+                )
+                refreshHistoryListsFromRoom()
+                true
+            }
+            else -> {
+                val localList = repository.loadProjectThreadsFromRoom(cleanProjectId, expectedAccountId)
+                val cur = _state.value
+                _state.value = cur.copy(
+                    projectThreadsByProjectId = cur.projectThreadsByProjectId + (cleanProjectId to localList),
+                    isLoadingProjectThreads = false
+                )
+                false
+            }
+        }
+    }
+
+    suspend fun loadMoreProjectThreads(projectId: String, limit: Int = 50): Boolean {
+        val cleanProjectId = projectId.trim()
+        if (cleanProjectId.isBlank()) return false
+        val cur = _state.value
+        val hasMore = cur.hasMoreProjectThreadsByProjectId[cleanProjectId] == true
+        val cursor = cur.nextProjectThreadsCursorByProjectId[cleanProjectId]
+        if (cur.isLoadingProjectThreads || !hasMore || cursor == null) {
+            return false
+        }
+        val expectedAccountId = repository.currentAccountUserId()
+        _state.value = cur.copy(isLoadingProjectThreads = true)
+        val res = repository.syncProjectThreadsToRoom(
+            projectId = cleanProjectId,
+            limit = limit,
+            beforeUpdatedAt = cursor.beforeUpdatedAt,
+            beforeId = cursor.beforeId
+        )
+        if (repository.currentAccountUserId() != expectedAccountId) {
+            incrementIgnoredStaleResponses("account_switched_during_project_threads_pagination")
+            return false
+        }
+        return when (res) {
+            is AgentApiResult.Success -> {
+                val synced = res.data
+                val latest = _state.value
+                _state.value = latest.copy(
+                    projectThreadsByProjectId = latest.projectThreadsByProjectId + (cleanProjectId to synced.threads),
+                    hasMoreProjectThreadsByProjectId = latest.hasMoreProjectThreadsByProjectId + (cleanProjectId to synced.hasMore),
+                    nextProjectThreadsCursorByProjectId = latest.nextProjectThreadsCursorByProjectId + (cleanProjectId to synced.nextCursor),
+                    isLoadingProjectThreads = false
+                )
+                true
+            }
+            else -> {
+                _state.value = _state.value.copy(isLoadingProjectThreads = false)
+                false
+            }
+        }
+    }
+
+    suspend fun searchThreads(query: String, limit: Int = 50): List<AgentConversationThread> {
         return repository.searchThreads(query = query, limit = limit)
     }
 
+    suspend fun searchArchivedThreads(query: String, limit: Int = 50): List<AgentConversationThread> {
+        return repository.searchArchivedThreadsLocal(query = query, limit = limit)
+    }
+
     suspend fun renameThread(threadId: String, newTitle: String): Result<String> {
-        val clean = newTitle.trim()
+        val clean = newTitle.trim().take(60)
         if (clean.isBlank()) return Result.failure(IllegalArgumentException("Title cannot be empty."))
         return when (val res = repository.renameThread(threadId, clean)) {
             is AgentApiResult.Success -> {
-                val resolvedTitle = res.data.title?.takeIf { it.isNotBlank() } ?: clean
-                val updatedHistory = repository.loadAllThreadsFromRoom()
+                val resolvedTitle = res.data.thread?.effectiveTitle
+                    ?: res.data.title?.takeIf { it.isNotBlank() }
+                    ?: clean
+                refreshHistoryListsFromRoom()
                 val cur = _state.value
                 _state.value = cur.copy(
-                    conversationHistory = updatedHistory,
                     activeThreadTitle = if (cur.conversationId == threadId) resolvedTitle else cur.activeThreadTitle,
                     activeThreadHasServerTitle = if (cur.conversationId == threadId) true else cur.activeThreadHasServerTitle
                 )
@@ -4446,14 +4741,133 @@ class AgentRunCoordinator(
         }
     }
 
+    suspend fun pinThread(threadId: String): Result<AgentThreadMutationResult?> {
+        return when (val res = repository.pinThread(threadId)) {
+            is AgentApiResult.Success -> {
+                refreshHistoryListsFromRoom()
+                val mut = res.data.result
+                val resolvedPinCount = mut?.pinCount ?: res.data.pinCount
+                val resolvedPinLimit = (mut?.pinLimit?.takeIf { it > 0 })
+                    ?: (res.data.pinLimit?.takeIf { it > 0 })
+                    ?: _state.value.pinLimit.takeIf { it > 0 }
+                    ?: 5
+                if (resolvedPinCount != null) {
+                    _state.value = _state.value.copy(
+                        pinCount = resolvedPinCount,
+                        pinLimit = resolvedPinLimit
+                    )
+                }
+                Result.success(mut)
+            }
+            is AgentApiResult.HttpError -> {
+                val isPinLimit = res.errorCode.equals("PIN_LIMIT_REACHED", ignoreCase = true) ||
+                    res.message.contains("pin up to 5", ignoreCase = true) ||
+                    (res.httpCode == 409 && (res.errorCode.isNullOrBlank() || res.message.contains("pin", ignoreCase = true)))
+                val codePrefix = if (isPinLimit) "PIN_LIMIT_REACHED" else (res.errorCode ?: "HTTP_${res.httpCode}")
+                Result.failure(IllegalStateException("$codePrefix: ${res.message}"))
+            }
+            is AgentApiResult.UnauthorizedSessionExpired -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.NetworkError -> Result.failure(IllegalStateException(res.message))
+        }
+    }
+
+    suspend fun unpinThread(threadId: String): Result<AgentThreadMutationResult?> {
+        return when (val res = repository.unpinThread(threadId)) {
+            is AgentApiResult.Success -> {
+                refreshHistoryListsFromRoom()
+                val mut = res.data.result
+                val resolvedPinCount = mut?.pinCount ?: res.data.pinCount
+                val resolvedPinLimit = (mut?.pinLimit?.takeIf { it > 0 })
+                    ?: (res.data.pinLimit?.takeIf { it > 0 })
+                    ?: _state.value.pinLimit.takeIf { it > 0 }
+                    ?: 5
+                if (resolvedPinCount != null) {
+                    _state.value = _state.value.copy(
+                        pinCount = resolvedPinCount,
+                        pinLimit = resolvedPinLimit
+                    )
+                }
+                Result.success(mut)
+            }
+            is AgentApiResult.HttpError -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.UnauthorizedSessionExpired -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.NetworkError -> Result.failure(IllegalStateException(res.message))
+        }
+    }
+
+    suspend fun archiveThreads(threadIds: Collection<String>): Result<Int> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanIds.isEmpty()) return Result.success(0)
+        return when (val res = repository.archiveThreads(cleanIds)) {
+            is AgentApiResult.Success -> {
+                refreshHistoryListsFromRoom()
+                Result.success(res.data.result?.affectedCount ?: cleanIds.size)
+            }
+            is AgentApiResult.HttpError -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.UnauthorizedSessionExpired -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.NetworkError -> Result.failure(IllegalStateException(res.message))
+        }
+    }
+
+    suspend fun unarchiveThreads(threadIds: Collection<String>): Result<Int> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanIds.isEmpty()) return Result.success(0)
+        return when (val res = repository.unarchiveThreads(cleanIds)) {
+            is AgentApiResult.Success -> {
+                refreshHistoryListsFromRoom()
+                Result.success(res.data.result?.affectedCount ?: cleanIds.size)
+            }
+            is AgentApiResult.HttpError -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.UnauthorizedSessionExpired -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.NetworkError -> Result.failure(IllegalStateException(res.message))
+        }
+    }
+
+    suspend fun moveThreadsToProject(threadIds: Collection<String>, projectId: String?): Result<Unit> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanIds.isEmpty()) return Result.success(Unit)
+        return when (val res = repository.moveThreadsToProject(cleanIds, projectId)) {
+            is AgentApiResult.Success -> {
+                refreshHistoryListsFromRoom()
+                Result.success(Unit)
+            }
+            is AgentApiResult.HttpError -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.UnauthorizedSessionExpired -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.NetworkError -> Result.failure(IllegalStateException(res.message))
+        }
+    }
+
+    suspend fun createProject(name: String, threadIds: Collection<String> = emptyList()): Result<AgentProject> {
+        val cleanName = name.trim().take(40)
+        if (cleanName.isBlank()) return Result.failure(IllegalArgumentException("Project name cannot be empty."))
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        return when (val res = repository.createProject(cleanName, cleanIds)) {
+            is AgentApiResult.Success -> {
+                refreshHistoryListsFromRoom()
+                val created = res.data.project
+                    ?: _state.value.projects.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+                    ?: AgentProject(
+                        id = UUID.randomUUID().toString(),
+                        name = cleanName,
+                        createdAt = Instant.now().toString(),
+                        updatedAt = Instant.now().toString(),
+                        threadCount = cleanIds.size
+                    )
+                Result.success(created)
+            }
+            is AgentApiResult.HttpError -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.UnauthorizedSessionExpired -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.NetworkError -> Result.failure(IllegalStateException(res.message))
+        }
+    }
+
     suspend fun deleteThread(threadId: String): Result<Unit> {
         return when (val res = repository.deleteThread(threadId)) {
             is AgentApiResult.Success -> {
-                val updatedHistory = repository.loadAllThreadsFromRoom()
                 if (_state.value.conversationId == threadId) {
                     startNewConversation(incognito = false)
                 }
-                _state.value = _state.value.copy(conversationHistory = updatedHistory)
+                refreshHistoryListsFromRoom()
                 Result.success(Unit)
             }
             is AgentApiResult.HttpError -> Result.failure(IllegalStateException(res.message))
@@ -4463,30 +4877,35 @@ class AgentRunCoordinator(
     }
 
     suspend fun deleteThreads(threadIds: Set<String>): Result<Unit> {
-        if (threadIds.isEmpty()) return Result.success(Unit)
-        var firstError: Throwable? = null
+        return deleteThreadsReturningIds(threadIds).map { Unit }
+    }
+
+    suspend fun deleteThreadsReturningIds(threadIds: Set<String>): Result<Set<String>> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanIds.isEmpty()) return Result.success(emptySet())
         val activeConvId = _state.value.conversationId
-        var deletedActive = false
-        for (id in threadIds) {
-            val res = repository.deleteThread(id)
-            if (res is AgentApiResult.Success) {
-                if (id == activeConvId) deletedActive = true
-            } else if (firstError == null) {
-                val msg = when (res) {
-                    is AgentApiResult.HttpError -> res.message
-                    is AgentApiResult.UnauthorizedSessionExpired -> res.message
-                    is AgentApiResult.NetworkError -> res.message
-                    else -> "Unable to delete chat."
+        val res = if (cleanIds.size == 1) {
+            repository.deleteThread(cleanIds.first())
+        } else {
+            repository.deleteThreads(cleanIds)
+        }
+        return when (res) {
+            is AgentApiResult.Success -> {
+                val confirmedIds = res.data.deletedIds.ifEmpty { cleanIds }.toSet()
+                if (activeConvId != null && activeConvId in confirmedIds) {
+                    startNewConversation(incognito = false)
                 }
-                firstError = IllegalStateException(msg)
+                refreshHistoryListsFromRoom()
+                Result.success(confirmedIds)
             }
+            is AgentApiResult.HttpError -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.UnauthorizedSessionExpired -> Result.failure(IllegalStateException(res.message))
+            is AgentApiResult.NetworkError -> Result.failure(IllegalStateException(res.message))
         }
-        val updatedHistory = repository.loadAllThreadsFromRoom()
-        if (deletedActive) {
-            startNewConversation(incognito = false)
-        }
-        _state.value = _state.value.copy(conversationHistory = updatedHistory)
-        return if (firstError == null) Result.success(Unit) else Result.failure(firstError)
+    }
+
+    suspend fun buildShareableConversationText(threadId: String): String? {
+        return repository.buildShareableConversationText(threadId)
     }
 
     suspend fun renameArtifact(artifactId: String, title: String): Result<String> {

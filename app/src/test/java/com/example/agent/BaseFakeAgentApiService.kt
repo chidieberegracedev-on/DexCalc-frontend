@@ -203,6 +203,31 @@ open class BaseFakeAgentApiService : AgentApiService {
     ): Response<AgentThreadsListResponse> =
         throw UnsupportedOperationException("getThreadsV12 not stubbed in test")
 
+    override suspend fun getArchivedThreads(
+        mode: String,
+        limit: Int,
+        beforeUpdatedAt: String?,
+        beforeId: String?,
+        headers: Map<String, String>
+    ): Response<AgentThreadsListResponse> =
+        throw UnsupportedOperationException("getArchivedThreads not stubbed in test")
+
+    override suspend fun getProjects(
+        mode: String,
+        headers: Map<String, String>
+    ): Response<com.example.agent.model.AgentProjectsListResponse> =
+        throw UnsupportedOperationException("getProjects not stubbed in test")
+
+    override suspend fun getProjectThreads(
+        mode: String,
+        projectId: String,
+        limit: Int,
+        beforeUpdatedAt: String?,
+        beforeId: String?,
+        headers: Map<String, String>
+    ): Response<AgentThreadsListResponse> =
+        throw UnsupportedOperationException("getProjectThreads not stubbed in test")
+
     override suspend fun searchThreads(
         mode: String,
         query: String,
@@ -216,6 +241,12 @@ open class BaseFakeAgentApiService : AgentApiService {
         headers: Map<String, String>
     ): Response<AgentThreadActionResponse> =
         throw UnsupportedOperationException("postThreadStatusAction not stubbed in test")
+
+    override suspend fun postThreadStatusActionRaw(
+        body: RequestBody,
+        headers: Map<String, String>
+    ): Response<AgentThreadActionResponse> =
+        throw UnsupportedOperationException("postThreadStatusActionRaw not stubbed in test")
 
     override suspend fun listArtifacts(
         limit: Int,

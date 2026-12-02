@@ -591,11 +591,55 @@ class AgentViewModel(
     }
 
     // ========================================================================
-    // Spec v1.2 Phase 2: Chats History Search/Rename/Delete & Artifact Actions
+    // Spec v1.2 Phase 2 & Chat History Organization: Search, Pin, Archive, Projects, Share
     // ========================================================================
+
+    fun syncArchivedThreads() {
+        viewModelScope.launch {
+            if (repository.isAuthenticatedCrossDeviceAccount()) {
+                coordinator.syncArchivedThreads()
+            }
+        }
+    }
+
+    fun loadMoreArchivedThreads() {
+        viewModelScope.launch {
+            if (repository.isAuthenticatedCrossDeviceAccount()) {
+                coordinator.loadMoreArchivedThreads()
+            }
+        }
+    }
+
+    fun syncProjects() {
+        viewModelScope.launch {
+            if (repository.isAuthenticatedCrossDeviceAccount()) {
+                coordinator.syncProjects()
+            }
+        }
+    }
+
+    fun syncProjectThreads(projectId: String) {
+        viewModelScope.launch {
+            if (repository.isAuthenticatedCrossDeviceAccount()) {
+                coordinator.syncProjectThreads(projectId)
+            }
+        }
+    }
+
+    fun loadMoreProjectThreads(projectId: String) {
+        viewModelScope.launch {
+            if (repository.isAuthenticatedCrossDeviceAccount()) {
+                coordinator.loadMoreProjectThreads(projectId)
+            }
+        }
+    }
 
     suspend fun searchThreads(query: String): List<AgentConversationThread> {
         return coordinator.searchThreads(query)
+    }
+
+    suspend fun searchArchivedThreads(query: String): List<AgentConversationThread> {
+        return coordinator.searchArchivedThreads(query)
     }
 
     fun renameThread(
@@ -605,6 +649,68 @@ class AgentViewModel(
     ) {
         viewModelScope.launch {
             val res = coordinator.renameThread(threadId, newTitle)
+            onResult(res)
+        }
+    }
+
+    fun pinThread(
+        threadId: String,
+        onResult: (Result<com.example.agent.model.AgentThreadMutationResult?>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = coordinator.pinThread(threadId)
+            onResult(res)
+        }
+    }
+
+    fun unpinThread(
+        threadId: String,
+        onResult: (Result<com.example.agent.model.AgentThreadMutationResult?>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = coordinator.unpinThread(threadId)
+            onResult(res)
+        }
+    }
+
+    fun archiveThreads(
+        threadIds: Collection<String>,
+        onResult: (Result<Int>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = coordinator.archiveThreads(threadIds)
+            onResult(res)
+        }
+    }
+
+    fun unarchiveThreads(
+        threadIds: Collection<String>,
+        onResult: (Result<Int>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = coordinator.unarchiveThreads(threadIds)
+            onResult(res)
+        }
+    }
+
+    fun moveThreadsToProject(
+        threadIds: Collection<String>,
+        projectId: String?,
+        onResult: (Result<Unit>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = coordinator.moveThreadsToProject(threadIds, projectId)
+            onResult(res)
+        }
+    }
+
+    fun createProject(
+        name: String,
+        threadIds: Collection<String> = emptyList(),
+        onResult: (Result<com.example.agent.model.AgentProject>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = coordinator.createProject(name, threadIds)
             onResult(res)
         }
     }
@@ -627,6 +733,20 @@ class AgentViewModel(
             val res = coordinator.deleteThreads(threadIds)
             onResult(res)
         }
+    }
+
+    fun deleteThreadsWithResult(
+        threadIds: Set<String>,
+        onResult: (Result<Set<String>>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = coordinator.deleteThreadsReturningIds(threadIds)
+            onResult(res)
+        }
+    }
+
+    suspend fun buildShareableConversationText(threadId: String): String? {
+        return coordinator.buildShareableConversationText(threadId)
     }
 
     fun renameArtifact(

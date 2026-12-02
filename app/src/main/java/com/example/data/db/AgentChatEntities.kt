@@ -18,7 +18,10 @@ const val DEFAULT_AGENT_ACCOUNT_ID = "local_unauthenticated"
     tableName = "agent_threads",
     primaryKeys = ["accountUserId", "threadId"],
     indices = [
-        Index(value = ["accountUserId", "isIncognito", "updatedAt"])
+        Index(value = ["accountUserId", "isIncognito", "updatedAt"]),
+        Index(value = ["accountUserId", "isIncognito", "archivedAt", "updatedAt"]),
+        Index(value = ["accountUserId", "isIncognito", "pinnedAt"]),
+        Index(value = ["accountUserId", "isIncognito", "projectId", "updatedAt"])
     ]
 )
 data class AgentThreadEntity(
@@ -37,7 +40,30 @@ data class AgentThreadEntity(
     val nextCursorBeforeCreatedAt: String? = null,
     val nextCursorBeforeId: String? = null,
     val elapsedSeconds: Int? = null,
-    val lastStructuredResponseJson: String? = null
+    val lastStructuredResponseJson: String? = null,
+    val archivedAt: Long? = null,
+    val pinnedAt: Long? = null,
+    val projectId: String? = null
+)
+
+/**
+ * Room entity caching a DexCalc AI Agent chat organization project/folder scoped strictly to [accountUserId].
+ * Composite primary key (`accountUserId`, `projectId`) prevents cross-account leakage.
+ */
+@Entity(
+    tableName = "agent_projects",
+    primaryKeys = ["accountUserId", "projectId"],
+    indices = [
+        Index(value = ["accountUserId", "updatedAt"])
+    ]
+)
+data class AgentProjectEntity(
+    val accountUserId: String = DEFAULT_AGENT_ACCOUNT_ID,
+    val projectId: String,
+    val name: String,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val threadCount: Int = 0
 )
 
 /**
@@ -131,7 +157,7 @@ interface AgentChatDao {
     @Query(
         """
         SELECT * FROM agent_threads
-        WHERE accountUserId = :accountUserId AND isIncognito = 0
+        WHERE accountUserId = :accountUserId AND isIncognito = 0 AND (archivedAt IS NULL OR archivedAt <= 0)
         ORDER BY updatedAt DESC
         """
     )
@@ -144,9 +170,55 @@ interface AgentChatDao {
         ORDER BY updatedAt DESC
         """
     )
+    suspend fun getAllThreadsIncludingArchivedForAccount(accountUserId: String): List<AgentThreadEntity>
+
+    @Query(
+        """
+        SELECT * FROM agent_threads
+        WHERE accountUserId = :accountUserId AND isIncognito = 0 AND archivedAt IS NOT NULL AND archivedAt > 0
+        ORDER BY archivedAt DESC, updatedAt DESC
+        """
+    )
+    suspend fun getArchivedThreadsForAccount(accountUserId: String): List<AgentThreadEntity>
+
+    @Query(
+        """
+        SELECT * FROM agent_threads
+        WHERE accountUserId = :accountUserId
+          AND isIncognito = 0
+          AND (archivedAt IS NULL OR archivedAt <= 0)
+          AND pinnedAt IS NOT NULL
+          AND pinnedAt > 0
+        ORDER BY pinnedAt DESC, updatedAt DESC
+        """
+    )
+    suspend fun getPinnedThreadsForAccount(accountUserId: String): List<AgentThreadEntity>
+
+    @Query(
+        """
+        SELECT * FROM agent_threads
+        WHERE accountUserId = :accountUserId
+          AND isIncognito = 0
+          AND (archivedAt IS NULL OR archivedAt <= 0)
+          AND projectId = :projectId
+        ORDER BY updatedAt DESC
+        """
+    )
+    suspend fun getProjectThreadsForAccount(
+        accountUserId: String,
+        projectId: String
+    ): List<AgentThreadEntity>
+
+    @Query(
+        """
+        SELECT * FROM agent_threads
+        WHERE accountUserId = :accountUserId AND isIncognito = 0 AND (archivedAt IS NULL OR archivedAt <= 0)
+        ORDER BY updatedAt DESC
+        """
+    )
     fun observeAllThreadsForAccount(accountUserId: String): kotlinx.coroutines.flow.Flow<List<AgentThreadEntity>>
 
-    @Query("SELECT * FROM agent_threads WHERE isIncognito = 0 ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM agent_threads WHERE isIncognito = 0 AND (archivedAt IS NULL OR archivedAt <= 0) ORDER BY updatedAt DESC")
     suspend fun getAllThreads(): List<AgentThreadEntity>
 
     @Query("SELECT * FROM agent_threads WHERE accountUserId = :accountUserId AND threadId = :threadId LIMIT 1")
@@ -177,11 +249,56 @@ interface AgentChatDao {
 
     @Query(
         """
+        UPDATE agent_threads
+        SET pinnedAt = :pinnedAt, updatedAt = :updatedAt
+        WHERE accountUserId = :accountUserId AND threadId = :threadId
+        """
+    )
+    suspend fun updateThreadPinnedAtForAccount(
+        accountUserId: String,
+        threadId: String,
+        pinnedAt: Long?,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query(
+        """
+        UPDATE agent_threads
+        SET archivedAt = :archivedAt,
+            pinnedAt = CASE WHEN :archivedAt IS NOT NULL AND :archivedAt > 0 THEN NULL ELSE pinnedAt END,
+            updatedAt = :updatedAt
+        WHERE accountUserId = :accountUserId AND threadId IN (:threadIds)
+        """
+    )
+    suspend fun updateThreadsArchivedAtForAccount(
+        accountUserId: String,
+        threadIds: List<String>,
+        archivedAt: Long?,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query(
+        """
+        UPDATE agent_threads
+        SET projectId = :projectId, updatedAt = :updatedAt
+        WHERE accountUserId = :accountUserId AND threadId IN (:threadIds)
+        """
+    )
+    suspend fun updateThreadsProjectIdForAccount(
+        accountUserId: String,
+        threadIds: List<String>,
+        projectId: String?,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query(
+        """
         SELECT DISTINCT t.* FROM agent_threads t
         LEFT JOIN agent_messages m
           ON m.accountUserId = t.accountUserId AND m.threadId = t.threadId
         WHERE t.accountUserId = :accountUserId
           AND t.isIncognito = 0
+          AND (t.archivedAt IS NULL OR t.archivedAt <= 0)
           AND (
               t.title LIKE '%' || :query || '%'
               OR m.content LIKE '%' || :query || '%'
@@ -193,14 +310,62 @@ interface AgentChatDao {
     suspend fun searchThreadsLocalForAccount(
         accountUserId: String,
         query: String,
-        limit: Int = 30
+        limit: Int = 50
+    ): List<AgentThreadEntity>
+
+    @Query(
+        """
+        SELECT DISTINCT t.* FROM agent_threads t
+        LEFT JOIN agent_messages m
+          ON m.accountUserId = t.accountUserId AND m.threadId = t.threadId
+        WHERE t.accountUserId = :accountUserId
+          AND t.isIncognito = 0
+          AND t.archivedAt IS NOT NULL
+          AND t.archivedAt > 0
+          AND (
+              t.title LIKE '%' || :query || '%'
+              OR m.content LIKE '%' || :query || '%'
+          )
+        ORDER BY t.archivedAt DESC, t.updatedAt DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun searchArchivedThreadsLocalForAccount(
+        accountUserId: String,
+        query: String,
+        limit: Int = 50
     ): List<AgentThreadEntity>
 
     @Query("DELETE FROM agent_threads WHERE accountUserId = :accountUserId AND threadId = :threadId")
     suspend fun deleteThreadForAccount(accountUserId: String, threadId: String)
 
+    @Query("DELETE FROM agent_threads WHERE accountUserId = :accountUserId AND threadId IN (:threadIds)")
+    suspend fun deleteThreadsForAccount(accountUserId: String, threadIds: List<String>)
+
     @Query("DELETE FROM agent_threads WHERE threadId = :threadId")
     suspend fun deleteThread(threadId: String)
+
+    // Projects CRUD
+    @Query(
+        """
+        SELECT * FROM agent_projects
+        WHERE accountUserId = :accountUserId
+        ORDER BY updatedAt DESC, name COLLATE NOCASE ASC
+        """
+    )
+    suspend fun getProjectsForAccount(accountUserId: String): List<AgentProjectEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProject(project: AgentProjectEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProjects(projects: List<AgentProjectEntity>)
+
+    @Query("DELETE FROM agent_projects WHERE accountUserId = :accountUserId")
+    suspend fun deleteAllProjectsForAccount(accountUserId: String)
+
+    @Query("DELETE FROM agent_projects WHERE accountUserId = :accountUserId AND projectId = :projectId")
+    suspend fun deleteProjectForAccount(accountUserId: String, projectId: String)
 
     @Query(
         """

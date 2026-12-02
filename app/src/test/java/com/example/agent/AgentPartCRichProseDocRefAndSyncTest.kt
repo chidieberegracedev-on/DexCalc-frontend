@@ -874,13 +874,13 @@ class AgentPartCRichProseDocRefAndSyncTest {
     }
 
     // ------------------------------------------------------------------------
-    // 13. User Message Bubble Max Width (~60%) & 10-Line Collapse/Expand
+    // 13. User Message Bubble Max Width (~85%) & 15-Line Collapse/Expand with Fade
     // ------------------------------------------------------------------------
 
     @Test
     fun test13_userMessageBubble_maxWidthSixtyPercent_andTenLineCollapseExpandWithoutMutatingText() {
-        val originalLongPrompt = (1..15).joinToString("\n") { line ->
-            "Line $line: detailed savings goal note that should stay intact without mutation."
+        val originalLongPrompt = (1..20).joinToString("\n") { line ->
+            "Line $line: detailed savings goal and compound retirement cashflow note that should stay intact without mutation across wide screens."
         }
         val shortMsg = AgentMessage(id = "u_short", role = "user", content = "Hi")
         val longMsg = AgentMessage(id = "u_long", role = "user", content = originalLongPrompt)
@@ -908,31 +908,38 @@ class AgentPartCRichProseDocRefAndSyncTest {
         val shortBubbleWidth = composeTestRule.onNodeWithTag("agent_user_bubble_u_short").getUnclippedBoundsInRoot().width
         val longBubbleWidth = composeTestRule.onNodeWithTag("agent_user_bubble_u_long").getUnclippedBoundsInRoot().width
 
-        // Short message wraps naturally well below 60% width
+        // Short message wraps naturally well below 85% width
         assertTrue(
             "Expected short bubble ($shortBubbleWidth) to be narrower than long bubble ($longBubbleWidth)",
             shortBubbleWidth < longBubbleWidth
         )
-        // Long message stays capped near 60% of available chat width
+        // Long message occupies up to ~85% of available chat width (wider than previous 60%)
         assertTrue(
-            "Expected long bubble ($longBubbleWidth) <= 64% of container ($containerWidth)",
-            longBubbleWidth <= containerWidth * 0.64f
+            "Expected long bubble ($longBubbleWidth) > 65% of container ($containerWidth)",
+            longBubbleWidth > containerWidth * 0.65f
+        )
+        assertTrue(
+            "Expected long bubble ($longBubbleWidth) <= 88% of container ($containerWidth)",
+            longBubbleWidth <= containerWidth * 0.88f
         )
 
-        // Long (>10 lines) message starts collapsed with "Show more" toggle
+        // Long (>15 lines) message starts collapsed with bottom fade overlay and "Show more" toggle
+        composeTestRule.onNodeWithTag("agent_user_bubble_fade_u_long", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("agent_user_bubble_expand_toggle_u_long").assertIsDisplayed()
         composeTestRule.onNodeWithText("Show more").assertIsDisplayed()
 
-        // Tap "Show more" -> expands and switches label to "Show less"
+        // Tap "Show more" -> expands, hides fade overlay, and switches label to "Show less"
         composeTestRule.onNodeWithTag("agent_user_bubble_expand_toggle_u_long").performClick()
         composeTestRule.waitForIdle()
         assertTrue(longExpanded)
+        composeTestRule.onNodeWithTag("agent_user_bubble_fade_u_long", useUnmergedTree = true).assertDoesNotExist()
         composeTestRule.onNodeWithText("Show less").assertIsDisplayed()
 
-        // Tap "Show less" -> collapses cleanly; persisted message.content was never mutated
+        // Tap "Show less" -> collapses cleanly with fade restored; persisted message.content was never mutated
         composeTestRule.onNodeWithTag("agent_user_bubble_expand_toggle_u_long").performClick()
         composeTestRule.waitForIdle()
         assertFalse(longExpanded)
+        composeTestRule.onNodeWithTag("agent_user_bubble_fade_u_long", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("Show more").assertIsDisplayed()
         assertEquals(originalLongPrompt, longMsg.content)
     }

@@ -3387,9 +3387,9 @@ private fun formatAttachmentBytes(bytes: Long?): String {
 }
 
 /**
- * User Message Bubble (Right-aligned, max width ~60% of available chat width, naturally sized for
- * short messages, and collapsible past 10 rendered lines with a stable per-message "Show more" /
- * "Show less" toggle without ever mutating persisted [message.content]).
+ * User Message Bubble (Right-aligned, max width ~85% of available chat width, naturally sized for
+ * short messages, and collapsible past 15 rendered lines with a smooth bottom fade into the card
+ * and a stable per-message "Show more" / "Show less" toggle without ever mutating persisted [message.content]).
  */
 @Composable
 internal fun AgentUserMessageBubble(
@@ -3400,13 +3400,13 @@ internal fun AgentUserMessageBubble(
     onPreviewDocument: (AgentAttachment) -> Unit = {},
     onResolveFreshUpload: (suspend (String) -> AgentLibraryUploadItem?)? = null
 ) {
-    val maxCollapsedLines = 10
+    val maxCollapsedLines = 15
     var exceedsCollapsedLimit by remember(message.id, message.content) {
         mutableStateOf(message.content.count { it == '\n' } >= maxCollapsedLines)
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val bubbleMaxWidth = (maxWidth * 0.60f).coerceAtLeast(160.dp)
+        val bubbleMaxWidth = (maxWidth * 0.85f).coerceAtLeast(180.dp)
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.End,
@@ -3422,6 +3422,7 @@ internal fun AgentUserMessageBubble(
                 )
             }
             if (message.content.isNotBlank()) {
+                val bubbleBg = AgentColors.Surface2
                 Column(
                     modifier = Modifier
                         .widthIn(max = bubbleMaxWidth)
@@ -3433,28 +3434,49 @@ internal fun AgentUserMessageBubble(
                                 bottomStart = 22.dp
                             )
                         )
-                        .background(AgentColors.Surface2)
+                        .background(bubbleBg)
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                         .testTag("agent_user_bubble_${message.id}"),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = message.content,
-                        fontFamily = AgentInterFontFamily,
-                        fontSize = 15.5.sp,
-                        lineHeight = 22.sp,
-                        color = AgentColors.Text,
-                        maxLines = if (isExpanded) Int.MAX_VALUE else maxCollapsedLines,
-                        overflow = if (isExpanded) TextOverflow.Clip else TextOverflow.Ellipsis,
-                        onTextLayout = { layoutResult ->
-                            if (!isExpanded && layoutResult.hasVisualOverflow) {
-                                exceedsCollapsedLimit = true
-                            } else if (layoutResult.lineCount > maxCollapsedLines) {
-                                exceedsCollapsedLimit = true
-                            }
-                        },
-                        modifier = Modifier.testTag("agent_user_bubble_text_${message.id}")
-                    )
+                    val isTruncatedNow = !isExpanded && exceedsCollapsedLimit
+                    Box(contentAlignment = Alignment.BottomCenter) {
+                        Text(
+                            text = message.content,
+                            fontFamily = AgentInterFontFamily,
+                            fontSize = 15.5.sp,
+                            lineHeight = 22.sp,
+                            color = AgentColors.Text,
+                            maxLines = if (isExpanded) Int.MAX_VALUE else maxCollapsedLines,
+                            overflow = TextOverflow.Clip,
+                            onTextLayout = { layoutResult ->
+                                if (!isExpanded && layoutResult.hasVisualOverflow) {
+                                    exceedsCollapsedLimit = true
+                                } else if (layoutResult.lineCount > maxCollapsedLines) {
+                                    exceedsCollapsedLimit = true
+                                }
+                            },
+                            modifier = Modifier.testTag("agent_user_bubble_text_${message.id}")
+                        )
+                        if (isTruncatedNow) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colorStops = arrayOf(
+                                                0.0f to bubbleBg.copy(alpha = 0f),
+                                                0.45f to bubbleBg.copy(alpha = 0.68f),
+                                                0.82f to bubbleBg.copy(alpha = 0.94f),
+                                                1.0f to bubbleBg
+                                            )
+                                        )
+                                    )
+                                    .testTag("agent_user_bubble_fade_${message.id}")
+                            )
+                        }
+                    }
                     if (exceedsCollapsedLimit) {
                         Box(
                             modifier = Modifier
@@ -3795,9 +3817,23 @@ fun DexCalcAgentScreen(
     animationsDisabledOverride: Boolean? = null,
     onFetchDocumentReferenceOverride: (suspend (AgentDocumentReferenceData) -> AgentDocumentReferenceFetchResult)? = null,
     onSearchThreads: (suspend (String) -> List<AgentConversationThread>)? = null,
+    onSearchArchivedThreads: (suspend (String) -> List<AgentConversationThread>)? = null,
+    onOpenArchivedView: (() -> Unit)? = null,
+    onLoadMoreArchivedThreads: (() -> Unit)? = null,
+    onOpenProjectsView: (() -> Unit)? = null,
+    onOpenProjectDetailView: ((projectId: String) -> Unit)? = null,
+    onLoadMoreProjectThreads: ((projectId: String) -> Unit)? = null,
     onRenameThread: ((threadId: String, newTitle: String) -> Unit)? = null,
+    onPinThread: ((threadId: String, onResult: (Result<com.example.agent.model.AgentThreadMutationResult?>) -> Unit) -> Unit)? = null,
+    onUnpinThread: ((threadId: String, onResult: (Result<com.example.agent.model.AgentThreadMutationResult?>) -> Unit) -> Unit)? = null,
+    onArchiveThreads: ((threadIds: List<String>, onResult: (Result<Int>) -> Unit) -> Unit)? = null,
+    onUnarchiveThreads: ((threadIds: List<String>, onResult: (Result<Int>) -> Unit) -> Unit)? = null,
+    onMoveThreadsToProject: ((threadIds: List<String>, projectId: String?, onResult: (Result<Unit>) -> Unit) -> Unit)? = null,
+    onCreateProject: ((name: String, threadIds: List<String>, onResult: (Result<com.example.agent.model.AgentProject>) -> Unit) -> Unit)? = null,
+    onBuildShareText: (suspend (threadId: String) -> String?)? = null,
     onDeleteThread: ((threadId: String) -> Unit)? = null,
     onDeleteThreads: ((threadIds: Set<String>) -> Unit)? = null,
+    onDeleteThreadsWithResult: ((threadIds: Set<String>, onResult: (Result<Set<String>>) -> Unit) -> Unit)? = null,
     onRenameArtifact: ((artifactId: String, newTitle: String) -> Unit)? = null,
     onDeleteArtifact: ((artifactId: String) -> Unit)? = null,
     onAskAiToChangeArtifact: ((AgentDocumentReferenceData) -> Unit)? = null
@@ -4988,10 +5024,11 @@ fun DexCalcAgentScreen(
             LaunchedEffect(showHistoryPage) {
                 if (showHistoryPage) {
                     onRefreshAccountThreads?.invoke()
+                    onOpenProjectsView?.invoke()
                 }
             }
 
-            // Full-Screen Chats History Page Slide-In (Spec v1.2 §3.3 & §3.4)
+            // Slide-Over Chats History Drawer & Expandable Panel (Spec v1.2 §3.3 & §3.4 + HTML Reference)
             AnimatedVisibility(
                 visible = showHistoryPage,
                 enter = slideInHorizontally(
@@ -5005,12 +5042,28 @@ fun DexCalcAgentScreen(
             ) {
                 AgentChatsHistoryScreen(
                     threads = state.conversationHistory,
+                    pinnedThreads = state.pinnedConversationHistory,
+                    archivedThreads = state.archivedConversationHistory,
+                    archivedCount = state.archivedThreadsCount,
+                    hasMoreArchivedThreads = state.hasMoreArchivedThreads,
+                    isLoadingArchivedThreads = state.isLoadingArchivedThreads,
+                    projects = state.projects,
+                    projectThreadsByProjectId = state.projectThreadsByProjectId,
+                    hasMoreProjectThreadsByProjectId = state.hasMoreProjectThreadsByProjectId,
+                    isLoadingProjectThreads = state.isLoadingProjectThreads,
+                    activeConversationId = state.conversationId,
+                    pinLimit = state.pinLimit,
                     hasMoreThreads = state.hasMoreAccountThreads,
                     isLoadingMoreThreads = state.isLoadingMoreAccountThreads,
                     isRefreshingThreads = state.isRefreshingAccountThreads,
                     historyErrorMessage = state.accountThreadsErrorMessage,
                     onRetryHistory = onRefreshAccountThreads,
                     onLoadMoreThreads = onLoadMoreAccountThreads,
+                    onOpenArchivedView = onOpenArchivedView,
+                    onLoadMoreArchivedThreads = onLoadMoreArchivedThreads,
+                    onOpenProjectsView = onOpenProjectsView,
+                    onOpenProjectDetailView = onOpenProjectDetailView,
+                    onLoadMoreProjectThreads = onLoadMoreProjectThreads,
                     onBackClick = { showHistoryPage = false },
                     onSelectThread = { convId ->
                         onSelectConversationThread(convId)
@@ -5032,9 +5085,18 @@ fun DexCalcAgentScreen(
                         }
                     },
                     onSearchThreads = onSearchThreads,
+                    onSearchArchivedThreads = onSearchArchivedThreads,
                     onRenameThread = onRenameThread,
+                    onPinThread = onPinThread,
+                    onUnpinThread = onUnpinThread,
+                    onArchiveThreads = onArchiveThreads,
+                    onUnarchiveThreads = onUnarchiveThreads,
+                    onMoveThreadsToProject = onMoveThreadsToProject,
+                    onCreateProject = onCreateProject,
+                    onBuildShareText = onBuildShareText,
                     onDeleteThread = onDeleteThread,
-                    onDeleteThreads = onDeleteThreads
+                    onDeleteThreads = onDeleteThreads,
+                    onDeleteThreadsWithResult = onDeleteThreadsWithResult
                 )
             }
         }

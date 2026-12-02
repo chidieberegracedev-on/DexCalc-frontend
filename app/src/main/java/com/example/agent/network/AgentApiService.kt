@@ -30,6 +30,7 @@ import com.example.agent.model.AgentLibraryUploadCompleteRequest
 import com.example.agent.model.AgentLibraryUploadCompleteResponse
 import com.example.agent.model.AgentLibraryUploadReserveRequest
 import com.example.agent.model.AgentLibraryUploadReserveResponse
+import com.example.agent.model.AgentProjectsListResponse
 import com.example.agent.model.AgentRegenerateRequest
 import com.example.agent.model.AgentRun
 import com.example.agent.model.AgentSkillsResponse
@@ -221,7 +222,32 @@ interface AgentApiService {
     @GET(AgentConfig.ENDPOINT_STATUS)
     suspend fun getThreadsV12(
         @Query("mode") mode: String = "threads",
-        @Query("limit") limit: Int = 30,
+        @Query("limit") limit: Int = 50,
+        @Query("beforeUpdatedAt") beforeUpdatedAt: String? = null,
+        @Query("beforeId") beforeId: String? = null,
+        @HeaderMap headers: Map<String, String> = emptyMap()
+    ): Response<com.example.agent.model.AgentThreadsListResponse>
+
+    @GET(AgentConfig.ENDPOINT_STATUS)
+    suspend fun getArchivedThreads(
+        @Query("mode") mode: String = "archived",
+        @Query("limit") limit: Int = 50,
+        @Query("beforeUpdatedAt") beforeUpdatedAt: String? = null,
+        @Query("beforeId") beforeId: String? = null,
+        @HeaderMap headers: Map<String, String> = emptyMap()
+    ): Response<com.example.agent.model.AgentThreadsListResponse>
+
+    @GET(AgentConfig.ENDPOINT_STATUS)
+    suspend fun getProjects(
+        @Query("mode") mode: String = "projects",
+        @HeaderMap headers: Map<String, String> = emptyMap()
+    ): Response<AgentProjectsListResponse>
+
+    @GET(AgentConfig.ENDPOINT_STATUS)
+    suspend fun getProjectThreads(
+        @Query("mode") mode: String = "project",
+        @Query("projectId") projectId: String,
+        @Query("limit") limit: Int = 50,
         @Query("beforeUpdatedAt") beforeUpdatedAt: String? = null,
         @Query("beforeId") beforeId: String? = null,
         @HeaderMap headers: Map<String, String> = emptyMap()
@@ -231,13 +257,19 @@ interface AgentApiService {
     suspend fun searchThreads(
         @Query("mode") mode: String = "search",
         @Query("q") query: String,
-        @Query("limit") limit: Int = 30,
+        @Query("limit") limit: Int = 50,
         @HeaderMap headers: Map<String, String> = emptyMap()
     ): Response<AgentThreadSearchResponse>
 
     @POST(AgentConfig.ENDPOINT_STATUS)
     suspend fun postThreadStatusAction(
         @Body request: AgentThreadActionRequest,
+        @HeaderMap headers: Map<String, String> = emptyMap()
+    ): Response<AgentThreadActionResponse>
+
+    @POST(AgentConfig.ENDPOINT_STATUS)
+    suspend fun postThreadStatusActionRaw(
+        @Body body: RequestBody,
         @HeaderMap headers: Map<String, String> = emptyMap()
     ): Response<AgentThreadActionResponse>
 

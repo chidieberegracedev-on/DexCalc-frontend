@@ -581,13 +581,22 @@ data class AgentConversationThread(
     @Json(name = "subtitle") val subtitle: String,
     @Json(name = "updatedAt") val updatedAt: Long = System.currentTimeMillis(),
     @Json(name = "createdAt") val createdAt: Long = updatedAt,
+    @Json(name = "archivedAt") val archivedAt: Long? = null,
+    @Json(name = "pinnedAt") val pinnedAt: Long? = null,
+    @Json(name = "projectId") val projectId: String? = null,
     @Json(name = "hasServerTitle") val hasServerTitle: Boolean = false,
     @Json(name = "isIncognito") val isIncognito: Boolean = false,
     @Json(name = "messages") val messages: List<AgentMessage> = emptyList(),
     @Json(name = "events") val events: List<AgentEvent> = emptyList(),
     @Json(name = "structuredResponse") val structuredResponse: AgentStructuredResponse? = null,
     @Json(name = "elapsedSeconds") val elapsedSeconds: Int? = null
-)
+) {
+    val isArchived: Boolean
+        get() = (archivedAt ?: 0L) > 0L
+
+    val isPinned: Boolean
+        get() = !isArchived && (pinnedAt ?: 0L) > 0L
+}
 
 @JsonClass(generateAdapter = true)
 data class AgentConversationHistoryList(
@@ -3321,6 +3330,11 @@ data class AgentThreadMetadata(
     @Json(name = "subtitle") val subtitle: String? = null,
     @Json(name = "updatedAt") val updatedAt: Long = 0L,
     @Json(name = "createdAt") val createdAt: Long = 0L,
+    @Json(name = "archivedAt") val archivedAt: Long? = null,
+    @Json(name = "archivedAtIso") val archivedAtIso: String? = null,
+    @Json(name = "pinnedAt") val pinnedAt: Long? = null,
+    @Json(name = "pinnedAtIso") val pinnedAtIso: String? = null,
+    @Json(name = "projectId") val projectId: String? = null,
     @Json(name = "lastMessageAt") val lastMessageAt: Long? = null,
     @Json(name = "lastMessageAtIso") val lastMessageAtIso: String? = null,
     @Json(name = "updatedAtIso") val updatedAtIso: String? = null,
@@ -3344,6 +3358,15 @@ data class AgentThreadMetadata(
 
     val effectiveActivityTimestampIso: String?
         get() = lastMessageAtIso?.takeIf { it.isNotBlank() } ?: updatedAtIso?.takeIf { it.isNotBlank() }
+
+    val effectiveArchivedAtMillis: Long?
+        get() = archivedAt?.takeIf { it > 0L }
+
+    val effectivePinnedAtMillis: Long?
+        get() = if (effectiveArchivedAtMillis != null) null else pinnedAt?.takeIf { it > 0L }
+
+    val effectiveProjectId: String?
+        get() = projectId?.trim()?.takeIf { it.isNotBlank() }
 }
 
 @JsonClass(generateAdapter = true)
@@ -3353,15 +3376,35 @@ data class AgentThreadsListCursor(
 )
 
 /**
- * Account-wide conversation thread discovery response (`GET /api/v1/agent/status?mode=threads&limit=30`).
+ * Account-wide conversation thread discovery response (`GET /api/v1/agent/status?mode=threads|archived|project&limit=50`).
  */
 @JsonClass(generateAdapter = true)
 data class AgentThreadsListResponse(
     @Json(name = "ok") val ok: Boolean = true,
     @Json(name = "mode") val mode: String? = null,
+    @Json(name = "projectId") val projectId: String? = null,
     @Json(name = "threads") val threads: List<AgentThreadMetadata> = emptyList(),
+    @Json(name = "pinnedThreads") val pinnedThreads: List<AgentThreadMetadata> = emptyList(),
+    @Json(name = "archivedCount") val archivedCount: Int? = null,
     @Json(name = "hasMore") val hasMore: Boolean = false,
     @Json(name = "nextCursor") val nextCursor: AgentThreadsListCursor? = null,
+    @Json(name = "serverTime") val serverTime: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class AgentProject(
+    @Json(name = "id") val id: String,
+    @Json(name = "name") val name: String,
+    @Json(name = "createdAt") val createdAt: String? = null,
+    @Json(name = "updatedAt") val updatedAt: String? = null,
+    @Json(name = "threadCount") val threadCount: Int = 0
+)
+
+@JsonClass(generateAdapter = true)
+data class AgentProjectsListResponse(
+    @Json(name = "ok") val ok: Boolean = true,
+    @Json(name = "mode") val mode: String? = "projects",
+    @Json(name = "projects") val projects: List<AgentProject> = emptyList(),
     @Json(name = "serverTime") val serverTime: String? = null
 )
 
@@ -3712,19 +3755,54 @@ data class AgentRegenerateRequest(
 
 @JsonClass(generateAdapter = true)
 data class AgentThreadActionRequest(
-    @Json(name = "action") val action: String, // "rename_thread" | "delete_thread"
-    @Json(name = "threadId") val threadId: String,
+    @Json(name = "action") val action: String,
+    @Json(name = "threadId") val threadId: String? = null,
+    @Json(name = "threadIds") val threadIds: List<String>? = null,
     @Json(name = "title") val title: String? = null,
+    @Json(name = "projectId") val projectId: String? = null,
+    @Json(name = "name") val name: String? = null,
     @Json(name = "confirm") val confirm: Boolean? = null
 )
 
 @JsonClass(generateAdapter = true)
-data class AgentThreadActionResponse(
-    @Json(name = "ok") val ok: Boolean = true,
+data class AgentThreadMutationResult(
+    @Json(name = "id") val id: String? = null,
     @Json(name = "threadId") val threadId: String? = null,
     @Json(name = "title") val title: String? = null,
+    @Json(name = "pinnedAt") val pinnedAt: String? = null,
+    @Json(name = "archivedAt") val archivedAt: String? = null,
+    @Json(name = "projectId") val projectId: String? = null,
+    @Json(name = "updatedAt") val updatedAt: String? = null,
+    @Json(name = "pinCount") val pinCount: Int = 0,
+    @Json(name = "pinLimit") val pinLimit: Int = 5,
+    @Json(name = "action") val action: String? = null,
+    @Json(name = "affectedCount") val affectedCount: Int? = null,
+    @Json(name = "threads") val threads: List<AgentThreadMetadata> = emptyList()
+) {
+    val effectiveId: String?
+        get() = threadId?.trim()?.takeIf { it.isNotBlank() } ?: id?.trim()?.takeIf { it.isNotBlank() }
+
+    val effectiveTitle: String?
+        get() = title?.trim()?.takeIf { it.isNotBlank() }
+}
+
+@JsonClass(generateAdapter = true)
+data class AgentThreadActionResponse(
+    @Json(name = "ok") val ok: Boolean = true,
+    @Json(name = "action") val action: String? = null,
+    @Json(name = "threadId") val threadId: String? = null,
+    @Json(name = "title") val title: String? = null,
+    @Json(name = "projectId") val projectId: String? = null,
+    @Json(name = "pinnedAt") val pinnedAt: String? = null,
+    @Json(name = "archivedAt") val archivedAt: String? = null,
+    @Json(name = "pinCount") val pinCount: Int? = null,
+    @Json(name = "pinLimit") val pinLimit: Int? = null,
     @Json(name = "deleted") val deleted: Boolean? = null,
-    @Json(name = "thread") val thread: AgentThreadMetadata? = null
+    @Json(name = "deletedIds") val deletedIds: List<String> = emptyList(),
+    @Json(name = "thread") val thread: AgentThreadMetadata? = null,
+    @Json(name = "result") val result: AgentThreadMutationResult? = null,
+    @Json(name = "project") val project: AgentProject? = null,
+    @Json(name = "movedThreadIds") val movedThreadIds: List<String> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)

@@ -16,11 +16,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlanChecklistItem::class,
         ScheduleEntry::class,
         AgentThreadEntity::class,
+        AgentProjectEntity::class,
         AgentMessageEntity::class,
         AgentArtifactEntity::class,
         AgentActiveRunEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class DexCalcDatabase : RoomDatabase() {
@@ -307,6 +308,45 @@ abstract class DexCalcDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `agent_threads` ADD COLUMN `archivedAt` INTEGER"
+                )
+                db.execSQL(
+                    "ALTER TABLE `agent_threads` ADD COLUMN `pinnedAt` INTEGER"
+                )
+                db.execSQL(
+                    "ALTER TABLE `agent_threads` ADD COLUMN `projectId` TEXT"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_agent_threads_accountUserId_isIncognito_archivedAt_updatedAt` ON `agent_threads` (`accountUserId`, `isIncognito`, `archivedAt`, `updatedAt`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_agent_threads_accountUserId_isIncognito_pinnedAt` ON `agent_threads` (`accountUserId`, `isIncognito`, `pinnedAt`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_agent_threads_accountUserId_isIncognito_projectId_updatedAt` ON `agent_threads` (`accountUserId`, `isIncognito`, `projectId`, `updatedAt`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `agent_projects` (
+                        `accountUserId` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `threadCount` INTEGER NOT NULL,
+                        PRIMARY KEY(`accountUserId`, `projectId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_agent_projects_accountUserId_updatedAt` ON `agent_projects` (`accountUserId`, `updatedAt`)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: DexCalcDatabase? = null
 
@@ -317,7 +357,14 @@ abstract class DexCalcDatabase : RoomDatabase() {
                     DexCalcDatabase::class.java,
                     "dexcalc_database"
                 )
-                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_6_7,
+                        MIGRATION_7_8,
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
+                    )
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance

@@ -41,6 +41,8 @@ import com.example.agent.model.AgentLibraryUploadCompleteRequest
 import com.example.agent.model.AgentLibraryUploadItem
 import com.example.agent.model.AgentLibraryUploadReserveRequest
 import com.example.agent.model.AgentMessage
+import com.example.agent.model.AgentProject
+import com.example.agent.model.AgentProjectsListResponse
 import com.example.agent.model.AgentRegenerateRequest
 import com.example.agent.model.AgentRun
 import com.example.agent.model.AgentSkillsResponse
@@ -49,6 +51,7 @@ import com.example.agent.model.AgentStartRequest
 import com.example.agent.model.AgentThreadActionResponse
 import com.example.agent.model.AgentThreadCursor
 import com.example.agent.model.AgentThreadMetadata
+import com.example.agent.model.AgentThreadMutationResult
 import com.example.agent.model.AgentThreadSearchResponse
 import com.example.agent.model.AgentThreadStatusResponse
 import com.example.agent.model.AgentThreadsListCursor
@@ -67,6 +70,7 @@ import com.example.data.db.AgentActiveRunEntity
 import com.example.data.db.AgentArtifactEntity
 import com.example.data.db.AgentChatDao
 import com.example.data.db.AgentMessageEntity
+import com.example.data.db.AgentProjectEntity
 import com.example.data.db.AgentThreadEntity
 import com.example.data.db.DEFAULT_AGENT_ACCOUNT_ID
 import kotlinx.coroutines.CoroutineScope
@@ -176,10 +180,37 @@ data class CachedThreadSnapshot(
 )
 
 /**
- * Reconciled account-wide conversation list returned after syncing `GET /api/v1/agent/status?threads=1`.
+ * Reconciled account-wide conversation list returned after syncing `GET /api/v1/agent/status?mode=threads`.
  */
 data class AccountThreadsSyncResult(
     val accountUserId: String,
+    val threads: List<AgentConversationThread>,
+    val pinnedThreads: List<AgentConversationThread> = emptyList(),
+    val archivedCount: Int? = null,
+    val pinCount: Int = 0,
+    val pinLimit: Int = 5,
+    val hasMore: Boolean = false,
+    val nextCursor: AgentThreadsListCursor? = null,
+    val serverTime: String? = null
+)
+
+/**
+ * Reconciled archived conversation list returned after syncing `GET /api/v1/agent/status?mode=archived`.
+ */
+data class ArchivedThreadsSyncResult(
+    val accountUserId: String,
+    val threads: List<AgentConversationThread>,
+    val hasMore: Boolean = false,
+    val nextCursor: AgentThreadsListCursor? = null,
+    val serverTime: String? = null
+)
+
+/**
+ * Reconciled project conversation list returned after syncing `GET /api/v1/agent/status?mode=project&projectId=<id>`.
+ */
+data class ProjectThreadsSyncResult(
+    val accountUserId: String,
+    val projectId: String,
     val threads: List<AgentConversationThread>,
     val hasMore: Boolean = false,
     val nextCursor: AgentThreadsListCursor? = null,
@@ -400,6 +431,15 @@ class AgentRepository(
             return raw.toLongOrNull()
                 ?: runCatching { Instant.parse(raw).toEpochMilli() }.getOrNull()
                 ?: runCatching { OffsetDateTime.parse(raw).toInstant().toEpochMilli() }.getOrDefault(0L)
+        }
+
+        /**
+         * Parses a nullable ISO-8601 timestamp or numeric epoch into nullable epoch millis.
+         */
+        fun parseNullableTimestampMillis(epochMillis: Long?, iso: String?): Long? {
+            if (epochMillis != null && epochMillis > 0L) return epochMillis
+            val raw = iso?.trim()?.takeIf { it.isNotBlank() } ?: return null
+            return parseTimestampMillis(0L, raw).takeIf { it > 0L }
         }
 
         /**
@@ -823,6 +863,10 @@ class AgentRepository(
 
     // Strictly account-scoped in-memory caches (never leaked across accounts)
     private val cachedThreadsByAccount = ConcurrentHashMap<String, List<AgentConversationThread>>()
+    private val cachedArchivedThreadsByAccount = ConcurrentHashMap<String, List<AgentConversationThread>>()
+    private val cachedProjectsByAccount = ConcurrentHashMap<String, List<AgentProject>>()
+    private val cachedServerArchivedCountByAccount = ConcurrentHashMap<String, Int>()
+    private val hasLoadedArchivedThreadsByAccount = ConcurrentHashMap<String, Boolean>()
     private val lastPersistedRunJsonByAccount = ConcurrentHashMap<String, String>()
     private val lastPersistedHistoryJsonByAccount = ConcurrentHashMap<String, String>()
     private val pendingSubmissionJsonByAccount = ConcurrentHashMap<String, String>()
@@ -1423,7 +1467,7 @@ class AgentRepository(
 
     /**
      * Fetches account-wide conversations for the currently authenticated user via
-     * `GET /api/v1/agent/status?mode=threads&limit=30&beforeUpdatedAt=...&beforeId=...`.
+     * `GET /api/v1/agent/status?mode=threads&limit=50&beforeUpdatedAt=...&beforeId=...`.
      */
     suspend fun fetchAccountThreads(
         limit: Int = 30,
@@ -1438,8 +1482,53 @@ class AgentRepository(
     }
 
     /**
-     * Synchronizes account-wide conversations from the backend into the current account's
-     * strictly isolated Room cache (`agent_threads`).
+     * Fetches archived conversations for the currently authenticated user via
+     * `GET /api/v1/agent/status?mode=archived&limit=50&beforeUpdatedAt=...&beforeId=...`.
+     */
+    suspend fun fetchArchivedThreads(
+        limit: Int = 50,
+        beforeUpdatedAt: String? = null,
+        beforeId: String? = null
+    ): AgentApiResult<AgentThreadsListResponse> {
+        return apiClient.getArchivedThreads(
+            limit = limit,
+            beforeUpdatedAt = beforeUpdatedAt,
+            beforeId = beforeId
+        )
+    }
+
+    /**
+     * Fetches projects for the currently authenticated user via
+     * `GET /api/v1/agent/status?mode=projects`.
+     */
+    suspend fun fetchProjects(): AgentApiResult<AgentProjectsListResponse> {
+        return apiClient.getProjects()
+    }
+
+    /**
+     * Fetches active conversations belonging to [projectId] via
+     * `GET /api/v1/agent/status?mode=project&projectId=<id>&limit=50`.
+     */
+    suspend fun fetchProjectThreads(
+        projectId: String,
+        limit: Int = 50,
+        beforeUpdatedAt: String? = null,
+        beforeId: String? = null
+    ): AgentApiResult<AgentThreadsListResponse> {
+        return apiClient.getProjectThreads(
+            projectId = projectId,
+            limit = limit,
+            beforeUpdatedAt = beforeUpdatedAt,
+            beforeId = beforeId
+        )
+    }
+
+    /**
+     * Synchronizes account-wide active conversations (including `pinnedThreads`) from the backend
+     * into the current account's strictly isolated Room cache (`agent_threads`).
+     *
+     * Deduplicates `pinnedThreads` vs `threads` so pinned chats appear once in `pinnedThreads`
+     * (ordered by `pinnedAt` descending, max 5) and never duplicate in the regular date-grouped list.
      */
     suspend fun syncAccountThreadsToRoom(
         limit: Int = 30,
@@ -1457,16 +1546,64 @@ class AgentRepository(
                 is AgentApiResult.Success -> {
                     val data = remote.data
                     val now = clockMillis()
-                    val nonIncognito = data.threads.filter { !it.effectiveIsIncognito }
+                    data.archivedCount?.let { count ->
+                        cachedServerArchivedCountByAccount[accountId] = count.coerceAtLeast(0)
+                    }
+
+                    // Combine pinnedThreads and threads by ID, preferring pinned metadata when present in both
+                    val combinedById = LinkedHashMap<String, AgentThreadMetadata>()
+                    data.pinnedThreads
+                        .filter { !it.effectiveIsIncognito }
+                        .forEachIndexed { idx, meta ->
+                            val id = meta.effectiveId?.trim()?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+                            val ensuredPinnedAt = parseNullableTimestampMillis(meta.pinnedAt, meta.pinnedAtIso)
+                                ?: (now - idx)
+                            combinedById[id] = meta.copy(
+                                pinnedAt = ensuredPinnedAt,
+                                archivedAt = null,
+                                archivedAtIso = null
+                            )
+                        }
+                    data.threads
+                        .filter { !it.effectiveIsIncognito }
+                        .forEach { meta ->
+                            val id = meta.effectiveId?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
+                            val existingPinned = combinedById[id]
+                            if (existingPinned != null) {
+                                combinedById[id] = meta.copy(
+                                    pinnedAt = existingPinned.pinnedAt ?: meta.pinnedAt,
+                                    pinnedAtIso = existingPinned.pinnedAtIso ?: meta.pinnedAtIso,
+                                    archivedAt = null,
+                                    archivedAtIso = null
+                                )
+                            } else {
+                                combinedById[id] = meta
+                            }
+                        }
+
                     val mergedThreads = mergeServerThreadMetadataIntoRoom(
                         accountUserId = accountId,
-                        serverThreads = nonIncognito,
+                        serverThreads = combinedById.values.toList(),
                         syncedAt = now
                     )
+                    val activeThreads = mergedThreads.filter { !it.isArchived }
+                    val pinnedThreads = activeThreads
+                        .filter { it.isPinned }
+                        .sortedWith(
+                            compareByDescending<AgentConversationThread> { it.pinnedAt ?: 0L }
+                                .thenByDescending { it.updatedAt }
+                        )
+                        .take(5)
+                    val verifiedArchivedCount = resolveVerifiedArchivedCount(accountId, data.archivedCount)
+
                     AgentApiResult.Success(
                         AccountThreadsSyncResult(
                             accountUserId = accountId,
-                            threads = mergedThreads,
+                            threads = activeThreads,
+                            pinnedThreads = pinnedThreads,
+                            archivedCount = verifiedArchivedCount,
+                            pinCount = pinnedThreads.size,
+                            pinLimit = 5,
                             hasMore = data.hasMore,
                             nextCursor = data.nextCursor,
                             serverTime = data.serverTime
@@ -1482,12 +1619,206 @@ class AgentRepository(
     }
 
     /**
-     * Searches conversation threads via backend `mode=search&q=<text>` (when query >= 2 chars)
-     * with instant fallback to local Room title/message search.
+     * Returns a verified archived thread count when either the server reported `archivedCount`
+     * or archived threads have been synced/loaded locally; otherwise returns `null` so the UI
+     * omits an unverified count badge rather than fabricating one.
+     */
+    suspend fun resolveVerifiedArchivedCount(
+        accountUserId: String = currentAccountUserId(),
+        serverArchivedCount: Int? = null
+    ): Int? {
+        if (serverArchivedCount != null) {
+            val clean = serverArchivedCount.coerceAtLeast(0)
+            cachedServerArchivedCountByAccount[accountUserId] = clean
+            return clean
+        }
+        cachedServerArchivedCountByAccount[accountUserId]?.let { return it }
+        if (hasLoadedArchivedThreadsByAccount[accountUserId] == true) {
+            return loadArchivedThreadsFromRoom(accountUserId).size
+        }
+        val dao = agentChatDao
+        if (dao != null) {
+            val roomArchived = withContext(Dispatchers.IO) {
+                dao.getArchivedThreadsForAccount(accountUserId)
+            }
+            if (roomArchived.isNotEmpty()) {
+                return roomArchived.size
+            }
+        }
+        val memArchived = cachedArchivedThreadsByAccount[accountUserId].orEmpty()
+        if (memArchived.isNotEmpty()) {
+            return memArchived.size
+        }
+        return null
+    }
+
+    /**
+     * Synchronizes archived conversations (`GET /api/v1/agent/status?mode=archived`) into Room
+     * and returns the account's archived conversation list ordered by `archivedAt` descending.
+     */
+    suspend fun syncArchivedThreadsToRoom(
+        limit: Int = 50,
+        beforeUpdatedAt: String? = null,
+        beforeId: String? = null
+    ): AgentApiResult<ArchivedThreadsSyncResult> {
+        val accountId = currentAccountUserId()
+        return accountThreadsSyncMutex.withLock {
+            val remote = fetchArchivedThreads(
+                limit = limit,
+                beforeUpdatedAt = beforeUpdatedAt,
+                beforeId = beforeId
+            )
+            when (remote) {
+                is AgentApiResult.Success -> {
+                    val data = remote.data
+                    val now = clockMillis()
+                    val serverArchived = data.threads
+                        .filter { !it.effectiveIsIncognito }
+                        .map { meta ->
+                            val ensuredArchivedAt = parseNullableTimestampMillis(meta.archivedAt, meta.archivedAtIso)
+                                ?: parseTimestampMillis(meta.effectiveActivityTimestamp, meta.effectiveActivityTimestampIso)
+                                    .takeIf { it > 0L }
+                                ?: now
+                            meta.copy(
+                                archivedAt = ensuredArchivedAt,
+                                pinnedAt = null,
+                                pinnedAtIso = null
+                            )
+                        }
+                    mergeServerThreadMetadataIntoRoom(
+                        accountUserId = accountId,
+                        serverThreads = serverArchived,
+                        syncedAt = now
+                    )
+                    hasLoadedArchivedThreadsByAccount[accountId] = true
+                    val archivedList = loadArchivedThreadsFromRoom(accountId)
+                    if (!data.hasMore && beforeUpdatedAt == null && beforeId == null) {
+                        cachedServerArchivedCountByAccount[accountId] = archivedList.size
+                    } else {
+                        val existingCount = cachedServerArchivedCountByAccount[accountId] ?: 0
+                        cachedServerArchivedCountByAccount[accountId] = maxOf(existingCount, archivedList.size)
+                    }
+                    AgentApiResult.Success(
+                        ArchivedThreadsSyncResult(
+                            accountUserId = accountId,
+                            threads = archivedList,
+                            hasMore = data.hasMore,
+                            nextCursor = data.nextCursor,
+                            serverTime = data.serverTime
+                        ),
+                        remote.wireDiagnostics
+                    )
+                }
+                is AgentApiResult.HttpError -> remote
+                is AgentApiResult.UnauthorizedSessionExpired -> remote
+                is AgentApiResult.NetworkError -> remote
+            }
+        }
+    }
+
+    /**
+     * Synchronizes projects (`GET /api/v1/agent/status?mode=projects`) into Room (`agent_projects`).
+     */
+    suspend fun syncProjectsToRoom(): AgentApiResult<List<AgentProject>> {
+        val accountId = currentAccountUserId()
+        return when (val remote = fetchProjects()) {
+            is AgentApiResult.Success -> {
+                val now = clockMillis()
+                val projects = remote.data.projects.map { raw ->
+                    val createdMillis = parseTimestampMillis(0L, raw.createdAt).takeIf { it > 0L } ?: now
+                    val updatedMillis = parseTimestampMillis(0L, raw.updatedAt).takeIf { it > 0L } ?: createdMillis
+                    raw to AgentProjectEntity(
+                        accountUserId = accountId,
+                        projectId = raw.id,
+                        name = raw.name,
+                        createdAt = createdMillis,
+                        updatedAt = updatedMillis,
+                        threadCount = raw.threadCount.coerceAtLeast(0)
+                    )
+                }
+                val dao = agentChatDao
+                if (dao != null) {
+                    withContext(Dispatchers.IO) {
+                        dao.deleteAllProjectsForAccount(accountId)
+                        if (projects.isNotEmpty()) {
+                            dao.upsertProjects(projects.map { it.second })
+                        }
+                    }
+                }
+                val domainList = projects.map { it.first }
+                cachedProjectsByAccount[accountId] = domainList
+                AgentApiResult.Success(domainList, remote.wireDiagnostics)
+            }
+            is AgentApiResult.HttpError -> remote
+            is AgentApiResult.UnauthorizedSessionExpired -> remote
+            is AgentApiResult.NetworkError -> remote
+        }
+    }
+
+    /**
+     * Synchronizes active conversations for [projectId] (`GET /api/v1/agent/status?mode=project&projectId=<id>`)
+     * into Room and returns the project's active conversations.
+     */
+    suspend fun syncProjectThreadsToRoom(
+        projectId: String,
+        limit: Int = 50,
+        beforeUpdatedAt: String? = null,
+        beforeId: String? = null
+    ): AgentApiResult<ProjectThreadsSyncResult> {
+        val cleanProjectId = projectId.trim()
+        val accountId = currentAccountUserId()
+        return accountThreadsSyncMutex.withLock {
+            val remote = fetchProjectThreads(
+                projectId = cleanProjectId,
+                limit = limit,
+                beforeUpdatedAt = beforeUpdatedAt,
+                beforeId = beforeId
+            )
+            when (remote) {
+                is AgentApiResult.Success -> {
+                    val data = remote.data
+                    val now = clockMillis()
+                    val tagged = data.threads
+                        .filter { !it.effectiveIsIncognito }
+                        .map { meta ->
+                            meta.copy(
+                                projectId = meta.effectiveProjectId ?: cleanProjectId,
+                                archivedAt = null,
+                                archivedAtIso = null
+                            )
+                        }
+                    mergeServerThreadMetadataIntoRoom(
+                        accountUserId = accountId,
+                        serverThreads = tagged,
+                        syncedAt = now
+                    )
+                    val projectThreads = loadProjectThreadsFromRoom(cleanProjectId, accountId)
+                    AgentApiResult.Success(
+                        ProjectThreadsSyncResult(
+                            accountUserId = accountId,
+                            projectId = cleanProjectId,
+                            threads = projectThreads,
+                            hasMore = data.hasMore,
+                            nextCursor = data.nextCursor,
+                            serverTime = data.serverTime
+                        ),
+                        remote.wireDiagnostics
+                    )
+                }
+                is AgentApiResult.HttpError -> remote
+                is AgentApiResult.UnauthorizedSessionExpired -> remote
+                is AgentApiResult.NetworkError -> remote
+            }
+        }
+    }
+
+    /**
+     * Searches active conversation threads via backend `mode=search&q=<text>&limit=50` (when query >= 2 chars)
+     * with instant fallback to local Room active-thread search.
      */
     suspend fun searchThreads(
         query: String,
-        limit: Int = 30,
+        limit: Int = 50,
         accountUserId: String = currentAccountUserId()
     ): List<AgentConversationThread> {
         val trimmed = query.trim()
@@ -1501,8 +1832,11 @@ class AgentRepository(
                 }
             } else {
                 getConversationHistory(accountUserId).filter { t ->
-                    t.title.contains(trimmed, ignoreCase = true) ||
-                        t.messages.any { it.content.contains(trimmed, ignoreCase = true) }
+                    !t.isArchived && (
+                        t.title.contains(trimmed, ignoreCase = true) ||
+                            t.subtitle.contains(trimmed, ignoreCase = true) ||
+                            t.messages.any { it.content.contains(trimmed, ignoreCase = true) }
+                        )
                 }
             }
         }
@@ -1511,35 +1845,46 @@ class AgentRepository(
             return localMatches
         }
 
-        return when (val remote = apiClient.searchThreads(query = trimmed, limit = limit)) {
+        return when (val remote = apiClient.searchThreads(query = trimmed, limit = limit.coerceIn(1, 50))) {
             is AgentApiResult.Success -> {
                 val now = clockMillis()
+                val localById = (loadAllThreadsFromRoom(accountUserId) + localMatches).associateBy { it.conversationId }
                 val remoteThreads = remote.data.threads
                     .filter { !it.effectiveIsIncognito }
                     .mapNotNull { meta ->
                         val id = meta.effectiveId?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        val localExisting = localById[id]
+                        val archivedAt = parseNullableTimestampMillis(meta.archivedAt, meta.archivedAtIso)
+                            ?: localExisting?.archivedAt
+                        if (archivedAt != null) return@mapNotNull null
+                        val pinnedAt = parseNullableTimestampMillis(meta.pinnedAt, meta.pinnedAtIso)
+                            ?: localExisting?.pinnedAt
+                        val projectId = meta.effectiveProjectId ?: localExisting?.projectId
                         val updatedAt = parseTimestampMillis(
                             meta.effectiveActivityTimestamp,
                             meta.effectiveActivityTimestampIso
-                        ).takeIf { it > 0L } ?: now
+                        ).takeIf { it > 0L } ?: localExisting?.updatedAt ?: now
                         val createdAt = parseTimestampMillis(meta.createdAt, meta.createdAtIso)
-                            .takeIf { it > 0L } ?: updatedAt
+                            .takeIf { it > 0L } ?: localExisting?.createdAt ?: updatedAt
                         AgentConversationThread(
                             conversationId = id,
-                            interactionId = meta.lastInteractionId,
-                            runId = meta.activeRunId,
-                            title = meta.effectiveTitle ?: "Conversation",
-                            subtitle = meta.subtitle.orEmpty(),
+                            interactionId = meta.lastInteractionId ?: localExisting?.interactionId,
+                            runId = meta.activeRunId ?: localExisting?.runId,
+                            title = meta.effectiveTitle ?: localExisting?.title ?: "Conversation",
+                            subtitle = meta.subtitle?.takeIf { it.isNotBlank() } ?: localExisting?.subtitle.orEmpty(),
                             updatedAt = updatedAt,
                             createdAt = createdAt,
-                            hasServerTitle = !meta.effectiveTitle.isNullOrBlank(),
-                            isIncognito = false
+                            hasServerTitle = !meta.effectiveTitle.isNullOrBlank() || (localExisting?.hasServerTitle == true),
+                            isIncognito = false,
+                            archivedAt = null,
+                            pinnedAt = pinnedAt,
+                            projectId = projectId
                         )
                     }
                 val byId = LinkedHashMap<String, AgentConversationThread>()
                 remoteThreads.forEach { byId[it.conversationId] = it }
                 localMatches.forEach { local ->
-                    if (!byId.containsKey(local.conversationId)) {
+                    if (!local.isArchived && !byId.containsKey(local.conversationId)) {
                         byId[local.conversationId] = local
                     }
                 }
@@ -1550,14 +1895,43 @@ class AgentRepository(
     }
 
     /**
+     * Performs local-only search over cached/loaded archived conversations for [accountUserId].
+     * Per backend contract, `mode=search` searches active chats only and does not accept `scope=archived`.
+     */
+    suspend fun searchArchivedThreadsLocal(
+        query: String,
+        limit: Int = 50,
+        accountUserId: String = currentAccountUserId()
+    ): List<AgentConversationThread> {
+        val trimmed = query.trim()
+        val allArchived = loadArchivedThreadsFromRoom(accountUserId)
+        if (trimmed.isBlank()) return allArchived
+        val dao = agentChatDao
+        if (dao != null) {
+            return withContext(Dispatchers.IO) {
+                dao.searchArchivedThreadsLocalForAccount(accountUserId, trimmed, limit).map { entity ->
+                    val msgs = dao.getMessagesForThreadForAccount(accountUserId, entity.threadId).map { it.toDomain() }
+                    entity.toDomain(msgs)
+                }
+            }
+        }
+        return allArchived.filter { t ->
+            t.title.contains(trimmed, ignoreCase = true) ||
+                t.subtitle.contains(trimmed, ignoreCase = true) ||
+                t.messages.any { it.content.contains(trimmed, ignoreCase = true) }
+        }.take(limit)
+    }
+
+    /**
      * Renames a thread on the backend (`action: "rename_thread"`) and updates Room + cache.
+     * Enforces 1–60 characters after trim to match the History spec and HTML reference.
      */
     suspend fun renameThread(
         threadId: String,
         newTitle: String,
         accountUserId: String = currentAccountUserId()
     ): AgentApiResult<AgentThreadActionResponse> {
-        val cleanTitle = newTitle.trim().take(120)
+        val cleanTitle = newTitle.trim().take(60)
         if (threadId.isBlank() || cleanTitle.isBlank()) {
             return AgentApiResult.HttpError(
                 httpCode = 400,
@@ -1566,12 +1940,21 @@ class AgentRepository(
                 message = "Title cannot be empty."
             )
         }
-        val result = apiClient.renameThread(threadId = threadId, title = cleanTitle)
+        val result = if (isServerUuid(threadId)) {
+            apiClient.renameThread(threadId = threadId, title = cleanTitle)
+        } else {
+            AgentApiResult.Success(AgentThreadActionResponse(ok = true, threadId = threadId, title = cleanTitle))
+        }
         if (result is AgentApiResult.Success || !isServerUuid(threadId)) {
             val now = clockMillis()
-            val finalTitle = (result as? AgentApiResult.Success)?.data?.title?.takeIf { it.isNotBlank() } ?: cleanTitle
+            val finalTitle = (result as? AgentApiResult.Success)?.data?.let { resp ->
+                resp.thread?.effectiveTitle ?: resp.title?.takeIf { it.isNotBlank() }
+            } ?: cleanTitle
             withContext(Dispatchers.IO) {
-                agentChatDao?.updateThreadTitleForAccount(accountUserId, threadId, finalTitle, now)
+                agentChatDao?.let { dao ->
+                    ensureThreadsExistInRoom(dao, accountUserId, listOf(threadId))
+                    dao.updateThreadTitleForAccount(accountUserId, threadId, finalTitle, now)
+                }
             }
             val updatedCache = getConversationHistory(accountUserId).map { t ->
                 if (t.conversationId == threadId) {
@@ -1582,6 +1965,11 @@ class AgentRepository(
             }
             cachedThreadsByAccount[accountUserId] = updatedCache
             persistHistoryCacheForAccount(accountUserId, updatedCache)
+            cachedArchivedThreadsByAccount[accountUserId]?.let { archived ->
+                cachedArchivedThreadsByAccount[accountUserId] = archived.map { t ->
+                    if (t.conversationId == threadId) t.copy(title = finalTitle, hasServerTitle = true) else t
+                }
+            }
             if (result !is AgentApiResult.Success) {
                 return AgentApiResult.Success(
                     AgentThreadActionResponse(ok = true, threadId = threadId, title = finalTitle)
@@ -1589,6 +1977,438 @@ class AgentRepository(
             }
         }
         return result
+    }
+
+    /**
+     * Pins an active conversation (`action: "pin_thread"`).
+     * Never sends a client `pinLimit` or Pro override. If the backend returns HTTP 409 `PIN_LIMIT_REACHED`
+     * (or local pin count is already 5 for offline/non-UUID threads), keeps the thread unpinned.
+     */
+    suspend fun pinThread(
+        threadId: String,
+        accountUserId: String = currentAccountUserId()
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanId = threadId.trim()
+        if (cleanId.isBlank()) {
+            return AgentApiResult.HttpError(400, "INVALID_THREAD_ID", null, "Invalid chat ID.")
+        }
+        val result = if (isServerUuid(cleanId)) {
+            apiClient.pinThread(cleanId)
+        } else {
+            val currentPinned = loadPinnedThreadsFromRoom(accountUserId)
+            if (currentPinned.none { it.conversationId == cleanId } && currentPinned.size >= 5) {
+                return AgentApiResult.HttpError(
+                    httpCode = 409,
+                    errorCode = "PIN_LIMIT_REACHED",
+                    errorBody = null,
+                    message = "You can pin up to 5 chats."
+                )
+            }
+            val nowIso = Instant.ofEpochMilli(clockMillis()).toString()
+            AgentApiResult.Success(
+                AgentThreadActionResponse(
+                    ok = true,
+                    action = "pin_thread",
+                    threadId = cleanId,
+                    result = AgentThreadMutationResult(
+                        threadId = cleanId,
+                        pinnedAt = nowIso,
+                        pinCount = (currentPinned.map { it.conversationId }.toSet() + cleanId).size,
+                        pinLimit = 5
+                    )
+                )
+            )
+        }
+
+        if (result is AgentApiResult.Success) {
+            val now = clockMillis()
+            val serverPinnedAt = parseNullableTimestampMillis(
+                result.data.thread?.pinnedAt,
+                result.data.result?.pinnedAt ?: result.data.pinnedAt ?: result.data.thread?.pinnedAtIso
+            ) ?: now
+            withContext(Dispatchers.IO) {
+                agentChatDao?.let { dao ->
+                    ensureThreadsExistInRoom(dao, accountUserId, listOf(cleanId))
+                    dao.updateThreadPinnedAtForAccount(accountUserId, cleanId, serverPinnedAt, now)
+                }
+            }
+            val updatedCache = getConversationHistory(accountUserId).map { t ->
+                if (t.conversationId == cleanId) t.copy(pinnedAt = serverPinnedAt, archivedAt = null) else t
+            }
+            cachedThreadsByAccount[accountUserId] = updatedCache
+            persistHistoryCacheForAccount(accountUserId, updatedCache)
+        }
+        return result
+    }
+
+    /**
+     * Unpins an active conversation (`action: "unpin_thread"`).
+     */
+    suspend fun unpinThread(
+        threadId: String,
+        accountUserId: String = currentAccountUserId()
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanId = threadId.trim()
+        if (cleanId.isBlank()) {
+            return AgentApiResult.HttpError(400, "INVALID_THREAD_ID", null, "Invalid chat ID.")
+        }
+        val result = if (isServerUuid(cleanId)) {
+            apiClient.unpinThread(cleanId)
+        } else {
+            val remainingPinned = loadPinnedThreadsFromRoom(accountUserId).count { it.conversationId != cleanId }
+            AgentApiResult.Success(
+                AgentThreadActionResponse(
+                    ok = true,
+                    action = "unpin_thread",
+                    threadId = cleanId,
+                    result = AgentThreadMutationResult(
+                        threadId = cleanId,
+                        pinnedAt = null,
+                        pinCount = remainingPinned,
+                        pinLimit = 5
+                    )
+                )
+            )
+        }
+        if (result is AgentApiResult.Success) {
+            val now = clockMillis()
+            withContext(Dispatchers.IO) {
+                agentChatDao?.let { dao ->
+                    ensureThreadsExistInRoom(dao, accountUserId, listOf(cleanId))
+                    dao.updateThreadPinnedAtForAccount(accountUserId, cleanId, null, now)
+                }
+            }
+            val updatedCache = getConversationHistory(accountUserId).map { t ->
+                if (t.conversationId == cleanId) t.copy(pinnedAt = null) else t
+            }
+            cachedThreadsByAccount[accountUserId] = updatedCache
+            persistHistoryCacheForAccount(accountUserId, updatedCache)
+        }
+        return result
+    }
+
+    /**
+     * Archives one or more conversations (`archive_thread` / `archive_threads`).
+     * Automatically clears `pinnedAt = null` and moves them to the account's archived store.
+     */
+    suspend fun archiveThreads(
+        threadIds: List<String>,
+        accountUserId: String = currentAccountUserId()
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanIds.isEmpty()) {
+            return AgentApiResult.HttpError(400, "INVALID_THREAD_ID", null, "No chats selected to archive.")
+        }
+        val serverIds = cleanIds.filter { isServerUuid(it) }
+        val result = if (serverIds.isNotEmpty()) {
+            if (serverIds.size == 1) {
+                apiClient.archiveThread(serverIds.first())
+            } else {
+                apiClient.archiveThreads(serverIds)
+            }
+        } else {
+            AgentApiResult.Success(
+                AgentThreadActionResponse(
+                    ok = true,
+                    action = if (cleanIds.size == 1) "archive_thread" else "archive_threads",
+                    result = AgentThreadMutationResult(
+                        action = "archive",
+                        affectedCount = cleanIds.size
+                    )
+                )
+            )
+        }
+
+        if (result is AgentApiResult.Success) {
+            val now = clockMillis()
+            withContext(Dispatchers.IO) {
+                agentChatDao?.let { dao ->
+                    ensureThreadsExistInRoom(dao, accountUserId, cleanIds)
+                    dao.updateThreadsArchivedAtForAccount(
+                        accountUserId = accountUserId,
+                        threadIds = cleanIds,
+                        archivedAt = now,
+                        updatedAt = now
+                    )
+                }
+            }
+            val existingActive = getConversationHistory(accountUserId)
+            val newlyArchived = existingActive
+                .filter { it.conversationId in cleanIds }
+                .map { it.copy(archivedAt = now, pinnedAt = null, updatedAt = maxOf(it.updatedAt, now)) }
+            val remainingActive = existingActive.filterNot { it.conversationId in cleanIds }
+            cachedThreadsByAccount[accountUserId] = remainingActive
+            persistHistoryCacheForAccount(accountUserId, remainingActive)
+
+            val prevArchived = cachedArchivedThreadsByAccount[accountUserId].orEmpty()
+            val mergedArchived = (newlyArchived + prevArchived.filterNot { it.conversationId in cleanIds })
+                .sortedByDescending { it.archivedAt ?: it.updatedAt }
+            cachedArchivedThreadsByAccount[accountUserId] = mergedArchived
+            cachedServerArchivedCountByAccount[accountUserId]?.let { prevCount ->
+                cachedServerArchivedCountByAccount[accountUserId] = (prevCount + cleanIds.size).coerceAtLeast(mergedArchived.size)
+            }
+            refreshCachedProjectThreadCounts(accountUserId)
+        }
+        return result
+    }
+
+    /**
+     * Unarchives one or more conversations (`unarchive_thread` / `unarchive_threads`),
+     * returning them to the active conversation list with `archivedAt = null`.
+     */
+    suspend fun unarchiveThreads(
+        threadIds: List<String>,
+        accountUserId: String = currentAccountUserId()
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanIds.isEmpty()) {
+            return AgentApiResult.HttpError(400, "INVALID_THREAD_ID", null, "No chats selected to unarchive.")
+        }
+        val serverIds = cleanIds.filter { isServerUuid(it) }
+        val result = if (serverIds.isNotEmpty()) {
+            if (serverIds.size == 1) {
+                apiClient.unarchiveThread(serverIds.first())
+            } else {
+                apiClient.unarchiveThreads(serverIds)
+            }
+        } else {
+            AgentApiResult.Success(
+                AgentThreadActionResponse(
+                    ok = true,
+                    action = if (cleanIds.size == 1) "unarchive_thread" else "unarchive_threads",
+                    result = AgentThreadMutationResult(
+                        action = "unarchive",
+                        affectedCount = cleanIds.size
+                    )
+                )
+            )
+        }
+
+        if (result is AgentApiResult.Success) {
+            val now = clockMillis()
+            withContext(Dispatchers.IO) {
+                agentChatDao?.let { dao ->
+                    ensureThreadsExistInRoom(dao, accountUserId, cleanIds)
+                    dao.updateThreadsArchivedAtForAccount(
+                        accountUserId = accountUserId,
+                        threadIds = cleanIds,
+                        archivedAt = null,
+                        updatedAt = now
+                    )
+                }
+            }
+            val prevArchived = cachedArchivedThreadsByAccount[accountUserId].orEmpty()
+            val restored = prevArchived
+                .filter { it.conversationId in cleanIds }
+                .map { it.copy(archivedAt = null, updatedAt = maxOf(it.updatedAt, now)) }
+            cachedArchivedThreadsByAccount[accountUserId] = prevArchived.filterNot { it.conversationId in cleanIds }
+
+            val existingActive = getConversationHistory(accountUserId)
+            val updatedActive = (restored + existingActive.filterNot { it.conversationId in cleanIds })
+                .sortedByDescending { it.updatedAt }
+            cachedThreadsByAccount[accountUserId] = updatedActive
+            persistHistoryCacheForAccount(accountUserId, updatedActive)
+            cachedServerArchivedCountByAccount[accountUserId]?.let { prevCount ->
+                cachedServerArchivedCountByAccount[accountUserId] = (prevCount - cleanIds.size).coerceAtLeast(0)
+            }
+            refreshCachedProjectThreadCounts(accountUserId)
+        }
+        return result
+    }
+
+    /**
+     * Moves one or more conversations to [projectId], or removes them from their project when `projectId == null`.
+     */
+    suspend fun moveThreadsToProject(
+        threadIds: List<String>,
+        projectId: String?,
+        accountUserId: String = currentAccountUserId()
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanIds.isEmpty()) {
+            return AgentApiResult.HttpError(400, "INVALID_THREAD_ID", null, "No chats selected to move.")
+        }
+        val cleanProjectId = projectId?.trim()?.takeIf { it.isNotEmpty() }
+        val serverIds = cleanIds.filter { isServerUuid(it) }
+        val result = if (serverIds.isNotEmpty()) {
+            apiClient.moveThreads(threadIds = serverIds, projectId = cleanProjectId)
+        } else {
+            AgentApiResult.Success(
+                AgentThreadActionResponse(
+                    ok = true,
+                    action = if (cleanIds.size == 1) "move_thread" else "move_threads",
+                    projectId = cleanProjectId,
+                    movedThreadIds = cleanIds
+                )
+            )
+        }
+
+        if (result is AgentApiResult.Success) {
+            val now = clockMillis()
+            withContext(Dispatchers.IO) {
+                agentChatDao?.let { dao ->
+                    ensureThreadsExistInRoom(dao, accountUserId, cleanIds)
+                    dao.updateThreadsProjectIdForAccount(
+                        accountUserId = accountUserId,
+                        threadIds = cleanIds,
+                        projectId = cleanProjectId,
+                        updatedAt = now
+                    )
+                }
+            }
+            val updatedActive = getConversationHistory(accountUserId).map { t ->
+                if (t.conversationId in cleanIds) {
+                    t.copy(projectId = cleanProjectId, updatedAt = maxOf(t.updatedAt, now))
+                } else {
+                    t
+                }
+            }
+            cachedThreadsByAccount[accountUserId] = updatedActive
+            persistHistoryCacheForAccount(accountUserId, updatedActive)
+            refreshCachedProjectThreadCounts(accountUserId)
+        }
+        return result
+    }
+
+    /**
+     * Creates a new project (`action: "create_project"`, name 1–40 chars after trim) and optionally
+     * assigns [threadIds] into the newly created project.
+     */
+    suspend fun createProject(
+        name: String,
+        threadIds: List<String> = emptyList(),
+        accountUserId: String = currentAccountUserId()
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanName = name.trim().take(40)
+        if (cleanName.isBlank()) {
+            return AgentApiResult.HttpError(400, "INVALID_PROJECT_NAME", null, "Project name cannot be empty.")
+        }
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val serverIds = cleanIds.filter { isServerUuid(it) }
+        val result = apiClient.createProject(name = cleanName, threadIds = serverIds)
+        if (result is AgentApiResult.Success) {
+            val now = clockMillis()
+            val nowIso = Instant.ofEpochMilli(now).toString()
+            val createdProject = result.data.project ?: AgentProject(
+                id = UUID.randomUUID().toString(),
+                name = cleanName,
+                createdAt = nowIso,
+                updatedAt = nowIso,
+                threadCount = cleanIds.size
+            )
+            val movedIds = result.data.movedThreadIds.ifEmpty { cleanIds }
+            val dao = agentChatDao
+            if (dao != null) {
+                withContext(Dispatchers.IO) {
+                    dao.upsertProject(
+                        AgentProjectEntity(
+                            accountUserId = accountIdOrDefault(accountUserId),
+                            projectId = createdProject.id,
+                            name = createdProject.name,
+                            createdAt = parseTimestampMillis(0L, createdProject.createdAt).takeIf { it > 0L } ?: now,
+                            updatedAt = parseTimestampMillis(0L, createdProject.updatedAt).takeIf { it > 0L } ?: now,
+                            threadCount = maxOf(createdProject.threadCount, movedIds.size)
+                        )
+                    )
+                    if (movedIds.isNotEmpty()) {
+                        ensureThreadsExistInRoom(dao, accountUserId, movedIds)
+                        dao.updateThreadsProjectIdForAccount(
+                            accountUserId = accountUserId,
+                            threadIds = movedIds,
+                            projectId = createdProject.id,
+                            updatedAt = now
+                        )
+                    }
+                }
+            }
+            if (movedIds.isNotEmpty()) {
+                val updatedActive = getConversationHistory(accountUserId).map { t ->
+                    if (t.conversationId in movedIds) {
+                        t.copy(projectId = createdProject.id, updatedAt = maxOf(t.updatedAt, now))
+                    } else {
+                        t
+                    }
+                }
+                cachedThreadsByAccount[accountUserId] = updatedActive
+                persistHistoryCacheForAccount(accountUserId, updatedActive)
+            }
+            val currentProjects = cachedProjectsByAccount[accountUserId].orEmpty()
+                .filterNot { it.id == createdProject.id }
+            cachedProjectsByAccount[accountUserId] = listOf(
+                createdProject.copy(threadCount = maxOf(createdProject.threadCount, movedIds.size))
+            ) + currentProjects
+            refreshCachedProjectThreadCounts(accountUserId)
+        }
+        return result
+    }
+
+    private fun accountIdOrDefault(accountUserId: String): String =
+        accountUserId.takeIf { it.isNotBlank() } ?: currentAccountUserId()
+
+    private suspend fun ensureThreadsExistInRoom(
+        dao: com.example.data.db.AgentChatDao,
+        accountUserId: String,
+        threadIds: Collection<String>
+    ) {
+        if (threadIds.isEmpty()) return
+        val cachedById = (getConversationHistory(accountUserId) + cachedArchivedThreadsByAccount[accountUserId].orEmpty())
+            .associateBy { it.conversationId }
+        val now = clockMillis()
+        threadIds.forEach { tid ->
+            if (dao.getThreadByIdForAccount(accountUserId, tid) == null) {
+                val cached = cachedById[tid] ?: return@forEach
+                dao.upsertThread(
+                    AgentThreadEntity(
+                        accountUserId = accountUserId,
+                        threadId = tid,
+                        title = cached.title.ifBlank { "Conversation" },
+                        hasServerTitle = cached.hasServerTitle,
+                        subtitle = cached.subtitle,
+                        isIncognito = cached.isIncognito,
+                        interactionId = cached.interactionId,
+                        lastRunId = cached.runId,
+                        createdAt = cached.createdAt.takeIf { it > 0L } ?: cached.updatedAt.takeIf { it > 0L } ?: now,
+                        updatedAt = cached.updatedAt.takeIf { it > 0L } ?: now,
+                        lastSyncedAt = 0L,
+                        hasMoreHistory = false,
+                        nextCursorBeforeCreatedAt = null,
+                        nextCursorBeforeId = null,
+                        elapsedSeconds = cached.elapsedSeconds,
+                        lastStructuredResponseJson = null,
+                        archivedAt = cached.archivedAt,
+                        pinnedAt = cached.pinnedAt,
+                        projectId = cached.projectId
+                    )
+                )
+            }
+        }
+    }
+
+    private suspend fun refreshCachedProjectThreadCounts(accountUserId: String = currentAccountUserId()) {
+        val activeThreads = loadAllThreadsFromRoom(accountUserId)
+        val countByProject = activeThreads
+            .filter { !it.isArchived && !it.projectId.isNullOrBlank() }
+            .groupingBy { it.projectId!! }
+            .eachCount()
+        val dao = agentChatDao
+        if (dao != null) {
+            withContext(Dispatchers.IO) {
+                val existing = dao.getProjectsForAccount(accountUserId)
+                if (existing.isNotEmpty()) {
+                    val updated = existing.map { entity ->
+                        val localCount = countByProject[entity.projectId] ?: 0
+                        entity.copy(threadCount = localCount)
+                    }
+                    dao.upsertProjects(updated)
+                }
+            }
+        }
+        cachedProjectsByAccount[accountUserId]?.let { projects ->
+            cachedProjectsByAccount[accountUserId] = projects.map { proj ->
+                val localCount = countByProject[proj.id] ?: 0
+                proj.copy(threadCount = localCount)
+            }
+        }
     }
 
     /**
@@ -1610,6 +2430,7 @@ class AgentRepository(
         if (result is AgentApiResult.Success ||
             (result is AgentApiResult.HttpError && result.httpCode == 404)
         ) {
+            val wasArchived = cachedArchivedThreadsByAccount[accountUserId].orEmpty().any { it.conversationId == threadId }
             withContext(Dispatchers.IO) {
                 agentChatDao?.let { dao ->
                     dao.deleteMessagesForThreadForAccount(accountUserId, threadId)
@@ -1620,6 +2441,15 @@ class AgentRepository(
             val updatedCache = getConversationHistory(accountUserId).filterNot { it.conversationId == threadId }
             cachedThreadsByAccount[accountUserId] = updatedCache
             persistHistoryCacheForAccount(accountUserId, updatedCache)
+            cachedArchivedThreadsByAccount[accountUserId]?.let { archived ->
+                cachedArchivedThreadsByAccount[accountUserId] = archived.filterNot { it.conversationId == threadId }
+            }
+            if (wasArchived) {
+                cachedServerArchivedCountByAccount[accountUserId]?.let { prevCount ->
+                    cachedServerArchivedCountByAccount[accountUserId] = (prevCount - 1).coerceAtLeast(0)
+                }
+            }
+            refreshCachedProjectThreadCounts(accountUserId)
             if (result !is AgentApiResult.Success) {
                 return AgentApiResult.Success(
                     AgentThreadActionResponse(ok = true, threadId = threadId, deleted = true)
@@ -1627,6 +2457,119 @@ class AgentRepository(
             }
         }
         return result
+    }
+
+    /**
+     * Bulk soft-deletes multiple threads (`action: "delete_threads", confirm: true`)
+     * and removes only the confirmed deleted IDs from Room + local cache.
+     */
+    suspend fun deleteThreads(
+        threadIds: List<String>,
+        accountUserId: String = currentAccountUserId()
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanIds.isEmpty()) {
+            return AgentApiResult.HttpError(400, "INVALID_THREAD_ID", null, "No chats selected to delete.")
+        }
+        if (cleanIds.size == 1) {
+            return deleteThread(cleanIds.first(), accountUserId)
+        }
+        val serverIds = cleanIds.filter { isServerUuid(it) }
+        val localOnlyIds = cleanIds.filterNot { isServerUuid(it) }
+        val result = if (serverIds.isNotEmpty()) {
+            apiClient.deleteThreads(threadIds = serverIds, confirm = true)
+        } else {
+            AgentApiResult.Success(
+                AgentThreadActionResponse(
+                    ok = true,
+                    action = "delete_threads",
+                    deleted = true,
+                    deletedIds = localOnlyIds
+                )
+            )
+        }
+        if (result is AgentApiResult.Success) {
+            val confirmedDeletedIds = (result.data.deletedIds.ifEmpty { serverIds } + localOnlyIds).distinct()
+            val archivedBefore = cachedArchivedThreadsByAccount[accountUserId].orEmpty()
+            val deletedArchivedCount = archivedBefore.count { it.conversationId in confirmedDeletedIds }
+            withContext(Dispatchers.IO) {
+                agentChatDao?.let { dao ->
+                    confirmedDeletedIds.forEach { id ->
+                        dao.deleteMessagesForThreadForAccount(accountUserId, id)
+                        dao.deleteActiveRunsForThread(accountUserId, id)
+                    }
+                    dao.deleteThreadsForAccount(accountUserId, confirmedDeletedIds)
+                }
+            }
+            val updatedCache = getConversationHistory(accountUserId)
+                .filterNot { it.conversationId in confirmedDeletedIds }
+            cachedThreadsByAccount[accountUserId] = updatedCache
+            persistHistoryCacheForAccount(accountUserId, updatedCache)
+            cachedArchivedThreadsByAccount[accountUserId] = archivedBefore
+                .filterNot { it.conversationId in confirmedDeletedIds }
+            if (deletedArchivedCount > 0) {
+                cachedServerArchivedCountByAccount[accountUserId]?.let { prevCount ->
+                    cachedServerArchivedCountByAccount[accountUserId] = (prevCount - deletedArchivedCount).coerceAtLeast(0)
+                }
+            }
+            refreshCachedProjectThreadCounts(accountUserId)
+        }
+        return result
+    }
+
+    /**
+     * Builds a safe plain-text export of a conversation for Android's native `Intent.ACTION_SEND` Sharesheet.
+     * Excludes hidden/failed/cancelled messages, private attachment storage paths, tokens, and internal IDs.
+     */
+    suspend fun buildShareableConversationText(
+        threadId: String,
+        accountUserId: String = currentAccountUserId()
+    ): String? {
+        val cleanId = threadId.trim()
+        if (cleanId.isBlank()) return null
+        val snapshot = loadThreadFromRoom(cleanId, accountUserId)
+        val thread = snapshot?.thread
+            ?: getConversationThread(cleanId, accountUserId)
+            ?: cachedArchivedThreadsByAccount[accountUserId]?.firstOrNull { it.conversationId == cleanId }
+            ?: return null
+
+        val visibleMessages = thread.messages.filter { msg ->
+            val st = msg.effectiveStatus
+            st != "failed" && st != "cancelled" && (
+                msg.content.isNotBlank() ||
+                    !msg.effectiveStructuredResponse?.summaryText.isNullOrBlank() ||
+                    msg.effectiveStructuredResponse?.blocks.orEmpty().isNotEmpty()
+                )
+        }
+
+        val sb = StringBuilder()
+        val safeTitle = thread.title.trim().ifBlank { "Conversation" }
+        sb.append(safeTitle).append("\n")
+
+        if (visibleMessages.isEmpty()) {
+            val preview = thread.subtitle.trim()
+            if (preview.isNotEmpty()) {
+                sb.append("\n").append(preview)
+            }
+            return sb.toString().trim()
+        }
+
+        visibleMessages.forEach { msg ->
+            val speaker = if (msg.role.equals("user", ignoreCase = true)) "You" else "DexCalc AI"
+            val body = msg.content.trim().ifBlank {
+                val structured = msg.effectiveStructuredResponse
+                structured?.summaryText?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: structured?.blocks.orEmpty().mapNotNull { b ->
+                        b.text?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: b.markdown?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: b.body?.trim()?.takeIf { it.isNotEmpty() }
+                    }.joinToString("\n\n")
+            }
+            if (body.isNotBlank()) {
+                sb.append("\n").append(speaker).append(":\n").append(body).append("\n")
+            }
+        }
+        return sb.toString().trim()
     }
 
     /**
@@ -1743,6 +2686,13 @@ class AgentRepository(
                         .takeIf { it > 0L }
                         ?: prev?.createdAt
                         ?: parsedUpdatedAt
+                    val parsedArchivedAt = parseNullableTimestampMillis(meta.archivedAt, meta.archivedAtIso)
+                    val parsedPinnedAt = if (parsedArchivedAt != null) {
+                        null
+                    } else {
+                        parseNullableTimestampMillis(meta.pinnedAt, meta.pinnedAtIso)
+                    }
+                    val resolvedProjectId = meta.effectiveProjectId
                     AgentThreadEntity(
                         accountUserId = accountUserId,
                         threadId = threadId,
@@ -1759,7 +2709,10 @@ class AgentRepository(
                         nextCursorBeforeCreatedAt = prev?.nextCursorBeforeCreatedAt,
                         nextCursorBeforeId = prev?.nextCursorBeforeId,
                         elapsedSeconds = prev?.elapsedSeconds,
-                        lastStructuredResponseJson = prev?.lastStructuredResponseJson
+                        lastStructuredResponseJson = prev?.lastStructuredResponseJson,
+                        archivedAt = parsedArchivedAt,
+                        pinnedAt = parsedPinnedAt,
+                        projectId = resolvedProjectId
                     )
                 }
                 if (upserts.isNotEmpty()) {
@@ -1777,11 +2730,14 @@ class AgentRepository(
         }
 
         // Non-Room fallback (in-memory + account-scoped SharedPreferences)
-        val existingById = getConversationHistory(accountUserId).associateBy { it.conversationId }.toMutableMap()
+        val existingActiveById = getConversationHistory(accountUserId).associateBy { it.conversationId }.toMutableMap()
+        val existingArchivedById = cachedArchivedThreadsByAccount[accountUserId].orEmpty()
+            .associateBy { it.conversationId }
+            .toMutableMap()
         serverThreads.forEach { meta ->
             val threadId = meta.effectiveId?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
             if (meta.effectiveIsIncognito) return@forEach
-            val prev = existingById[threadId]
+            val prev = existingActiveById[threadId] ?: existingArchivedById[threadId]
             val serverTitle = meta.effectiveTitle
             val resolvedTitle = serverTitle
                 ?: prev?.title?.takeIf { it.isNotBlank() }
@@ -1796,7 +2752,14 @@ class AgentRepository(
                 .takeIf { it > 0L }
                 ?: prev?.createdAt
                 ?: updatedAt
-            existingById[threadId] = (prev ?: AgentConversationThread(
+            val parsedArchivedAt = parseNullableTimestampMillis(meta.archivedAt, meta.archivedAtIso)
+            val parsedPinnedAt = if (parsedArchivedAt != null) {
+                null
+            } else {
+                parseNullableTimestampMillis(meta.pinnedAt, meta.pinnedAtIso)
+            }
+            val resolvedProjectId = meta.effectiveProjectId
+            val updatedThread = (prev ?: AgentConversationThread(
                 conversationId = threadId,
                 title = resolvedTitle,
                 subtitle = meta.subtitle.orEmpty(),
@@ -1810,13 +2773,26 @@ class AgentRepository(
                 runId = meta.activeRunId ?: prev?.runId,
                 updatedAt = maxOf(updatedAt, prev?.updatedAt ?: 0L),
                 createdAt = createdAt,
-                isIncognito = false
+                isIncognito = false,
+                archivedAt = parsedArchivedAt,
+                pinnedAt = parsedPinnedAt,
+                projectId = resolvedProjectId
             )
+            if (parsedArchivedAt != null) {
+                existingActiveById.remove(threadId)
+                existingArchivedById[threadId] = updatedThread
+            } else {
+                existingArchivedById.remove(threadId)
+                existingActiveById[threadId] = updatedThread
+            }
         }
-        val merged = existingById.values.filter { !it.isIncognito }.sortedByDescending { it.updatedAt }
-        cachedThreadsByAccount[accountUserId] = merged
-        persistHistoryCacheForAccount(accountUserId, merged)
-        return merged
+        val mergedActive = existingActiveById.values.filter { !it.isIncognito && !it.isArchived }.sortedByDescending { it.updatedAt }
+        cachedThreadsByAccount[accountUserId] = mergedActive
+        cachedArchivedThreadsByAccount[accountUserId] = existingArchivedById.values
+            .filter { !it.isIncognito && it.isArchived }
+            .sortedByDescending { it.archivedAt ?: it.updatedAt }
+        persistHistoryCacheForAccount(accountUserId, mergedActive)
+        return mergedActive
     }
 
     /**
@@ -4026,7 +5002,7 @@ class AgentRepository(
     suspend fun loadAllThreadsFromRoom(
         accountUserId: String = currentAccountUserId()
     ): List<AgentConversationThread> {
-        val dao = agentChatDao ?: return getConversationHistory(accountUserId)
+        val dao = agentChatDao ?: return getConversationHistory(accountUserId).filter { !it.isArchived }
         return withContext(Dispatchers.IO) {
             val threadEntities = dao.getAllThreadsForAccount(accountUserId)
             val hydrated = threadEntities.map { entity ->
@@ -4036,6 +5012,98 @@ class AgentRepository(
             }.sortedByDescending { it.updatedAt }
             cachedThreadsByAccount[accountUserId] = hydrated
             hydrated
+        }
+    }
+
+    suspend fun loadPinnedThreadsFromRoom(
+        accountUserId: String = currentAccountUserId()
+    ): List<AgentConversationThread> {
+        val dao = agentChatDao
+        if (dao == null) {
+            return getConversationHistory(accountUserId)
+                .filter { !it.isArchived && it.isPinned }
+                .sortedWith(
+                    compareByDescending<AgentConversationThread> { it.pinnedAt ?: 0L }
+                        .thenByDescending { it.updatedAt }
+                )
+                .take(5)
+        }
+        return withContext(Dispatchers.IO) {
+            dao.getPinnedThreadsForAccount(accountUserId).map { entity ->
+                val messages = dao.getMessagesForThreadForAccount(accountUserId, entity.threadId)
+                    .map { it.toDomain() }
+                entity.toDomain(messages)
+            }.take(5)
+        }
+    }
+
+    suspend fun loadArchivedThreadsFromRoom(
+        accountUserId: String = currentAccountUserId()
+    ): List<AgentConversationThread> {
+        val dao = agentChatDao
+        if (dao == null) {
+            return cachedArchivedThreadsByAccount[accountUserId].orEmpty()
+                .filter { !it.isIncognito && it.isArchived }
+                .sortedByDescending { it.archivedAt ?: it.updatedAt }
+        }
+        return withContext(Dispatchers.IO) {
+            val entities = dao.getArchivedThreadsForAccount(accountUserId)
+            val hydrated = entities.map { entity ->
+                val messages = dao.getMessagesForThreadForAccount(accountUserId, entity.threadId)
+                    .map { it.toDomain() }
+                entity.toDomain(messages)
+            }.sortedWith(
+                compareByDescending<AgentConversationThread> { it.archivedAt ?: 0L }
+                    .thenByDescending { it.updatedAt }
+            )
+            cachedArchivedThreadsByAccount[accountUserId] = hydrated
+            hydrated
+        }
+    }
+
+    suspend fun loadProjectsFromRoom(
+        accountUserId: String = currentAccountUserId()
+    ): List<AgentProject> {
+        val dao = agentChatDao
+        if (dao == null) {
+            return cachedProjectsByAccount[accountUserId].orEmpty()
+        }
+        return withContext(Dispatchers.IO) {
+            val entities = dao.getProjectsForAccount(accountUserId)
+            val projects = entities.map { entity ->
+                AgentProject(
+                    id = entity.projectId,
+                    name = entity.name,
+                    createdAt = Instant.ofEpochMilli(entity.createdAt).toString(),
+                    updatedAt = Instant.ofEpochMilli(entity.updatedAt).toString(),
+                    threadCount = entity.threadCount
+                )
+            }
+            if (projects.isNotEmpty()) {
+                cachedProjectsByAccount[accountUserId] = projects
+            }
+            projects
+        }
+    }
+
+    suspend fun loadProjectThreadsFromRoom(
+        projectId: String,
+        accountUserId: String = currentAccountUserId()
+    ): List<AgentConversationThread> {
+        val cleanProjectId = projectId.trim()
+        if (cleanProjectId.isBlank()) return emptyList()
+        val dao = agentChatDao
+        if (dao == null) {
+            return getConversationHistory(accountUserId)
+                .filter { !it.isArchived && it.projectId == cleanProjectId }
+                .sortedByDescending { it.updatedAt }
+        }
+        return withContext(Dispatchers.IO) {
+            dao.getProjectThreadsForAccount(accountUserId, cleanProjectId).map { entity ->
+                val messages = dao.getMessagesForThreadForAccount(accountUserId, entity.threadId)
+                    .map { it.toDomain() }
+                entity.toDomain(messages)
+            }.sortedByDescending { it.updatedAt }
         }
     }
 
@@ -4111,7 +5179,10 @@ class AgentRepository(
                     nextCursorBeforeCreatedAt = prev?.nextCursorBeforeCreatedAt,
                     nextCursorBeforeId = prev?.nextCursorBeforeId,
                     elapsedSeconds = prev?.elapsedSeconds,
-                    lastStructuredResponseJson = prev?.lastStructuredResponseJson
+                    lastStructuredResponseJson = prev?.lastStructuredResponseJson,
+                    archivedAt = prev?.archivedAt,
+                    pinnedAt = prev?.pinnedAt,
+                    projectId = prev?.projectId
                 )
             )
             dao.upsertMessage(message.toEntity(threadId, accountUserId))
@@ -4146,7 +5217,7 @@ class AgentRepository(
         lastSyncedAt: Long? = null,
         accountUserId: String = currentAccountUserId()
     ) {
-        if (thread.isIncognito || thread.messages.isEmpty()) return
+        if (thread.isIncognito) return
         val dao = agentChatDao
         val prevEntity = if (dao != null) {
             withContext(Dispatchers.IO) {
@@ -4218,41 +5289,46 @@ class AgentRepository(
                 elapsedSeconds = normalizedThread.elapsedSeconds ?: prevEntity?.elapsedSeconds,
                 lastStructuredResponseJson = normalizedThread.structuredResponse?.let {
                     runCatching { apiClient.toStructuredResponseJson(it) }.getOrNull()
-                } ?: prevEntity?.lastStructuredResponseJson
+                } ?: prevEntity?.lastStructuredResponseJson,
+                archivedAt = normalizedThread.archivedAt ?: prevEntity?.archivedAt,
+                pinnedAt = normalizedThread.pinnedAt ?: prevEntity?.pinnedAt,
+                projectId = normalizedThread.projectId ?: prevEntity?.projectId
             )
             dao.upsertThread(threadEntity)
 
-            val newEntities = normalizedMessages.map { msg -> msg.toEntity(normalizedThread.conversationId, accountUserId) }
-            val newIds = newEntities.map { it.id }.toSet()
-            // Remove obsolete local optimistic rows that were promoted to confirmed serverMessageIds
-            // as well as empty in-flight/failed assistant placeholders that were never completed.
-            val supersededLocalIds = prevMessages.filter { prev ->
-                prev.id !in newIds && (
-                    (!prev.clientMessageId.isNullOrBlank() &&
-                        normalizedMessages.any { it.clientMessageId == prev.clientMessageId }) ||
-                        (!prev.serverMessageId.isNullOrBlank() &&
-                            normalizedMessages.any { it.effectiveServerMessageId == prev.serverMessageId }) ||
-                        (!prev.runId.isNullOrBlank() &&
-                            prev.role == "assistant" &&
-                            normalizedMessages.any { it.effectiveRunId == prev.runId && it.role == "assistant" }) ||
-                        (prev.role == "assistant" &&
-                            prev.status != "completed" &&
-                            prev.content.isBlank() &&
-                            prev.structuredResponseJson.isNullOrBlank())
-                    )
-            }.map { it.id }
-            if (supersededLocalIds.isNotEmpty()) {
-                dao.deleteMessagesByIdsForAccount(accountUserId, normalizedThread.conversationId, supersededLocalIds)
-            }
-            dao.upsertMessages(newEntities)
+            if (normalizedMessages.isNotEmpty()) {
+                val newEntities = normalizedMessages.map { msg -> msg.toEntity(normalizedThread.conversationId, accountUserId) }
+                val newIds = newEntities.map { it.id }.toSet()
+                // Remove obsolete local optimistic rows that were promoted to confirmed serverMessageIds
+                // as well as empty in-flight/failed assistant placeholders that were never completed.
+                val supersededLocalIds = prevMessages.filter { prev ->
+                    prev.id !in newIds && (
+                        (!prev.clientMessageId.isNullOrBlank() &&
+                            normalizedMessages.any { it.clientMessageId == prev.clientMessageId }) ||
+                            (!prev.serverMessageId.isNullOrBlank() &&
+                                normalizedMessages.any { it.effectiveServerMessageId == prev.serverMessageId }) ||
+                            (!prev.runId.isNullOrBlank() &&
+                                prev.role == "assistant" &&
+                                normalizedMessages.any { it.effectiveRunId == prev.runId && it.role == "assistant" }) ||
+                            (prev.role == "assistant" &&
+                                prev.status != "completed" &&
+                                prev.content.isBlank() &&
+                                prev.structuredResponseJson.isNullOrBlank())
+                        )
+                }.map { it.id }
+                if (supersededLocalIds.isNotEmpty()) {
+                    dao.deleteMessagesByIdsForAccount(accountUserId, normalizedThread.conversationId, supersededLocalIds)
+                }
+                dao.upsertMessages(newEntities)
 
-            val artifacts = extractArtifactsFromMessages(
-                threadId = normalizedThread.conversationId,
-                messages = normalizedMessages,
-                accountUserId = accountUserId
-            )
-            if (artifacts.isNotEmpty()) {
-                dao.upsertArtifacts(artifacts)
+                val artifacts = extractArtifactsFromMessages(
+                    threadId = normalizedThread.conversationId,
+                    messages = normalizedMessages,
+                    accountUserId = accountUserId
+                )
+                if (artifacts.isNotEmpty()) {
+                    dao.upsertArtifacts(artifacts)
+                }
             }
         }
     }
@@ -4456,7 +5532,10 @@ class AgentRepository(
                     nextCursorBeforeCreatedAt = prevThread?.nextCursorBeforeCreatedAt,
                     nextCursorBeforeId = prevThread?.nextCursorBeforeId,
                     elapsedSeconds = prevThread?.elapsedSeconds,
-                    lastStructuredResponseJson = prevThread?.lastStructuredResponseJson
+                    lastStructuredResponseJson = prevThread?.lastStructuredResponseJson,
+                    archivedAt = prevThread?.archivedAt,
+                    pinnedAt = prevThread?.pinnedAt,
+                    projectId = prevThread?.projectId
                 )
             )
 
@@ -4656,7 +5735,10 @@ class AgentRepository(
             structuredResponse = lastStructuredResponseJson?.let {
                 runCatching { apiClient.parseStructuredResponseJson(it) }.getOrNull()
             },
-            elapsedSeconds = elapsedSeconds
+            elapsedSeconds = elapsedSeconds,
+            archivedAt = archivedAt,
+            pinnedAt = pinnedAt,
+            projectId = projectId
         )
     }
 }

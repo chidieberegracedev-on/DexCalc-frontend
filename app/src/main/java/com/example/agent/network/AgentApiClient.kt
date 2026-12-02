@@ -227,7 +227,11 @@ private class NullSafeWireDefaultsFactory : JsonAdapter.Factory {
                     }
 
                     override fun toJson(writer: JsonWriter, value: List<Any?>?) {
-                        delegate.toJson(writer, value ?: emptyList())
+                        if (value == null) {
+                            writer.nullValue()
+                        } else {
+                            delegate.toJson(writer, value)
+                        }
                     }
                 }
             }
@@ -243,7 +247,11 @@ private class NullSafeWireDefaultsFactory : JsonAdapter.Factory {
                     }
 
                     override fun toJson(writer: JsonWriter, value: Map<Any?, Any?>?) {
-                        delegate.toJson(writer, value ?: emptyMap())
+                        if (value == null) {
+                            writer.nullValue()
+                        } else {
+                            delegate.toJson(writer, value)
+                        }
                     }
                 }
             }
@@ -635,19 +643,21 @@ class AgentApiClient(
 
     /**
      * Fetches account-wide conversation threads for the authenticated user
-     * (`GET /api/v1/agent/status?mode=threads&limit=30&beforeUpdatedAt=...&beforeId=...`).
+     * (`GET /api/v1/agent/status?mode=threads&limit=50&beforeUpdatedAt=...&beforeId=...`).
      */
     suspend fun getAccountThreads(
-        limit: Int = 30,
+        limit: Int = 50,
         beforeUpdatedAt: String? = null,
         beforeId: String? = null
     ): AgentApiResult<com.example.agent.model.AgentThreadsListResponse> {
+        val pairedBeforeUpdatedAt = if (!beforeUpdatedAt.isNullOrBlank() && !beforeId.isNullOrBlank()) beforeUpdatedAt else null
+        val pairedBeforeId = if (pairedBeforeUpdatedAt != null) beforeId else null
         val v12 = executeWithPolicy(isIdempotentGet = true) { headers ->
             apiService.getThreadsV12(
                 mode = "threads",
-                limit = limit,
-                beforeUpdatedAt = beforeUpdatedAt,
-                beforeId = beforeId,
+                limit = limit.coerceIn(1, 100),
+                beforeUpdatedAt = pairedBeforeUpdatedAt,
+                beforeId = pairedBeforeId,
                 headers = headers
             )
         }
@@ -655,9 +665,9 @@ class AgentApiClient(
             executeWithPolicy(isIdempotentGet = true) { headers ->
                 apiService.getAccountThreads(
                     threads = 1,
-                    limit = limit,
-                    beforeUpdatedAt = beforeUpdatedAt,
-                    beforeId = beforeId,
+                    limit = limit.coerceIn(1, 100),
+                    beforeUpdatedAt = pairedBeforeUpdatedAt,
+                    beforeId = pairedBeforeId,
                     headers = headers
                 )
             }
@@ -667,17 +677,71 @@ class AgentApiClient(
     }
 
     /**
-     * Searches conversations by title and message text (`GET /api/v1/agent/status?mode=search&q=<text>`).
+     * Fetches archived conversation threads (`GET /api/v1/agent/status?mode=archived&limit=50`).
+     */
+    suspend fun getArchivedThreads(
+        limit: Int = 50,
+        beforeUpdatedAt: String? = null,
+        beforeId: String? = null
+    ): AgentApiResult<com.example.agent.model.AgentThreadsListResponse> {
+        val pairedBeforeUpdatedAt = if (!beforeUpdatedAt.isNullOrBlank() && !beforeId.isNullOrBlank()) beforeUpdatedAt else null
+        val pairedBeforeId = if (pairedBeforeUpdatedAt != null) beforeId else null
+        return executeWithPolicy(isIdempotentGet = true) { headers ->
+            apiService.getArchivedThreads(
+                mode = "archived",
+                limit = limit.coerceIn(1, 100),
+                beforeUpdatedAt = pairedBeforeUpdatedAt,
+                beforeId = pairedBeforeId,
+                headers = headers
+            )
+        }
+    }
+
+    /**
+     * Fetches user projects (`GET /api/v1/agent/status?mode=projects`).
+     */
+    suspend fun getProjects(): AgentApiResult<com.example.agent.model.AgentProjectsListResponse> =
+        executeWithPolicy(isIdempotentGet = true) { headers ->
+            apiService.getProjects(mode = "projects", headers = headers)
+        }
+
+    /**
+     * Fetches active conversations belonging to a project
+     * (`GET /api/v1/agent/status?mode=project&projectId=<uuid>&limit=50`).
+     */
+    suspend fun getProjectThreads(
+        projectId: String,
+        limit: Int = 50,
+        beforeUpdatedAt: String? = null,
+        beforeId: String? = null
+    ): AgentApiResult<com.example.agent.model.AgentThreadsListResponse> {
+        val pairedBeforeUpdatedAt = if (!beforeUpdatedAt.isNullOrBlank() && !beforeId.isNullOrBlank()) beforeUpdatedAt else null
+        val pairedBeforeId = if (pairedBeforeUpdatedAt != null) beforeId else null
+        return executeWithPolicy(isIdempotentGet = true) { headers ->
+            apiService.getProjectThreads(
+                mode = "project",
+                projectId = projectId.trim(),
+                limit = limit.coerceIn(1, 100),
+                beforeUpdatedAt = pairedBeforeUpdatedAt,
+                beforeId = pairedBeforeId,
+                headers = headers
+            )
+        }
+    }
+
+    /**
+     * Searches active non-incognito conversations by title and visible message text
+     * (`GET /api/v1/agent/status?mode=search&q=<text>&limit=50`).
      */
     suspend fun searchThreads(
         query: String,
-        limit: Int = 30
+        limit: Int = 50
     ): AgentApiResult<AgentThreadSearchResponse> =
         executeWithPolicy(isIdempotentGet = true) { headers ->
             apiService.searchThreads(
                 mode = "search",
                 query = query.trim(),
-                limit = limit,
+                limit = limit.coerceIn(1, 100),
                 headers = headers
             )
         }
@@ -693,15 +757,176 @@ class AgentApiClient(
             apiService.postThreadStatusAction(
                 request = AgentThreadActionRequest(
                     action = "rename_thread",
-                    threadId = threadId,
-                    title = title.trim()
+                    threadId = threadId.trim(),
+                    title = title.trim().take(60)
                 ),
                 headers = headers
             )
         }
 
     /**
-     * Soft-deletes a thread (`POST /api/v1/agent/status` with `{ action: "delete_thread", threadId, confirm: true }`).
+     * Pins an active thread (`POST /api/v1/agent/status` with `{ action: "pin_thread", threadId }`).
+     */
+    suspend fun pinThread(
+        threadId: String
+    ): AgentApiResult<AgentThreadActionResponse> =
+        executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusAction(
+                request = AgentThreadActionRequest(
+                    action = "pin_thread",
+                    threadId = threadId.trim()
+                ),
+                headers = headers
+            )
+        }
+
+    /**
+     * Unpins a thread (`POST /api/v1/agent/status` with `{ action: "unpin_thread", threadId }`).
+     */
+    suspend fun unpinThread(
+        threadId: String
+    ): AgentApiResult<AgentThreadActionResponse> =
+        executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusAction(
+                request = AgentThreadActionRequest(
+                    action = "unpin_thread",
+                    threadId = threadId.trim()
+                ),
+                headers = headers
+            )
+        }
+
+    /**
+     * Archives a single thread (`POST /api/v1/agent/status` with `{ action: "archive_thread", threadId }`).
+     */
+    suspend fun archiveThread(
+        threadId: String
+    ): AgentApiResult<AgentThreadActionResponse> =
+        executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusAction(
+                request = AgentThreadActionRequest(
+                    action = "archive_thread",
+                    threadId = threadId.trim()
+                ),
+                headers = headers
+            )
+        }
+
+    /**
+     * Archives one or more threads (`archive_thread` for 1 ID, `archive_threads` for a batch up to 100).
+     */
+    suspend fun archiveThreads(
+        threadIds: List<String>
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(100)
+        if (cleanIds.size == 1) {
+            return archiveThread(cleanIds.first())
+        }
+        return executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusAction(
+                request = AgentThreadActionRequest(
+                    action = "archive_threads",
+                    threadIds = cleanIds
+                ),
+                headers = headers
+            )
+        }
+    }
+
+    /**
+     * Unarchives a single thread (`POST /api/v1/agent/status` with `{ action: "unarchive_thread", threadId }`).
+     */
+    suspend fun unarchiveThread(
+        threadId: String
+    ): AgentApiResult<AgentThreadActionResponse> =
+        executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusAction(
+                request = AgentThreadActionRequest(
+                    action = "unarchive_thread",
+                    threadId = threadId.trim()
+                ),
+                headers = headers
+            )
+        }
+
+    /**
+     * Unarchives one or more threads (`unarchive_thread` for 1 ID, `unarchive_threads` for a batch up to 100).
+     */
+    suspend fun unarchiveThreads(
+        threadIds: List<String>
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(100)
+        if (cleanIds.size == 1) {
+            return unarchiveThread(cleanIds.first())
+        }
+        return executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusAction(
+                request = AgentThreadActionRequest(
+                    action = "unarchive_threads",
+                    threadIds = cleanIds
+                ),
+                headers = headers
+            )
+        }
+    }
+
+    /**
+     * Moves or removes one or more threads into/from a project (`move_thread` / `move_threads`).
+     * Always serializes `"projectId"` explicitly (including `"projectId": null` when removing from a project).
+     */
+    suspend fun moveThreads(
+        threadIds: List<String>,
+        projectId: String?
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(100)
+        val cleanProjectId = projectId?.trim()?.takeIf { it.isNotEmpty() }
+        val jsonPayload = buildMoveThreadsJsonPayload(threadIds = cleanIds, projectId = cleanProjectId)
+        val body = jsonPayload.toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull())
+        val rawResult = executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusActionRaw(body = body, headers = headers)
+        }
+        return if (rawResult is AgentApiResult.NetworkError && rawResult.exception is UnsupportedOperationException) {
+            executeWithPolicy(isIdempotentGet = false) { headers ->
+                val actionName = if (cleanIds.size == 1) "move_thread" else "move_threads"
+                apiService.postThreadStatusAction(
+                    request = AgentThreadActionRequest(
+                        action = actionName,
+                        threadId = cleanIds.singleOrNull(),
+                        threadIds = if (cleanIds.size > 1) cleanIds else null,
+                        projectId = cleanProjectId
+                    ),
+                    headers = headers
+                )
+            }
+        } else {
+            rawResult
+        }
+    }
+
+    /**
+     * Creates a project (`POST /api/v1/agent/status` with `{ action: "create_project", name, threadIds? }`).
+     */
+    suspend fun createProject(
+        name: String,
+        threadIds: List<String>? = null
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanName = name.trim().take(40)
+        val cleanIds = threadIds?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()?.take(100)
+            ?.takeIf { it.isNotEmpty() }
+        return executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusAction(
+                request = AgentThreadActionRequest(
+                    action = "create_project",
+                    name = cleanName,
+                    threadIds = cleanIds
+                ),
+                headers = headers
+            )
+        }
+    }
+
+    /**
+     * Deletes a thread (`POST /api/v1/agent/status` with `{ action: "delete_thread", threadId, confirm: true }`).
      */
     suspend fun deleteThread(
         threadId: String,
@@ -711,12 +936,35 @@ class AgentApiClient(
             apiService.postThreadStatusAction(
                 request = AgentThreadActionRequest(
                     action = "delete_thread",
-                    threadId = threadId,
+                    threadId = threadId.trim(),
                     confirm = confirm
                 ),
                 headers = headers
             )
         }
+
+    /**
+     * Deletes one or more threads (`delete_thread` for 1 ID, `delete_threads` for a batch up to 100).
+     */
+    suspend fun deleteThreads(
+        threadIds: List<String>,
+        confirm: Boolean = true
+    ): AgentApiResult<AgentThreadActionResponse> {
+        val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(100)
+        if (cleanIds.size == 1) {
+            return deleteThread(cleanIds.first(), confirm = confirm)
+        }
+        return executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postThreadStatusAction(
+                request = AgentThreadActionRequest(
+                    action = "delete_threads",
+                    threadIds = cleanIds,
+                    confirm = confirm
+                ),
+                headers = headers
+            )
+        }
+    }
 
     /**
      * Lists persisted artifacts (`GET /api/v1/agent/artifacts/list?limit=30`).
@@ -1672,6 +1920,41 @@ class AgentApiClient(
             }
             if (!reason.isNullOrBlank()) {
                 writer.name("reason").value(reason)
+            }
+            writer.endObject()
+            writer.flush()
+            return buffer.readUtf8()
+        }
+
+        /**
+         * Builds the exact move_thread / move_threads JSON payload, always emitting `"projectId": null`
+         * when removing a thread from a project (`projectId == null`).
+         */
+        fun buildMoveThreadsJsonPayload(
+            threadIds: List<String>,
+            projectId: String?
+        ): String {
+            val cleanIds = threadIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(100)
+            val isSingle = cleanIds.size == 1
+            val buffer = okio.Buffer()
+            val writer = JsonWriter.of(buffer)
+            writer.serializeNulls = true
+            writer.beginObject()
+            writer.name("action").value(if (isSingle) "move_thread" else "move_threads")
+            if (isSingle) {
+                writer.name("threadId").value(cleanIds.first())
+            } else {
+                writer.name("threadIds")
+                writer.beginArray()
+                cleanIds.forEach { writer.value(it) }
+                writer.endArray()
+            }
+            writer.name("projectId")
+            val cleanProj = projectId?.trim()?.takeIf { it.isNotEmpty() }
+            if (cleanProj == null) {
+                writer.nullValue()
+            } else {
+                writer.value(cleanProj)
             }
             writer.endObject()
             writer.flush()

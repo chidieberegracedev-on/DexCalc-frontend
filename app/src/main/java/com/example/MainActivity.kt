@@ -1385,14 +1385,56 @@ fun DexCalcApp(
                     onSearchThreads = { query ->
                         agentViewModel.searchThreads(query)
                     },
+                    onSearchArchivedThreads = { query ->
+                        agentViewModel.searchArchivedThreads(query)
+                    },
+                    onOpenArchivedView = {
+                        agentViewModel.syncArchivedThreads()
+                    },
+                    onLoadMoreArchivedThreads = {
+                        agentViewModel.loadMoreArchivedThreads()
+                    },
+                    onOpenProjectsView = {
+                        agentViewModel.syncProjects()
+                    },
+                    onOpenProjectDetailView = { projectId ->
+                        agentViewModel.syncProjectThreads(projectId)
+                    },
+                    onLoadMoreProjectThreads = { projectId ->
+                        agentViewModel.loadMoreProjectThreads(projectId)
+                    },
                     onRenameThread = { threadId, newTitle ->
                         agentViewModel.renameThread(threadId, newTitle)
+                    },
+                    onPinThread = { threadId, onResult ->
+                        agentViewModel.pinThread(threadId, onResult)
+                    },
+                    onUnpinThread = { threadId, onResult ->
+                        agentViewModel.unpinThread(threadId, onResult)
+                    },
+                    onArchiveThreads = { threadIds, onResult ->
+                        agentViewModel.archiveThreads(threadIds, onResult)
+                    },
+                    onUnarchiveThreads = { threadIds, onResult ->
+                        agentViewModel.unarchiveThreads(threadIds, onResult)
+                    },
+                    onMoveThreadsToProject = { threadIds, projectId, onResult ->
+                        agentViewModel.moveThreadsToProject(threadIds, projectId, onResult)
+                    },
+                    onCreateProject = { name, threadIds, onResult ->
+                        agentViewModel.createProject(name, threadIds, onResult)
+                    },
+                    onBuildShareText = { threadId ->
+                        agentViewModel.buildShareableConversationText(threadId)
                     },
                     onDeleteThread = { threadId ->
                         agentViewModel.deleteThread(threadId)
                     },
                     onDeleteThreads = { threadIds ->
                         agentViewModel.deleteThreads(threadIds)
+                    },
+                    onDeleteThreadsWithResult = { threadIds, onResult ->
+                        agentViewModel.deleteThreadsWithResult(threadIds, onResult)
                     },
                     onRenameArtifact = { artifactId, newTitle ->
                         agentViewModel.renameArtifact(artifactId, newTitle)
