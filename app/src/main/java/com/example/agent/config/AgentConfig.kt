@@ -83,6 +83,7 @@ data class AgentConfig(
         const val ENDPOINT_ARTIFACTS_TYPED_PREVIEW = "api/v1/agent/artifacts/typed-preview"
         const val ENDPOINT_ARTIFACTS_RENAME = "api/v1/agent/artifacts/rename"
         const val ENDPOINT_ARTIFACTS_DELETE = "api/v1/agent/artifacts/delete"
+        const val ENDPOINT_MEMORY = "api/v1/agent/memory"
 
         private val FORBIDDEN_SECRET_PATTERNS = listOf(
             "OPENAI_API_KEY",

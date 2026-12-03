@@ -192,7 +192,7 @@ internal fun agentTableColumnWidths(headers: List<String>, rows: List<List<Strin
         (longest * 7.4f + 28f).coerceIn(88f, 220f).dp
     }
 
-private fun Modifier.horizontalEdgeFade(scrollState: ScrollState, fade: Dp = 28.dp): Modifier =
+internal fun Modifier.horizontalEdgeFade(scrollState: ScrollState, fade: Dp = 28.dp): Modifier =
     this
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {

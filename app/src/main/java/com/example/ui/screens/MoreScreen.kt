@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
@@ -25,14 +29,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.agent.auth.AgentAuthSessionState
+import com.example.agent.model.AgentAccountProfile
 import com.example.ui.components.DexTopFadeScrim
 import com.example.ui.navigation.NavRoutes
 import kotlinx.coroutines.delay
@@ -41,6 +48,7 @@ import kotlinx.coroutines.delay
 fun MoreScreen(
     onNavigateTo: (String) -> Unit,
     agentSessionState: AgentAuthSessionState = AgentAuthSessionState.Unauthenticated,
+    accountProfile: AgentAccountProfile? = null,
     onSignOutSession: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -49,13 +57,13 @@ fun MoreScreen(
     val appVersion = remember {
         try {
             val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            pInfo.versionName ?: "24.0"
+            pInfo.versionName ?: "25.0"
         } catch (_: Exception) {
-            "24.0"
+            "25.0"
         }
     }
 
-    var showAccountSheet by remember { mutableStateOf(false) }
+    var showSignInPromptSheet by remember { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(toastMessage) {
@@ -67,24 +75,35 @@ fun MoreScreen(
 
     val statusTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    val accountTitle = when (agentSessionState) {
-        is AgentAuthSessionState.AuthenticatedUser ->
-            agentSessionState.email?.takeIf { it.isNotBlank() }
-                ?: agentSessionState.displayName?.takeIf { it.isNotBlank() }
-                ?: agentSessionState.userId
-        is AgentAuthSessionState.Expired ->
-            agentSessionState.previousUserId?.takeIf { it.isNotBlank() } ?: "DexCalc Account"
-        is AgentAuthSessionState.GuestSession ->
-            "DexCalc Guest"
-        is AgentAuthSessionState.Unauthenticated ->
-            "Sign in to DexCalc"
+    val isAuthenticated = agentSessionState is AgentAuthSessionState.AuthenticatedUser
+
+    val accountCardTitle = when (agentSessionState) {
+        is AgentAuthSessionState.AuthenticatedUser -> "Profile"
+        is AgentAuthSessionState.Expired -> "Profile"
+        is AgentAuthSessionState.GuestSession -> "Profile"
+        is AgentAuthSessionState.Unauthenticated -> "Profile"
     }
 
-    val accountSubtitle = when (agentSessionState) {
-        is AgentAuthSessionState.AuthenticatedUser -> "DexCalc AI · Connected"
-        is AgentAuthSessionState.Expired -> "DexCalc AI · Session expired"
-        is AgentAuthSessionState.GuestSession -> "DexCalc AI · Guest session"
-        is AgentAuthSessionState.Unauthenticated -> "Connect your account for DexCalc AI"
+    val accountCardSubtitle = when (val session = agentSessionState) {
+        is AgentAuthSessionState.AuthenticatedUser -> {
+            accountProfile?.displayName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: session.displayName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: accountProfile?.email?.trim()?.takeIf { it.isNotEmpty() }
+                ?: session.email?.trim()?.takeIf { it.isNotEmpty() }
+                ?: session.userId
+        }
+        is AgentAuthSessionState.Expired ->
+            "Session expired · Tap to sign in"
+        is AgentAuthSessionState.GuestSession ->
+            "Guest session · Tap to sign in"
+        is AgentAuthSessionState.Unauthenticated ->
+            "Sign in to personalize DexCalc AI"
+    }
+
+    val resolvedAvatarUrl = if (isAuthenticated) {
+        accountProfile?.effectiveAvatarUrl
+    } else {
+        null
     }
 
     Box(
@@ -150,57 +169,80 @@ fun MoreScreen(
                 }
             }
 
-            // C. Account section (.card.acct)
+            // C. Account section (.card.acct -> .row.prow)
             HtmlStaggeredBlock(delayMillis = 160) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     HtmlSectionLabel(text = "Account", palette = palette)
                     HtmlGroupedCard(palette = palette) {
-                        HtmlCardRow(
-                            title = accountTitle,
-                            subtitle = accountSubtitle,
-                            icon = HtmlIconName.SPARK,
-                            iconTint = palette.tx,
-                            iconBackground = palette.s2,
-                            palette = palette,
-                            showChevron = true,
-                            testTag = "more_item_account",
-                            trailingContent = {
-                                when (agentSessionState) {
-                                    is AgentAuthSessionState.AuthenticatedUser -> {
-                                        HtmlActiveIndicator(
-                                            text = "Active",
-                                            dotColor = palette.green
-                                        )
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val isPressed by interactionSource.collectIsPressedAsState()
+                        val rowBg = if (isPressed) palette.s2 else Color.Transparent
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .background(rowBg)
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    onClick = {
+                                        if (isAuthenticated) {
+                                            onNavigateTo(NavRoutes.ACCOUNT)
+                                        } else {
+                                            showSignInPromptSheet = true
+                                        }
                                     }
-                                    is AgentAuthSessionState.Expired -> {
-                                        HtmlActiveIndicator(
-                                            text = "Expired",
-                                            dotColor = palette.amber
-                                        )
-                                    }
-                                    is AgentAuthSessionState.GuestSession -> {
-                                        HtmlActiveIndicator(
-                                            text = "Guest",
-                                            dotColor = palette.mu
-                                        )
-                                    }
-                                    is AgentAuthSessionState.Unauthenticated -> {
-                                        Text(
-                                            text = "Sign in",
-                                            style = TextStyle(
-                                                fontFamily = MoreSettingsInterFont,
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Normal,
-                                                color = palette.mu
-                                            )
-                                        )
-                                    }
-                                }
-                            },
-                            onClick = {
-                                showAccountSheet = true
+                                )
+                                .testTag("more_item_account")
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            HtmlProfileAvatar(
+                                avatarUrl = resolvedAvatarUrl,
+                                palette = palette,
+                                size = 44.dp,
+                                iconSize = 20.dp,
+                                contentDescription = "Account profile avatar",
+                                testTag = "more_account_avatar"
+                            )
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = accountCardTitle,
+                                    style = TextStyle(
+                                        fontFamily = MoreSettingsInterFont,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = (-0.16).sp,
+                                        color = palette.tx
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = accountCardSubtitle,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(
+                                        fontFamily = MoreSettingsInterFont,
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.2.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = palette.mu
+                                    )
+                                )
                             }
-                        )
+
+                            HtmlIcon(
+                                name = HtmlIconName.CHEV,
+                                tint = palette.chevron,
+                                size = 18.dp
+                            )
+                        }
                     }
                 }
             }
@@ -285,105 +327,45 @@ fun MoreScreen(
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
-        // Native HTML-styled Account Management Bottom Sheet
+        // Sign-in prompt sheet when unauthenticated or session expired
         HtmlFloatingBottomSheet(
-            visible = showAccountSheet,
+            visible = showSignInPromptSheet,
             palette = palette,
-            onDismiss = { showAccountSheet = false }
+            onDismiss = { showSignInPromptSheet = false }
         ) {
-            when (val session = agentSessionState) {
-                is AgentAuthSessionState.AuthenticatedUser -> {
-                    HtmlSheetHeader(
-                        title = session.email?.takeIf { it.isNotBlank() } ?: "DexCalc Account",
-                        subtitle = "DexCalc AI is connected and active on this device.",
-                        palette = palette
-                    )
-                    HtmlSheetOptionRow(
-                        title = "Open DexCalc AI",
-                        subtitle = "Continue your AI conversations",
-                        selected = true,
-                        palette = palette,
-                        testTag = "more_account_open_ai",
-                        onClick = {
-                            showAccountSheet = false
-                            onNavigateTo(NavRoutes.AI_AGENT)
-                        }
-                    )
-                    HtmlSheetOptionRow(
-                        title = "Settings",
-                        subtitle = "Appearance, calculation and privacy",
-                        palette = palette,
-                        testTag = "more_account_open_settings",
-                        onClick = {
-                            showAccountSheet = false
-                            onNavigateTo(NavRoutes.SETTINGS)
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        HtmlActionButton(
-                            text = "Close",
-                            variant = HtmlButtonVariant.SECONDARY,
-                            palette = palette,
-                            modifier = Modifier.weight(1f),
-                            testTag = "more_account_close_btn",
-                            onClick = { showAccountSheet = false }
-                        )
-                        if (onSignOutSession != null) {
-                            HtmlActionButton(
-                                text = "Sign out",
-                                variant = HtmlButtonVariant.DANGER,
-                                palette = palette,
-                                modifier = Modifier.weight(1f),
-                                testTag = "more_account_sign_out_btn",
-                                onClick = {
-                                    showAccountSheet = false
-                                    onSignOutSession()
-                                    toastMessage = "Signed out of DexCalc AI"
-                                }
-                            )
-                        }
+            val isExpired = agentSessionState is AgentAuthSessionState.Expired
+            HtmlSheetHeader(
+                title = if (isExpired) "Session expired" else "DexCalc Account",
+                subtitle = if (isExpired) {
+                    "Your DexCalc AI session has expired. Sign in again to restore AI access."
+                } else {
+                    "Sign in or create an account to personalize your profile and use DexCalc AI. Offline financial calculators remain available anytime."
+                },
+                palette = palette
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HtmlActionButton(
+                    text = "Cancel",
+                    variant = HtmlButtonVariant.SECONDARY,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    testTag = "more_account_cancel_btn",
+                    onClick = { showSignInPromptSheet = false }
+                )
+                HtmlActionButton(
+                    text = "Sign in",
+                    variant = HtmlButtonVariant.PRIMARY,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    testTag = "more_account_sign_in_btn",
+                    onClick = {
+                        showSignInPromptSheet = false
+                        onNavigateTo(NavRoutes.ONBOARDING)
                     }
-                }
-                else -> {
-                    val isExpired = session is AgentAuthSessionState.Expired
-                    HtmlSheetHeader(
-                        title = if (isExpired) "Session expired" else "DexCalc Account",
-                        subtitle = if (isExpired) {
-                            "Your DexCalc AI session has expired. Sign in again to restore AI access."
-                        } else {
-                            "Sign in or create an account to use DexCalc AI assistant. Offline financial calculators remain available anytime."
-                        },
-                        palette = palette
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        HtmlActionButton(
-                            text = "Cancel",
-                            variant = HtmlButtonVariant.SECONDARY,
-                            palette = palette,
-                            modifier = Modifier.weight(1f),
-                            testTag = "more_account_cancel_btn",
-                            onClick = { showAccountSheet = false }
-                        )
-                        HtmlActionButton(
-                            text = "Sign in",
-                            variant = HtmlButtonVariant.PRIMARY,
-                            palette = palette,
-                            modifier = Modifier.weight(1f),
-                            testTag = "more_account_sign_in_btn",
-                            onClick = {
-                                showAccountSheet = false
-                                onNavigateTo(NavRoutes.ONBOARDING)
-                            }
-                        )
-                    }
-                }
+                )
             }
         }
 

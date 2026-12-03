@@ -222,9 +222,9 @@ data class ProjectThreadsSyncResult(
  * persisting conversation threads, messages, artifacts (Room), and run snapshots for recovery.
  */
 class AgentRepository(
-    private val apiClient: AgentApiClient,
+    internal val apiClient: AgentApiClient,
     context: Context? = null,
-    private val appContext: Context? = context,
+    internal val appContext: Context? = context,
     private val agentChatDao: AgentChatDao? = null,
     private val clockMillis: () -> Long = { System.currentTimeMillis() }
 ) {

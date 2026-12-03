@@ -56,10 +56,11 @@ class MoreAndSettingsMigrationTest {
             navigatedRoutes
         )
 
-        // Account card shows real signed-in email and active state
+        // Account card shows Profile title, real signed-in email/name subtitle, and opens Account screen
+        composeTestRule.onNodeWithText("Profile").assertIsDisplayed()
         composeTestRule.onNodeWithText("chidieberekalu34@gmail.com").assertIsDisplayed()
-        composeTestRule.onNodeWithText("DexCalc AI · Connected").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Active").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("more_item_account").performClick()
+        assertEquals(NavRoutes.ACCOUNT, navigatedRoutes.last())
 
         // App section -> Settings
         composeTestRule.onNodeWithTag("more_item_settings").performScrollTo().performClick()

@@ -249,7 +249,7 @@ class AgentRendererExpansionV2Test {
     }
 
     @Test
-    fun diagramRenderer_expandsToInteractiveCanvasSheetAndSupportsNodeSelectionAndZoom() {
+    fun diagramRenderer_showsCleanFlowStackWithoutAnExpandedSheet() {
         val diagram = AgentDiagramData(
             title = "Canvas diagram · expands to a sheet",
             nodes = listOf(
@@ -283,24 +283,10 @@ class AgentRendererExpansionV2Test {
             )
         }
 
-        // Inline overview card shows node count pill and Expand button
+        // The flow is drawn full size inline: boxes and arrows, no separate expanded canvas.
         composeRule.onNodeWithTag("agent_block_diagram_arch_diag").assertExists()
-        composeRule.onNodeWithText("6 nodes").assertExists()
-        composeRule.onNodeWithTag("agent_diagram_expand_button_arch_diag").performClick()
-
-        // Expanded interactive canvas sheet appears
-        composeRule.onNodeWithTag("agent_diagram_expanded_sheet_arch_diag").assertExists()
-        composeRule.onNodeWithTag("agent_diagram_detail_panel_arch_diag").assertExists()
-
-        // Select "Block builder" node and verify connected detail updates
-        composeRule.onNodeWithTag("agent_diagram_sheet_node_arch_diag_b1").performClick()
-        composeRule.onNodeWithText("From: Web search · To: Charts", substring = true).assertExists()
-
-        // Zoom controls and layout orientation toggle work
-        composeRule.onNodeWithTag("agent_diagram_zoom_in_arch_diag").performClick()
-        composeRule.onNodeWithTag("agent_diagram_zoom_out_arch_diag").performClick()
-        composeRule.onNodeWithTag("agent_diagram_zoom_fit_arch_diag").performClick()
-        composeRule.onNodeWithTag("agent_diagram_layout_toggle_arch_diag").performClick()
+        composeRule.onNodeWithTag("agent_diagram_flow_arch_diag").assertExists()
+        composeRule.onNodeWithTag("agent_diagram_expand_button_arch_diag").assertDoesNotExist()
     }
 
     // ========================================================================

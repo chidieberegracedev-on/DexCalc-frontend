@@ -236,6 +236,18 @@ fun DexCalcApp(
     val agentBackendHealth by agentViewModel.backendHealth.collectAsStateWithLifecycle()
     val onboardingUiState by agentViewModel.onboardingUiState.collectAsStateWithLifecycle()
     val startupDecision by agentViewModel.startupDecision.collectAsStateWithLifecycle()
+    val accountProfile by agentViewModel.accountProfile.collectAsStateWithLifecycle()
+    val isLoadingAccountProfile by agentViewModel.isLoadingAccountProfile.collectAsStateWithLifecycle()
+    val isUploadingAvatar by agentViewModel.isUploadingAvatar.collectAsStateWithLifecycle()
+    val memorySettings by agentViewModel.memorySettings.collectAsStateWithLifecycle()
+    val isLoadingMemorySettings by agentViewModel.isLoadingMemorySettings.collectAsStateWithLifecycle()
+    val memorySettingsError by agentViewModel.memorySettingsError.collectAsStateWithLifecycle()
+    val memorySummary by agentViewModel.memorySummary.collectAsStateWithLifecycle()
+    val isLoadingMemorySummary by agentViewModel.isLoadingMemorySummary.collectAsStateWithLifecycle()
+    val memorySummaryError by agentViewModel.memorySummaryError.collectAsStateWithLifecycle()
+    val savedMemories by agentViewModel.savedMemories.collectAsStateWithLifecycle()
+    val isLoadingSavedMemories by agentViewModel.isLoadingSavedMemories.collectAsStateWithLifecycle()
+    val savedMemoriesError by agentViewModel.savedMemoriesError.collectAsStateWithLifecycle()
 
     val initialStartDestination = remember {
         if (agentViewModel.startupDecision.value == com.example.ui.onboarding.StartupAuthRouteDecision.HOME_AUTHENTICATED) {
@@ -581,12 +593,97 @@ fun DexCalcApp(
             }
 
             composable(NavRoutes.MORE) {
+                LaunchedEffect(agentSessionState) {
+                    agentViewModel.refreshAccountProfile()
+                }
                 MoreScreen(
                     onNavigateTo = navigateToRoute,
                     agentSessionState = agentSessionState,
+                    accountProfile = accountProfile,
                     onSignOutSession = {
                         agentViewModel.signOutSession()
                     }
+                )
+            }
+
+            composable(NavRoutes.ACCOUNT) {
+                AccountProfileScreen(
+                    agentSessionState = agentSessionState,
+                    accountProfile = accountProfile,
+                    isLoadingProfile = isLoadingAccountProfile,
+                    isUploadingAvatar = isUploadingAvatar,
+                    memorySettings = memorySettings,
+                    isLoadingMemorySettings = isLoadingMemorySettings,
+                    memorySettingsError = memorySettingsError,
+                    memorySummary = memorySummary,
+                    isLoadingMemorySummary = isLoadingMemorySummary,
+                    memorySummaryError = memorySummaryError,
+                    savedMemories = savedMemories,
+                    isLoadingSavedMemories = isLoadingSavedMemories,
+                    savedMemoriesError = savedMemoriesError,
+                    onRefreshProfile = { agentViewModel.refreshAccountProfile() },
+                    onUpdateDisplayName = { newName, onDone ->
+                        agentViewModel.updateAccountDisplayName(newName, onDone)
+                    },
+                    onUpdatePreferredName = { newPref, onDone ->
+                        agentViewModel.updateAccountPreferredName(newPref, onDone)
+                    },
+                    onUploadAvatar = { bytes, mime, onDone ->
+                        agentViewModel.uploadAccountAvatar(bytes, mime, onDone)
+                    },
+                    onRemoveCustomAvatar = { onDone ->
+                        agentViewModel.removeAccountCustomAvatar(onDone)
+                    },
+                    onLoadMemorySettings = {
+                        agentViewModel.loadMemorySettings()
+                    },
+                    onSetMemoryEnabled = { enabled, consent, onDone ->
+                        agentViewModel.setMemoryEnabledState(enabled, consent, onDone)
+                    },
+                    onSetMemoryIncognito = { incognito, onDone ->
+                        agentViewModel.setMemoryIncognitoState(incognito, onDone)
+                    },
+                    onLoadMemorySummary = { refresh ->
+                        agentViewModel.loadMemorySummary(refresh)
+                    },
+                    onLoadSavedMemories = { query ->
+                        agentViewModel.loadSavedMemories(query)
+                    },
+                    onSaveMemoryItem = { content, category, onDone ->
+                        agentViewModel.saveMemory(content, category, onDone)
+                    },
+                    onUpdateMemoryItem = { id, content, category, onDone ->
+                        agentViewModel.updateMemory(id, content, category, onDone)
+                    },
+                    onDeleteMemoryItem = { id, onDone ->
+                        agentViewModel.deleteMemory(id, onDone)
+                    },
+                    onDeleteAllMemories = { onDone ->
+                        agentViewModel.deleteAllMemories(onDone)
+                    },
+                    onExportMemories = { onDone ->
+                        agentViewModel.exportMemories(onDone)
+                    },
+                    onSignOutConfirmed = {
+                        agentViewModel.signOutSession()
+                        navController.navigate(NavRoutes.ONBOARDING) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    onDeleteAccountConfirmed = { confirmEmail, onDone ->
+                        agentViewModel.deleteUserAccount(confirmEmail) { res ->
+                            onDone(res)
+                            if (res.isSuccess) {
+                                navController.navigate(NavRoutes.ONBOARDING) {
+                                    popUpTo(0) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                    },
+                    onNavigateTo = { route -> navigateToRoute(route) },
+                    onBackClick = { navController.popBackStack() }
                 )
             }
 

@@ -298,4 +298,28 @@ interface AgentApiService {
         @Body request: AgentArtifactDeleteRequest,
         @HeaderMap headers: Map<String, String> = emptyMap()
     ): Response<AgentArtifactDeleteResponse>
+
+    // ========================================================================
+    // DexCalc Account, Profile, Avatar & Memory API (/api/v1/agent/memory)
+    // ========================================================================
+
+    @GET(AgentConfig.ENDPOINT_MEMORY)
+    suspend fun getAgentMemory(
+        @Query("mode") mode: String,
+        @Query("q") query: String? = null,
+        @Query("limit") limit: Int? = null,
+        @Query("cursor") cursor: String? = null,
+        @Query("refresh") refresh: Boolean? = null,
+        @HeaderMap headers: Map<String, String> = emptyMap()
+    ): Response<ResponseBody> {
+        throw UnsupportedOperationException("getAgentMemory not implemented in fake")
+    }
+
+    @POST(AgentConfig.ENDPOINT_MEMORY)
+    suspend fun postAgentMemory(
+        @Body body: RequestBody,
+        @HeaderMap headers: Map<String, String> = emptyMap()
+    ): Response<ResponseBody> {
+        throw UnsupportedOperationException("postAgentMemory not implemented in fake")
+    }
 }

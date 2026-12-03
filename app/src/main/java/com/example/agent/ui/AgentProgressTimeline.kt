@@ -79,10 +79,11 @@ fun AgentProgressTimeline(
     streamingAssistantText: String = "",
     summaryKey: String = "active_timeline",
     @Suppress("UNUSED_PARAMETER") onCancelRun: () -> Unit = {},
+    animationsDisabledOverride: Boolean? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
+    val reducedMotion = animationsDisabledOverride ?: remember(context) { isReducedMotionEnabled(context) }
 
     val stepTitles = remember(events, completedStepsOverride) {
         if (completedStepsOverride.isNotEmpty()) {

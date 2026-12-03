@@ -33,10 +33,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -52,7 +54,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -762,92 +770,122 @@ fun AgentStructuredResponseView(
         }
     }
 
+    val currentAskDexHandler = LocalAgentAskDexWithSelection.current
+    val fallbackResponseText = remember(response, renderVisibleSummary) {
+        val parts = LinkedHashSet<String>()
+        if (renderVisibleSummary && response.summaryText.isNotBlank()) {
+            parts.add(response.summaryText.trim())
+        }
+        response.blocks.forEach { blk ->
+            val txt = blk.effectiveParagraphText.takeIf { it.isNotBlank() }
+                ?: blk.effectiveHeadingText.takeIf { it.isNotBlank() }
+            if (!txt.isNullOrBlank()) {
+                parts.add(txt.trim())
+            }
+        }
+        if (parts.isEmpty() && response.summaryText.isNotBlank()) {
+            parts.add(response.summaryText.trim())
+        }
+        parts.joinToString("\n\n")
+    }
+
     CompositionLocalProvider(LocalAgentCitationSources provides responseCitations) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .then(
-                    if (!renderVisibleSummary && response.summaryText.isNotBlank()) {
-                        Modifier.semantics {
-                            contentDescription = response.summaryText
-                        }
-                    } else {
-                        Modifier
-                    }
-                )
-                .testTag("agent_structured_response"),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        AgentSelectableResponseContainer(
+            messageId = revealKeyPrefix.ifBlank { "structured_response" },
+            fallbackFullText = fallbackResponseText,
+            onAskDexAgent = currentAskDexHandler ?: { selectedExcerpt ->
+                val cleaned = selectedExcerpt.trim()
+                if (cleaned.isNotBlank()) {
+                    onSelectContinuationChip("> \"$cleaned\"\n\n")
+                }
+            }
         ) {
-            // Render summaryText visibly when blocks is empty OR when blocks lack an introductory text block and don't duplicate it
-            if (renderVisibleSummary) {
-                AgentParagraphBlock(
-                    text = response.summaryText,
-                    tone = "normal",
-                    blockId = "summary_fallback",
-                    animateReveal = animateParagraphReveal,
-                    onRevealTick = onRevealTick,
-                    animationsDisabledOverride = animationsDisabledOverride,
-                    revealKeyPrefix = revealKeyPrefix
-                )
-            }
+            Column(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (!renderVisibleSummary && response.summaryText.isNotBlank()) {
+                            Modifier.semantics {
+                                contentDescription = response.summaryText
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .testTag("agent_structured_response"),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Render summaryText visibly when blocks is empty OR when blocks lack an introductory text block and don't duplicate it
+                if (renderVisibleSummary) {
+                    AgentParagraphBlock(
+                        text = response.summaryText,
+                        tone = "normal",
+                        blockId = "summary_fallback",
+                        animateReveal = animateParagraphReveal,
+                        onRevealTick = onRevealTick,
+                        animationsDisabledOverride = animationsDisabledOverride,
+                        revealKeyPrefix = revealKeyPrefix
+                    )
+                }
 
-            // Top-level isPartial banner only if no explicit partial_result block is in blocks
-            if (response.isPartial && !hasExplicitPartialBlock) {
-                AgentPartialResultCard(
-                    title = "Partial result",
-                    partial = AgentPartialResultData(
-                        message = response.effectivePartialReason
-                            ?: "Partial result shown — some steps could not be completed.",
-                        reason = null,
-                        missingInformation = emptyList(),
-                        canRetry = true,
-                        retryLabel = "Retry"
-                    ),
-                    onRetry = onRetry
-                )
-            }
+                // Top-level isPartial banner only if no explicit partial_result block is in blocks
+                if (response.isPartial && !hasExplicitPartialBlock) {
+                    AgentPartialResultCard(
+                        title = "Partial result",
+                        partial = AgentPartialResultData(
+                            message = response.effectivePartialReason
+                                ?: "Partial result shown — some steps could not be completed.",
+                            reason = null,
+                            missingInformation = emptyList(),
+                            canRetry = true,
+                            retryLabel = "Retry"
+                        ),
+                        onRetry = onRetry
+                    )
+                }
 
-            // Ordered UI Blocks (Stage 1, Stage 2, V2 Expansion, and Part C native renderers)
-            response.blocks.forEach { block ->
-                AgentUiBlockView(
-                    block = block,
-                    submittingApprovalId = submittingApprovalId,
-                    onNavigateTo = onNavigateTo,
-                    onExecuteToolRequest = onExecuteToolRequest,
-                    onApproveRequest = onApproveRequest,
-                    onPopulatePrompt = onSelectContinuationChip,
-                    onRetry = onRetry,
-                    onOpenSettings = onOpenSettings,
-                    onExecuteToolRequestWithResult = onExecuteToolRequestWithResult,
-                    artifactRepository = artifactRepository,
-                    threadId = threadId,
-                    onOpenWebsitePreview = handleOpenWebsitePreview,
-                    onOpenDocumentReference = handleOpenDocumentReference,
-                    onOpenArtifactViewer = onOpenArtifactViewer,
-                    animateParagraphReveal = animateParagraphReveal,
-                    onRevealTick = onRevealTick,
-                    animationsDisabledOverride = animationsDisabledOverride,
-                    revealKeyPrefix = revealKeyPrefix
-                )
-            }
+                // Ordered UI Blocks (Stage 1, Stage 2, V2 Expansion, and Part C native renderers)
+                response.blocks.forEach { block ->
+                    AgentUiBlockView(
+                        block = block,
+                        submittingApprovalId = submittingApprovalId,
+                        onNavigateTo = onNavigateTo,
+                        onExecuteToolRequest = onExecuteToolRequest,
+                        onApproveRequest = onApproveRequest,
+                        onPopulatePrompt = onSelectContinuationChip,
+                        onRetry = onRetry,
+                        onOpenSettings = onOpenSettings,
+                        onExecuteToolRequestWithResult = onExecuteToolRequestWithResult,
+                        artifactRepository = artifactRepository,
+                        threadId = threadId,
+                        onOpenWebsitePreview = handleOpenWebsitePreview,
+                        onOpenDocumentReference = handleOpenDocumentReference,
+                        onOpenArtifactViewer = onOpenArtifactViewer,
+                        animateParagraphReveal = animateParagraphReveal,
+                        onRevealTick = onRevealTick,
+                        animationsDisabledOverride = animationsDisabledOverride,
+                        revealKeyPrefix = revealKeyPrefix
+                    )
+                }
 
-            // Top-level Pending Approval Cards (rendered exclusively from pendingApprovals[])
-            pendingApprovals.forEach { approval ->
-                AgentApprovalCard(
-                    approval = approval,
-                    isSubmitting = submittingApprovalId == approval.approvalId,
-                    onApprove = { onApproveRequest(approval.approvalId, true) },
-                    onDecline = { onApproveRequest(approval.approvalId, false) }
-                )
-            }
+                // Top-level Pending Approval Cards (rendered exclusively from pendingApprovals[])
+                pendingApprovals.forEach { approval ->
+                    AgentApprovalCard(
+                        approval = approval,
+                        isSubmitting = submittingApprovalId == approval.approvalId,
+                        onApprove = { onApproveRequest(approval.approvalId, true) },
+                        onDecline = { onApproveRequest(approval.approvalId, false) }
+                    )
+                }
 
-            // Continuation Suggestions (tapping populates composer draft without auto-submitting)
-            val suggestions = response.effectiveContinuationSuggestions
-            if (suggestions.isNotEmpty()) {
-                AgentContinuationSuggestions(
-                    suggestions = suggestions,
-                    onSelectSuggestion = onSelectContinuationChip
-                )
+                // Continuation Suggestions (tapping populates composer draft without auto-submitting)
+                val suggestions = response.effectiveContinuationSuggestions
+                if (suggestions.isNotEmpty()) {
+                    AgentContinuationSuggestions(
+                        suggestions = suggestions,
+                        onSelectSuggestion = onSelectContinuationChip
+                    )
+                }
             }
         }
     }
@@ -2736,20 +2774,22 @@ fun AgentContinuationSuggestions(
                         modifier = Modifier.size(16.dp),
                         color = AgentColors.Text
                     )
-                    "copy" -> AgentStrokeGlyph(
-                        type = AgentGlyphType.COPY,
-                        modifier = Modifier.size(16.dp),
-                        color = AgentColors.Text
+                    "copy" -> Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        tint = AgentColors.Text,
+                        modifier = Modifier.size(16.dp)
                     )
                     "file" -> AgentStrokeGlyph(
                         type = AgentGlyphType.FILE,
                         modifier = Modifier.size(16.dp),
                         color = AgentColors.Text
                     )
-                    "refresh" -> AgentStrokeGlyph(
-                        type = AgentGlyphType.REFRESH,
-                        modifier = Modifier.size(16.dp),
-                        color = AgentColors.Text
+                    "refresh" -> Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = AgentColors.Text,
+                        modifier = Modifier.size(16.dp)
                     )
                     "alert" -> AgentStrokeGlyph(
                         type = AgentGlyphType.ALERT,
@@ -2970,10 +3010,11 @@ fun AgentErrorStateCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            AgentStrokeGlyph(
-                                type = AgentGlyphType.REFRESH,
-                                modifier = Modifier.size(16.dp),
-                                color = AgentColors.Text
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                tint = AgentColors.Text,
+                                modifier = Modifier.size(17.dp)
                             )
                             Text(
                                 text = retryLabel,
@@ -3391,6 +3432,7 @@ private fun formatAttachmentBytes(bytes: Long?): String {
  * short messages, and collapsible past 15 rendered lines with a smooth bottom fade into the card
  * and a stable per-message "Show more" / "Show less" toggle without ever mutating persisted [message.content]).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AgentUserMessageBubble(
     message: AgentMessage,
@@ -3398,104 +3440,202 @@ internal fun AgentUserMessageBubble(
     onToggleExpand: () -> Unit = {},
     onPreviewImage: (AgentAttachment) -> Unit = {},
     onPreviewDocument: (AgentAttachment) -> Unit = {},
-    onResolveFreshUpload: (suspend (String) -> AgentLibraryUploadItem?)? = null
+    onResolveFreshUpload: (suspend (String) -> AgentLibraryUploadItem?)? = null,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    isContextMenuOpen: Boolean = false,
+    onOpenContextMenu: (() -> Unit)? = null,
+    onDismissContextMenu: (() -> Unit)? = null,
+    onCopyMessage: ((String) -> Unit)? = null,
+    onEditMessage: ((String) -> Unit)? = null,
+    onSelectMessage: (() -> Unit)? = null,
+    onToggleSelection: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val maxCollapsedLines = 15
     var exceedsCollapsedLimit by remember(message.id, message.content) {
         mutableStateOf(message.content.count { it == '\n' } >= maxCollapsedLines)
     }
+    var localContextMenuOpen by remember(message.id) { mutableStateOf(false) }
+    val showMenu = !isSelectionMode && (isContextMenuOpen || localContextMenuOpen)
+
+    val openMenu: () -> Unit = {
+        localContextMenuOpen = true
+        onOpenContextMenu?.invoke()
+    }
+    val dismissMenu: () -> Unit = {
+        localContextMenuOpen = false
+        onDismissContextMenu?.invoke()
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val bubbleMaxWidth = (maxWidth * 0.85f).coerceAtLeast(180.dp)
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End
         ) {
-            if (message.attachments.isNotEmpty()) {
-                AgentThreadAttachmentsGroup(
-                    messageId = message.id,
-                    attachments = message.attachments,
-                    onPreviewImage = onPreviewImage,
-                    onPreviewDocument = onPreviewDocument,
-                    onResolveFreshUpload = onResolveFreshUpload
-                )
-            }
-            if (message.content.isNotBlank()) {
-                val bubbleBg = AgentColors.Surface2
-                Column(
+            if (isSelectionMode) {
+                Box(
                     modifier = Modifier
-                        .widthIn(max = bubbleMaxWidth)
-                        .clip(
-                            RoundedCornerShape(
-                                topStart = 22.dp,
-                                topEnd = 22.dp,
-                                bottomEnd = 8.dp,
-                                bottomStart = 22.dp
-                            )
+                        .padding(end = 10.dp)
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(if (isSelected) AgentColors.Positive else AgentColors.Surface2)
+                        .border(
+                            width = 1.5.dp,
+                            color = if (isSelected) AgentColors.Positive else AgentColors.Surface3,
+                            shape = CircleShape
                         )
-                        .background(bubbleBg)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .testTag("agent_user_bubble_${message.id}"),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .clickable { onToggleSelection?.invoke() }
+                        .testTag("agent_message_select_checkbox_${message.id}"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    val isTruncatedNow = !isExpanded && exceedsCollapsedLimit
-                    Box(contentAlignment = Alignment.BottomCenter) {
-                        Text(
-                            text = message.content,
-                            fontFamily = AgentInterFontFamily,
-                            fontSize = 15.5.sp,
-                            lineHeight = 22.sp,
-                            color = AgentColors.Text,
-                            maxLines = if (isExpanded) Int.MAX_VALUE else maxCollapsedLines,
-                            overflow = TextOverflow.Clip,
-                            onTextLayout = { layoutResult ->
-                                if (!isExpanded && layoutResult.hasVisualOverflow) {
-                                    exceedsCollapsedLimit = true
-                                } else if (layoutResult.lineCount > maxCollapsedLines) {
-                                    exceedsCollapsedLimit = true
-                                }
-                            },
-                            modifier = Modifier.testTag("agent_user_bubble_text_${message.id}")
+                    if (isSelected) {
+                        AgentStrokeGlyph(
+                            type = AgentGlyphType.CHECK,
+                            modifier = Modifier.size(13.dp),
+                            color = AgentColors.InvertedText,
+                            strokeWidthDp = 2.2.dp
                         )
-                        if (isTruncatedNow) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(54.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colorStops = arrayOf(
-                                                0.0f to bubbleBg.copy(alpha = 0f),
-                                                0.45f to bubbleBg.copy(alpha = 0.68f),
-                                                0.82f to bubbleBg.copy(alpha = 0.94f),
-                                                1.0f to bubbleBg
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f, fill = false),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (message.attachments.isNotEmpty()) {
+                    AgentThreadAttachmentsGroup(
+                        messageId = message.id,
+                        attachments = message.attachments,
+                        onPreviewImage = onPreviewImage,
+                        onPreviewDocument = onPreviewDocument,
+                        onResolveFreshUpload = onResolveFreshUpload
+                    )
+                }
+                if (message.content.isNotBlank()) {
+                    val bubbleBg = AgentColors.Surface2
+                    val bubbleShape = RoundedCornerShape(
+                        topStart = 22.dp,
+                        topEnd = 22.dp,
+                        bottomEnd = 8.dp,
+                        bottomStart = 22.dp
+                    )
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = bubbleMaxWidth)
+                            .clip(bubbleShape)
+                            .background(bubbleBg)
+                            .then(
+                                if (isSelectionMode && isSelected) {
+                                    Modifier.border(1.5.dp, AgentColors.Positive, bubbleShape)
+                                } else if (showMenu) {
+                                    Modifier.border(1.dp, AgentColors.Surface3, bubbleShape)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .combinedClickable(
+                                onClick = {
+                                    when {
+                                        isSelectionMode -> onToggleSelection?.invoke()
+                                        showMenu -> dismissMenu()
+                                    }
+                                },
+                                onLongClick = {
+                                    if (isSelectionMode) {
+                                        onToggleSelection?.invoke()
+                                    } else {
+                                        openMenu()
+                                    }
+                                }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("agent_user_bubble_${message.id}"),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val isTruncatedNow = !isExpanded && exceedsCollapsedLimit
+                        Box(contentAlignment = Alignment.BottomCenter) {
+                            Text(
+                                text = message.content,
+                                fontFamily = AgentInterFontFamily,
+                                fontSize = 15.5.sp,
+                                lineHeight = 22.sp,
+                                color = AgentColors.Text,
+                                maxLines = if (isExpanded) Int.MAX_VALUE else maxCollapsedLines,
+                                overflow = TextOverflow.Clip,
+                                onTextLayout = { layoutResult ->
+                                    if (!isExpanded && layoutResult.hasVisualOverflow) {
+                                        exceedsCollapsedLimit = true
+                                    } else if (layoutResult.lineCount > maxCollapsedLines) {
+                                        exceedsCollapsedLimit = true
+                                    }
+                                },
+                                modifier = Modifier.testTag("agent_user_bubble_text_${message.id}")
+                            )
+                            if (isTruncatedNow) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(54.dp)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colorStops = arrayOf(
+                                                    0.0f to bubbleBg.copy(alpha = 0f),
+                                                    0.45f to bubbleBg.copy(alpha = 0.68f),
+                                                    0.82f to bubbleBg.copy(alpha = 0.94f),
+                                                    1.0f to bubbleBg
+                                                )
                                             )
                                         )
-                                    )
-                                    .testTag("agent_user_bubble_fade_${message.id}")
-                            )
+                                        .testTag("agent_user_bubble_fade_${message.id}")
+                                )
+                            }
+                        }
+                        if (exceedsCollapsedLimit) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .defaultMinSize(minHeight = 32.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onToggleExpand() }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    .testTag("agent_user_bubble_expand_toggle_${message.id}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isExpanded) "Show less" else "Show more",
+                                    fontFamily = AgentInterFontFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AgentColors.Muted
+                                )
+                            }
                         }
                     }
-                    if (exceedsCollapsedLimit) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.End)
-                                .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onToggleExpand() }
-                                .padding(horizontal = 6.dp, vertical = 4.dp)
-                                .testTag("agent_user_bubble_expand_toggle_${message.id}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (isExpanded) "Show less" else "Show more",
-                                fontFamily = AgentInterFontFamily,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AgentColors.Muted
-                            )
-                        }
+
+                    AnimatedVisibility(
+                        visible = showMenu,
+                        enter = fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.92f),
+                        exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.92f)
+                    ) {
+                        AgentUserMessageContextMenu(
+                            messageId = message.id,
+                            onCopy = {
+                                copyPlainTextToDeviceClipboard(context, "User message", message.content)
+                                onCopyMessage?.invoke(message.content)
+                            },
+                            onEdit = {
+                                onEditMessage?.invoke(message.content)
+                            },
+                            onSelectMessage = {
+                                onSelectMessage?.invoke()
+                            },
+                            onDismiss = dismissMenu
+                        )
                     }
                 }
             }
@@ -3891,6 +4031,25 @@ fun DexCalcAgentScreen(
     var pendingCameraCaptureFile by remember { mutableStateOf<File?>(null) }
     var localFeedbackOverrides by remember(state.conversationId) { mutableStateOf<Map<String, String?>>(emptyMap()) }
     val expandedUserMessageIds = remember(state.conversationId) { mutableStateMapOf<String, Boolean>() }
+    var activeUserMenuMessageId by remember(state.conversationId) { mutableStateOf<String?>(null) }
+    var isMessageSelectionMode by remember(state.conversationId) { mutableStateOf(false) }
+    var selectedMessageIds by remember(state.conversationId) { mutableStateOf<Set<String>>(emptySet()) }
+    var askDexContextExcerpt by remember(state.conversationId) { mutableStateOf<String?>(null) }
+    var clipboardFeedbackToastText by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(clipboardFeedbackToastText) {
+        if (clipboardFeedbackToastText != null) {
+            kotlinx.coroutines.delay(1800L)
+            clipboardFeedbackToastText = null
+        }
+    }
+
+    val showClipboardFeedback: (String) -> Unit = { feedbackText ->
+        clipboardFeedbackToastText = feedbackText
+        runCatching {
+            Toast.makeText(context, feedbackText, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val ttsController = rememberAgentTtsController(driverOverride = ttsDriverOverride)
 
@@ -3941,7 +4100,7 @@ fun DexCalcAgentScreen(
         }
     }
 
-    // Helper to populate composer draft text without auto-submitting (used by preset prompts & continuation chips)
+    // Helper to populate composer draft text without auto-submitting (used by preset prompts, Edit message, & Ask Dex Agent)
     val populateComposerDraft: (String) -> Unit = { suggestedPrompt ->
         if (voiceController.uiState.isListening) {
             voiceController.cancelRecording()
@@ -3954,6 +4113,21 @@ fun DexCalcAgentScreen(
         voiceController.onManualDraftEdited(suggestedPrompt)
         onUpdateDraftPrompt?.invoke(suggestedPrompt)
         runCatching { composerFocusRequester.requestFocus() }
+    }
+
+    val handleAskDexWithSelection: (String) -> Unit = { selectedText ->
+        val cleaned = selectedText.trim()
+        if (cleaned.isNotBlank()) {
+            askDexContextExcerpt = cleaned
+            val quotedPrefix = "> \"$cleaned\"\n\n"
+            val existing = promptFieldValue.text.trim()
+            val nextDraft = if (existing.isBlank() || existing.startsWith("> \"")) {
+                quotedPrefix
+            } else {
+                "$quotedPrefix$existing"
+            }
+            populateComposerDraft(nextDraft)
+        }
     }
 
     val addAttachmentToDraft: (AgentAttachment) -> Unit = { att ->
@@ -4056,6 +4230,13 @@ fun DexCalcAgentScreen(
                     selection = TextRange(preserved.length)
                 )
                 onUpdateDraftPrompt?.invoke(preserved)
+            }
+            isMessageSelectionMode -> {
+                isMessageSelectionMode = false
+                selectedMessageIds = emptySet()
+            }
+            activeUserMenuMessageId != null -> {
+                activeUserMenuMessageId = null
             }
             showLibraryPage -> {
                 onClearLibrarySelection?.invoke()
@@ -4218,6 +4399,7 @@ fun DexCalcAgentScreen(
                     isSubmissionLocked = true
                     val attachmentsSnapshot = selectedAttachments
                     showAttachMenu = false
+                    askDexContextExcerpt = null
                     promptFieldValue = TextFieldValue("")
                     onUpdateDraftPrompt?.invoke("")
                     localAttachments = emptyList()
@@ -4233,6 +4415,9 @@ fun DexCalcAgentScreen(
         state.structuredResponse == null &&
         state.status == AgentRunStatus.IDLE &&
         state.errorMessage == null
+
+    val density = LocalDensity.current
+    var conversationViewportHeightPx by remember { mutableIntStateOf(0) }
 
     val listState = rememberLazyListState()
     val isNearBottom by remember {
@@ -4320,18 +4505,21 @@ fun DexCalcAgentScreen(
         previousMessageCount = state.messages.size
     }
 
-    LaunchedEffect(state.status, state.events.size) {
-        if (!isEmptyState && isNearBottom) {
+    LaunchedEffect(state.status, state.events.size, conversationViewportHeightPx) {
+        if (!isEmptyState && (isNearBottom || isRunActive)) {
             runCatching {
                 val total = listState.layoutInfo.totalItemsCount
                 if (total > 0) {
-                    listState.animateScrollToItem(total - 1)
+                    if (isRunActive) {
+                        listState.scrollToItem(total - 1, scrollOffset = Int.MAX_VALUE / 4)
+                    } else {
+                        listState.animateScrollToItem(total - 1)
+                    }
                 }
             }
         }
     }
 
-    val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     LaunchedEffect(imeBottomPx) {
         if (imeBottomPx > 0 && !isEmptyState && isNearBottom) {
@@ -4344,7 +4532,11 @@ fun DexCalcAgentScreen(
         }
     }
 
-    CompositionLocalProvider(LocalAgentPalette provides palette) {
+    CompositionLocalProvider(
+        LocalAgentPalette provides palette,
+        LocalAgentAskDexWithSelection provides handleAskDexWithSelection,
+        LocalAgentClipboardFeedback provides showClipboardFeedback
+    ) {
         var composerOverlayHeightDp by remember { mutableStateOf(88.dp) }
 
         Box(
@@ -4357,7 +4549,13 @@ fun DexCalcAgentScreen(
         ) {
             // Main Conversation / Empty-State Area (full-bleed so text scrolls under both top bar & bottom composer fade)
             Box(
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { size ->
+                        if (size.height > 0) {
+                            conversationViewportHeightPx = size.height
+                        }
+                    }
             ) {
                 if (isEmptyState) {
                     Column(
@@ -4437,6 +4635,22 @@ fun DexCalcAgentScreen(
                             visibleMessages.any { it.role == "assistant" && it.runId == state.activeRunId }
                         val lastVisibleMessageIsAssistant = newestVisibleMessage?.role == "assistant"
 
+                        // While a response is actively loading/generating, reserve bottom scroll clearance
+                        // (~46% of the visible viewport height) so the active response / loading area is
+                        // positioned around the vertical middle of the screen rather than pinned to the bottom edge.
+                        val activeLoadingMiddleBottomPaddingDp = if (isRunActive) {
+                            val dynamicMiddleDp = with(density) {
+                                (conversationViewportHeightPx * 0.46f).toInt().toDp()
+                            }
+                            if (conversationViewportHeightPx > 0) {
+                                dynamicMiddleDp.coerceIn(280.dp, 420.dp)
+                            } else {
+                                320.dp
+                            }
+                        } else {
+                            0.dp
+                        }
+
                         // Active Conversation Thread Scroll Area (scrolls under top bar & bottom fading composer backdrop)
                         LazyColumn(
                             state = listState,
@@ -4444,7 +4658,10 @@ fun DexCalcAgentScreen(
                                 .fillMaxSize()
                                 .padding(horizontal = 20.dp)
                                 .testTag("agent_conversation_list"),
-                            contentPadding = PaddingValues(top = 80.dp, bottom = composerOverlayHeightDp + 16.dp),
+                            contentPadding = PaddingValues(
+                                top = 80.dp,
+                                bottom = composerOverlayHeightDp + 16.dp + activeLoadingMiddleBottomPaddingDp
+                            ),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
                     items(visibleMessages, key = { it.stableUiKey }) { msg ->
@@ -4457,7 +4674,42 @@ fun DexCalcAgentScreen(
                                 },
                                 onPreviewImage = { img -> activeImagePreview = img },
                                 onPreviewDocument = handleOpenDocumentPreview,
-                                onResolveFreshUpload = onResolveFreshLibraryUpload
+                                onResolveFreshUpload = onResolveFreshLibraryUpload,
+                                isSelectionMode = isMessageSelectionMode,
+                                isSelected = msg.id in selectedMessageIds,
+                                isContextMenuOpen = activeUserMenuMessageId == msg.id,
+                                onOpenContextMenu = {
+                                    activeUserMenuMessageId = msg.id
+                                },
+                                onDismissContextMenu = {
+                                    if (activeUserMenuMessageId == msg.id) {
+                                        activeUserMenuMessageId = null
+                                    }
+                                },
+                                onCopyMessage = { copiedText ->
+                                    if (copiedText.isNotBlank()) {
+                                        showClipboardFeedback("Copied to clipboard")
+                                    }
+                                },
+                                onEditMessage = { exactMessageText ->
+                                    populateComposerDraft(exactMessageText)
+                                },
+                                onSelectMessage = {
+                                    activeUserMenuMessageId = null
+                                    isMessageSelectionMode = true
+                                    selectedMessageIds = selectedMessageIds + msg.id
+                                },
+                                onToggleSelection = {
+                                    val next = if (msg.id in selectedMessageIds) {
+                                        selectedMessageIds - msg.id
+                                    } else {
+                                        selectedMessageIds + msg.id
+                                    }
+                                    selectedMessageIds = next
+                                    if (next.isEmpty()) {
+                                        isMessageSelectionMode = false
+                                    }
+                                }
                             )
                         } else if (msg.role == "assistant") {
                             val effectiveMessage = if (localFeedbackOverrides.containsKey(msg.id)) {
@@ -4467,7 +4719,7 @@ fun DexCalcAgentScreen(
                             }
                             val shouldAnimateReply = msg.id in state.newlyCompletedAssistantMessageIds
                             val handleRevealTick: () -> Unit = {
-                                if (isNearBottom) {
+                                if (isNearBottom && !isRunActive) {
                                     uiScope.launch {
                                         runCatching {
                                             val total = listState.layoutInfo.totalItemsCount
@@ -4535,15 +4787,22 @@ fun DexCalcAgentScreen(
                                         revealKeyPrefix = msg.id
                                     )
                                 } else if (msg.content.isNotBlank()) {
-                                    AgentParagraphBlock(
-                                        text = msg.content,
-                                        tone = "normal",
-                                        blockId = msg.id,
-                                        animateReveal = shouldAnimateReply,
-                                        onRevealTick = handleRevealTick,
-                                        animationsDisabledOverride = animationsDisabledOverride,
-                                        revealKeyPrefix = msg.id
-                                    )
+                                    AgentSelectableResponseContainer(
+                                        messageId = msg.id,
+                                        fallbackFullText = msg.content,
+                                        onAskDexAgent = handleAskDexWithSelection,
+                                        onCopiedFeedback = showClipboardFeedback
+                                    ) {
+                                        AgentParagraphBlock(
+                                            text = msg.content,
+                                            tone = "normal",
+                                            blockId = msg.id,
+                                            animateReveal = shouldAnimateReply,
+                                            onRevealTick = handleRevealTick,
+                                            animationsDisabledOverride = animationsDisabledOverride,
+                                            revealKeyPrefix = msg.id
+                                        )
+                                    }
                                 }
 
                                 // Response actions beneath every completed assistant reply (hidden while running/regenerating).
@@ -4568,6 +4827,7 @@ fun DexCalcAgentScreen(
                                         showRetryButton = canShowRetryForMessage,
                                         onCopy = { replyText ->
                                             copyReplyTextToClipboard(context, replyText)
+                                            showClipboardFeedback("Copied to clipboard")
                                         },
                                         onShare = { replyText ->
                                             if (replyText.isNotBlank()) {
@@ -4634,19 +4894,32 @@ fun DexCalcAgentScreen(
                     // Live activity line while an agent run is actively executing (guarded against duplicate rendering)
                     if (isRunActive && state.status != AgentRunStatus.AWAITING_APPROVAL) {
                         item(key = "live_thinking_row") {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("agent_live_thinking_container"),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 AgentProgressTimeline(
                                     events = state.events,
                                     status = state.status,
                                     streamingAssistantText = state.streamingAssistantText,
-                                    onCancelRun = onCancelRun
+                                    onCancelRun = onCancelRun,
+                                    animationsDisabledOverride = animationsDisabledOverride
                                 )
                                 if (state.streamingAssistantText.isNotBlank() && !hasActiveRunAssistantInMessages) {
-                                    AgentParagraphBlock(
-                                        text = state.streamingAssistantText,
-                                        tone = "normal",
-                                        blockId = "streaming_delta"
-                                    )
+                                    AgentSelectableResponseContainer(
+                                        messageId = "streaming_delta",
+                                        fallbackFullText = state.streamingAssistantText,
+                                        onAskDexAgent = handleAskDexWithSelection,
+                                        onCopiedFeedback = showClipboardFeedback
+                                    ) {
+                                        AgentParagraphBlock(
+                                            text = state.streamingAssistantText,
+                                            tone = "normal",
+                                            blockId = "streaming_delta"
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -4727,42 +5000,67 @@ fun DexCalcAgentScreen(
                 }
             }
 
-                    // Fixed Top Bar Overlay (Back on left; History + New Chat on right)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.TopCenter)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        AgentColors.Background,
-                                        AgentColors.Background.copy(alpha = 0.7f),
-                                        Color.Transparent
+                    // Fixed Top Bar Overlay (or Message Selection Top Bar when in selection mode)
+                    val visibleUserMessages = remember(state.messages) {
+                        state.messages.filter { it.role == "user" && it.isVisibleInChat }
+                    }
+                    if (isMessageSelectionMode) {
+                        AgentMessageSelectionTopBar(
+                            selectedCount = selectedMessageIds.size,
+                            totalCount = visibleUserMessages.size,
+                            onCopySelected = {
+                                val combined = visibleUserMessages
+                                    .filter { it.id in selectedMessageIds }
+                                    .joinToString("\n\n") { it.content.trim() }
+                                if (combined.isNotBlank()) {
+                                    copyPlainTextToDeviceClipboard(context, "Selected messages", combined)
+                                    showClipboardFeedback("Copied ${selectedMessageIds.size} message${if (selectedMessageIds.size == 1) "" else "s"}")
+                                }
+                                isMessageSelectionMode = false
+                                selectedMessageIds = emptySet()
+                            },
+                            onShareSelected = {
+                                val combined = visibleUserMessages
+                                    .filter { it.id in selectedMessageIds }
+                                    .joinToString("\n\n") { it.content.trim() }
+                                if (combined.isNotBlank()) {
+                                    runCatching {
+                                        context.startActivity(buildReplyShareIntent(combined))
+                                    }
+                                }
+                                isMessageSelectionMode = false
+                                selectedMessageIds = emptySet()
+                            },
+                            onSelectAllToggle = {
+                                val allIds = visibleUserMessages.map { it.id }.toSet()
+                                selectedMessageIds = if (selectedMessageIds.size >= allIds.size) {
+                                    emptySet()
+                                } else {
+                                    allIds
+                                }
+                            },
+                            onExitSelectionMode = {
+                                isMessageSelectionMode = false
+                                selectedMessageIds = emptySet()
+                            },
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.TopCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            AgentColors.Background,
+                                            AgentColors.Background.copy(alpha = 0.7f),
+                                            Color.Transparent
+                                        )
                                     )
                                 )
-                            )
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(AgentColors.Surface1)
-                                .testTag("agent_close_button")
-                                .clickable(onClick = onBackClick),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AgentStrokeGlyph(
-                                type = AgentGlyphType.BACK,
-                                modifier = Modifier.size(20.dp),
-                                color = AgentColors.Text
-                            )
-                        }
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -4770,64 +5068,122 @@ fun DexCalcAgentScreen(
                                     .size(48.dp)
                                     .clip(CircleShape)
                                     .background(AgentColors.Surface1)
-                                    .semantics { contentDescription = "Chat history" }
-                                    .testTag("agent_history_button")
-                                    .clickable {
-                                        showAttachMenu = false
-                                        showHistoryPage = true
-                                    },
+                                    .testTag("agent_close_button")
+                                    .clickable(onClick = onBackClick),
                                 contentAlignment = Alignment.Center
                             ) {
                                 AgentStrokeGlyph(
-                                    type = AgentGlyphType.HISTORY,
-                                    modifier = Modifier.size(21.dp),
-                                    color = AgentColors.Text,
-                                    strokeWidthDp = 1.85.dp
+                                    type = AgentGlyphType.BACK,
+                                    modifier = Modifier.size(20.dp),
+                                    color = AgentColors.Text
                                 )
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(AgentColors.Surface1)
-                                    .semantics { contentDescription = "New chat" }
-                                    .testTag("agent_new_chat_button")
-                                    .clickable {
-                                        showAttachMenu = false
-                                        if (voiceController.uiState.isListening) {
-                                            voiceController.cancelRecording()
-                                        }
-                                        if (isRunActive) {
-                                            showDiscardActiveRunDialog = true
-                                        } else {
-                                            promptFieldValue = TextFieldValue("")
-                                            voiceController.onManualDraftEdited("")
-                                            onUpdateDraftPrompt?.invoke("")
-                                            localAttachments = emptyList()
-                                            onStartNewConversation()
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AgentStrokeGlyph(
-                                    type = AgentGlyphType.NEW_CHAT,
-                                    modifier = Modifier.size(21.dp),
-                                    color = AgentColors.Text,
-                                    strokeWidthDp = 1.85.dp
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(AgentColors.Surface1)
+                                        .semantics { contentDescription = "Chat history" }
+                                        .testTag("agent_history_button")
+                                        .clickable {
+                                            showAttachMenu = false
+                                            showHistoryPage = true
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AgentStrokeGlyph(
+                                        type = AgentGlyphType.HISTORY,
+                                        modifier = Modifier.size(21.dp),
+                                        color = AgentColors.Text,
+                                        strokeWidthDp = 1.85.dp
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(AgentColors.Surface1)
+                                        .semantics { contentDescription = "New chat" }
+                                        .testTag("agent_new_chat_button")
+                                        .clickable {
+                                            showAttachMenu = false
+                                            if (voiceController.uiState.isListening) {
+                                                voiceController.cancelRecording()
+                                            }
+                                            if (isRunActive) {
+                                                showDiscardActiveRunDialog = true
+                                            } else {
+                                                promptFieldValue = TextFieldValue("")
+                                                voiceController.onManualDraftEdited("")
+                                                onUpdateDraftPrompt?.invoke("")
+                                                localAttachments = emptyList()
+                                                onStartNewConversation()
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AgentStrokeGlyph(
+                                        type = AgentGlyphType.NEW_CHAT,
+                                        modifier = Modifier.size(21.dp),
+                                        color = AgentColors.Text,
+                                        strokeWidthDp = 1.85.dp
+                                    )
+                                }
                             }
                         }
                     }
 
-                    // Floating Jump-to-Latest circular button (lower-right above composer & IME)
+                    // Visual Clipboard Confirmation Pill
+                    AnimatedVisibility(
+                        visible = !clipboardFeedbackToastText.isNullOrBlank(),
+                        enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.92f, animationSpec = tween(140)),
+                        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f, animationSpec = tween(120)),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 66.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(AgentColors.Surface2)
+                                .border(1.dp, AgentColors.Surface3, RoundedCornerShape(20.dp))
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                                .testTag("agent_clipboard_toast"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = AgentColors.Positive,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = clipboardFeedbackToastText.orEmpty(),
+                                fontFamily = AgentInterFontFamily,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AgentColors.Text
+                            )
+                        }
+                    }
+
+                    // Floating Jump-to-Latest circular button (horizontally centered above composer & IME)
+                    // Shares the exact same button component and click handler for both idle downward arrow
+                    // and active AI generation 3-green-dot indicator.
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = showJumpToLatest,
+                        visible = showJumpToLatest || (isRunActive && !isEmptyState),
                         enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.88f, animationSpec = tween(160)),
                         exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.88f, animationSpec = tween(130)),
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 18.dp, bottom = composerOverlayHeightDp + 10.dp)
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = composerOverlayHeightDp + 10.dp)
                     ) {
                         Box(
                             modifier = Modifier
@@ -4836,7 +5192,11 @@ fun DexCalcAgentScreen(
                                 .background(AgentColors.Surface2.copy(alpha = 0.90f))
                                 .border(1.dp, AgentColors.Surface3.copy(alpha = 0.95f), CircleShape)
                                 .semantics {
-                                    contentDescription = "Jump to latest message"
+                                    contentDescription = if (isRunActive) {
+                                        "AI generating response — jump to latest message"
+                                    } else {
+                                        "Jump to latest message"
+                                    }
                                 }
                                 .testTag("agent_jump_to_latest_button")
                                 .clickable {
@@ -4854,12 +5214,19 @@ fun DexCalcAgentScreen(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            AgentStrokeGlyph(
-                                type = AgentGlyphType.ARROW_DOWN,
-                                modifier = Modifier.size(20.dp),
-                                color = AgentColors.Text,
-                                strokeWidthDp = 2.1.dp
-                            )
+                            if (isRunActive) {
+                                AgentGeneratingThreeDotsIndicator(
+                                    dotColor = AgentColors.Positive,
+                                    animationsDisabledOverride = animationsDisabledOverride
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowDownward,
+                                    contentDescription = null,
+                                    tint = AgentColors.Text,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
 
@@ -4889,34 +5256,50 @@ fun DexCalcAgentScreen(
                             )
                             .padding(top = 18.dp)
                     ) {
-                        AgentInlineComposer(
-                            promptFieldValue = promptFieldValue,
-                            onPromptFieldValueChange = { newValue ->
-                                isSubmissionLocked = false
-                                promptFieldValue = newValue
-                                voiceController.onManualDraftEdited(newValue.text)
-                                onUpdateDraftPrompt?.invoke(newValue.text)
-                            },
-                            voiceState = voiceState,
-                            selectedAttachments = selectedAttachments,
-                            isRunActive = isRunActive,
-                            isSendingInFlight = isSubmissionLocked,
-                            composerFocusRequester = composerFocusRequester,
-                            onToggleAttachMenu = { showAttachMenu = !showAttachMenu },
-                            onRemoveAttachment = removeAttachmentFromDraft,
-                            onRetryAttachmentUpload = onRetryDraftAttachmentUpload,
-                            onStartVoiceRecording = startInlineVoiceRecording,
-                            onStopVoiceRecording = stopInlineVoiceRecording,
-                            onCancelVoiceRecording = cancelInlineVoiceRecording,
-                            onSendClick = submitCurrentInput,
-                            onCancelActiveRun = onCancelRun,
-                            onDismissVoiceError = { voiceController.dismissError() },
-                            onPreviewAttachment = handlePreviewAttachment,
-                            onResolveFreshUpload = onResolveFreshLibraryUpload,
-                            modifier = Modifier
-                                .padding(horizontal = 14.dp)
-                                .padding(top = 4.dp, bottom = 8.dp)
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            AnimatedVisibility(
+                                visible = !askDexContextExcerpt.isNullOrBlank(),
+                                enter = fadeIn(tween(140)) + expandVertically(tween(140)),
+                                exit = fadeOut(tween(100)) + shrinkVertically(tween(100)),
+                                modifier = Modifier.padding(horizontal = 14.dp)
+                            ) {
+                                AgentComposerAskDexContextChip(
+                                    excerpt = askDexContextExcerpt.orEmpty(),
+                                    onDismiss = { askDexContextExcerpt = null }
+                                )
+                            }
+
+                            AgentInlineComposer(
+                                promptFieldValue = promptFieldValue,
+                                onPromptFieldValueChange = { newValue ->
+                                    isSubmissionLocked = false
+                                    promptFieldValue = newValue
+                                    voiceController.onManualDraftEdited(newValue.text)
+                                    onUpdateDraftPrompt?.invoke(newValue.text)
+                                },
+                                voiceState = voiceState,
+                                selectedAttachments = selectedAttachments,
+                                isRunActive = isRunActive,
+                                isSendingInFlight = isSubmissionLocked,
+                                composerFocusRequester = composerFocusRequester,
+                                onToggleAttachMenu = { showAttachMenu = !showAttachMenu },
+                                onRemoveAttachment = removeAttachmentFromDraft,
+                                onRetryAttachmentUpload = onRetryDraftAttachmentUpload,
+                                onStartVoiceRecording = startInlineVoiceRecording,
+                                onStopVoiceRecording = stopInlineVoiceRecording,
+                                onCancelVoiceRecording = cancelInlineVoiceRecording,
+                                onSendClick = submitCurrentInput,
+                                onCancelActiveRun = onCancelRun,
+                                onDismissVoiceError = { voiceController.dismissError() },
+                                onPreviewAttachment = handlePreviewAttachment,
+                                onResolveFreshUpload = onResolveFreshLibraryUpload,
+                                modifier = Modifier
+                                    .padding(horizontal = 14.dp)
+                                    .padding(top = 4.dp, bottom = 8.dp)
+                            )
+                        }
                     }
             }
 

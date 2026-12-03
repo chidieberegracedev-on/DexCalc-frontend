@@ -332,7 +332,7 @@ class AgentPartCRichProseDocRefAndSyncTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("agent_block_copy_email_1").assertIsDisplayed()
-        composeTestRule.onNodeWithText("EMAIL DRAFT").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Email draft").assertIsDisplayed()
         composeTestRule.onNodeWithText("Thank you for sending the Q3 invoice", substring = true).assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("agent_copy_summary_button").performClick()

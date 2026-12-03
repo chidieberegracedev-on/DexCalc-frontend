@@ -42,6 +42,7 @@ object NavRoutes {
     const val SAVED_CALCULATION_DETAIL = "saved_calculation_detail/{calculationId}"
     const val LEARN = "learn"
     const val SETTINGS = "settings"
+    const val ACCOUNT = "account"
     const val WIDGET_MANAGER = "widget_manager"
 
     // Phase 1 Calculators

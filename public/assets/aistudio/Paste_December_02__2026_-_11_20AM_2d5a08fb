@@ -1,0 +1,759 @@
+diff --git a/app/src/main/java/com/example/agent/ui/AgentCopyableSurface.kt b/app/src/main/java/com/example/agent/ui/AgentCopyableSurface.kt
+new file mode 100644
+index 0000000..5373231
+--- /dev/null
++++ b/app/src/main/java/com/example/agent/ui/AgentCopyableSurface.kt
+@@ -0,0 +1,253 @@
++package com.example.agent.ui
++
++import android.content.ClipData
++import android.content.ClipboardManager
++import android.content.Context
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBarsPadding
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.foundation.horizontalScroll
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.Dialog
++import androidx.compose.ui.window.DialogProperties
++import kotlinx.coroutines.delay
++
++// ============================================================================
++// Shared surface for `code` and `copy_card`: a quiet rounded block with a label on the left,
++// a copy icon and an expand icon on the right, and sideways scrolling content with a soft fade.
++// The label is whatever the AI sets (Bash, JSON, Email, Schema, Markdown...).
++// ============================================================================
++
++@Composable
++internal fun AgentCopyableSurface(
++    rootTag: String,
++    headerTag: String,
++    copyTag: String,
++    label: String,
++    copyText: String,
++    clipboardLabel: String,
++    modifier: Modifier = Modifier,
++    content: @Composable (expanded: Boolean) -> Unit
++) {
++    val context = LocalContext.current
++    var copied by remember(copyText) { mutableStateOf(false) }
++    var expanded by remember(copyText) { mutableStateOf(false) }
++    LaunchedEffect(copied) {
++        if (copied) {
++            delay(1600)
++            copied = false
++        }
++    }
++    val doCopy = {
++        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
++        if (clipboard != null) {
++            clipboard.setPrimaryClip(ClipData.newPlainText(clipboardLabel, copyText))
++            copied = true
++        }
++    }
++
++    Column(
++        modifier = modifier
++            .fillMaxWidth()
++            .clip(RoundedCornerShape(20.dp))
++            .background(AgentColors.Surface1)
++            .testTag(rootTag)
++    ) {
++        SurfaceHeader(
++            label = label,
++            copied = copied,
++            headerTag = headerTag,
++            copyTag = copyTag,
++            expandTag = "${rootTag}_expand",
++            onCopy = doCopy,
++            onExpand = { expanded = true }
++        )
++        Box(
++            modifier = Modifier
++                .fillMaxWidth()
++                .padding(start = 18.dp, end = 18.dp, bottom = 18.dp)
++        ) {
++            content(false)
++        }
++    }
++
++    if (expanded) {
++        Dialog(
++            onDismissRequest = { expanded = false },
++            properties = DialogProperties(usePlatformDefaultWidth = false)
++        ) {
++            Column(
++                modifier = Modifier
++                    .fillMaxSize()
++                    .background(AgentColors.Surface1)
++                    .statusBarsPadding()
++                    .testTag("${rootTag}_expanded")
++            ) {
++                SurfaceHeader(
++                    label = label,
++                    copied = copied,
++                    headerTag = "${headerTag}_expanded",
++                    copyTag = "${copyTag}_expanded",
++                    expandTag = "${rootTag}_close",
++                    onCopy = doCopy,
++                    onExpand = { expanded = false },
++                    closeInsteadOfExpand = true
++                )
++                Box(
++                    modifier = Modifier
++                        .fillMaxSize()
++                        .verticalScroll(rememberScrollState())
++                        .padding(start = 18.dp, end = 18.dp, bottom = 32.dp)
++                ) {
++                    content(true)
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun SurfaceHeader(
++    label: String,
++    copied: Boolean,
++    headerTag: String,
++    copyTag: String,
++    expandTag: String,
++    onCopy: () -> Unit,
++    onExpand: () -> Unit,
++    closeInsteadOfExpand: Boolean = false
++) {
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .padding(start = 18.dp, end = 8.dp, top = 6.dp),
++        horizontalArrangement = Arrangement.SpaceBetween,
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        Text(
++            text = label,
++            fontFamily = AgentInterFontFamily,
++            fontSize = 14.sp,
++            fontWeight = FontWeight.Medium,
++            color = AgentColors.Muted,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++            modifier = Modifier
++                .weight(1f)
++                .padding(end = 8.dp)
++                .testTag(headerTag)
++        )
++        IconTap(
++            tag = copyTag,
++            description = "Copy $label",
++            onClick = onCopy
++        ) {
++            AgentStrokeGlyph(
++                type = if (copied) AgentGlyphType.CHECK else AgentGlyphType.COPY,
++                modifier = Modifier.size(19.dp),
++                color = if (copied) AgentColors.Positive else AgentColors.Text
++            )
++        }
++        IconTap(
++            tag = expandTag,
++            description = if (closeInsteadOfExpand) "Close" else "Expand $label",
++            onClick = onExpand
++        ) {
++            if (closeInsteadOfExpand) AgentCloseGlyph(Modifier.size(18.dp), AgentColors.Text)
++            else AgentExpandGlyph(Modifier.size(18.dp), AgentColors.Text)
++        }
++    }
++}
++
++@Composable
++private fun IconTap(
++    tag: String,
++    description: String,
++    onClick: () -> Unit,
++    content: @Composable () -> Unit
++) {
++    Box(
++        modifier = Modifier
++            .size(44.dp)
++            .clip(CircleShape)
++            .clickable(onClick = onClick)
++            .testTag(tag)
++            .semantics { contentDescription = description },
++        contentAlignment = Alignment.Center
++    ) { content() }
++}
++
++/** Two diagonal arrows pointing outwards. */
++@Composable
++internal fun AgentExpandGlyph(modifier: Modifier = Modifier, color: Color = AgentColors.Text) {
++    Canvas(modifier = modifier) {
++        val s = 1.7.dp.toPx()
++        val w = size.width
++        val h = size.height
++        // top right corner
++        drawLine(color, Offset(w * 0.58f, h * 0.08f), Offset(w * 0.92f, h * 0.08f), s, StrokeCap.Round)
++        drawLine(color, Offset(w * 0.92f, h * 0.08f), Offset(w * 0.92f, h * 0.42f), s, StrokeCap.Round)
++        drawLine(color, Offset(w * 0.92f, h * 0.08f), Offset(w * 0.56f, h * 0.44f), s, StrokeCap.Round)
++        // bottom left corner
++        drawLine(color, Offset(w * 0.42f, h * 0.92f), Offset(w * 0.08f, h * 0.92f), s, StrokeCap.Round)
++        drawLine(color, Offset(w * 0.08f, h * 0.92f), Offset(w * 0.08f, h * 0.58f), s, StrokeCap.Round)
++        drawLine(color, Offset(w * 0.08f, h * 0.92f), Offset(w * 0.44f, h * 0.56f), s, StrokeCap.Round)
++    }
++}
++
++@Composable
++internal fun AgentCloseGlyph(modifier: Modifier = Modifier, color: Color = AgentColors.Text) {
++    Canvas(modifier = modifier) {
++        val s = 1.9.dp.toPx()
++        drawLine(color, Offset(size.width * 0.12f, size.height * 0.12f), Offset(size.width * 0.88f, size.height * 0.88f), s, StrokeCap.Round)
++        drawLine(color, Offset(size.width * 0.88f, size.height * 0.12f), Offset(size.width * 0.12f, size.height * 0.88f), s, StrokeCap.Round)
++    }
++}
++
++/** Single line sideways scroller with a soft fade on the side that has more content. */
++@Composable
++internal fun AgentSidewaysScroll(
++    modifier: Modifier = Modifier,
++    content: @Composable () -> Unit
++) {
++    val scroll = rememberScrollState()
++    Box(
++        modifier = modifier
++            .fillMaxWidth()
++            .horizontalEdgeFade(scroll)
++            .horizontalScroll(scroll)
++    ) { content() }
++}
+diff --git a/app/src/main/java/com/example/agent/ui/AgentRichProseAndCodeUi.kt b/app/src/main/java/com/example/agent/ui/AgentRichProseAndCodeUi.kt
+index 2b7929f..d935b78 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentRichProseAndCodeUi.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentRichProseAndCodeUi.kt
+@@ -24,6 +24,7 @@ import androidx.compose.runtime.*
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.input.pointer.pointerInput
+ import androidx.compose.ui.platform.LocalContext
+@@ -871,7 +872,8 @@ fun AgentRichMarkdownProse(
+                 }
+ 
+                 is AgentMarkdownElement.ListItem -> {
+-                    val indentDp = (element.indentLevel * 20).dp
++                    // Lists sit slightly in from the text edge, with nested levels stepping in further.
++                    val indentDp = (8 + element.indentLevel * 22).dp
+                     val parsedMain = remember(element.text, boldColor, codeBgColor, codeTextColor, linkColor) {
+                         parseRichInlineMarkdown(
+                             text = element.text,
+@@ -889,14 +891,14 @@ fun AgentRichMarkdownProse(
+                         horizontalArrangement = Arrangement.spacedBy(10.dp),
+                         verticalAlignment = Alignment.Top
+                     ) {
+-                        val markerWidth = if (element.ordered) 26.dp else 14.dp
++                        val markerWidth = if (element.ordered) 28.dp else 16.dp
+                         Text(
+                             text = element.marker,
+                             fontFamily = AgentInterFontFamily,
+                             fontSize = if (element.ordered) 16.sp else 17.sp,
+                             lineHeight = bodyLineHeight,
+                             fontWeight = if (element.ordered) FontWeight.Medium else FontWeight.Normal,
+-                            color = AgentColors.Text,
++                            color = if (element.ordered) AgentColors.Text else AgentColors.Muted,
+                             modifier = Modifier.widthIn(min = markerWidth)
+                         )
+                         Column(
+@@ -931,12 +933,23 @@ fun AgentRichMarkdownProse(
+                 }
+ 
+                 AgentMarkdownElement.HorizontalRule -> {
++                    // Section divider: a hairline that starts at the left edge and fades out
++                    // before it reaches the right edge.
+                     Box(
+                         modifier = Modifier
+                             .fillMaxWidth()
+-                            .padding(vertical = 4.dp)
++                            .padding(vertical = 14.dp)
+                             .height(1.dp)
+-                            .background(AgentColors.Surface2)
++                            .background(
++                                Brush.horizontalGradient(
++                                    colors = listOf(
++                                        AgentColors.BorderStrong.copy(alpha = 0.9f),
++                                        AgentColors.BorderStrong.copy(alpha = 0.45f),
++                                        Color.Transparent
++                                    )
++                                )
++                            )
++                            .testTag("agent_markdown_divider")
+                     )
+                 }
+             }
+@@ -959,105 +972,46 @@ fun AgentPartCCopyCard(
+     title: String?,
+     copy: AgentCopyCardData
+ ) {
+-    val context = LocalContext.current
+-    var isCopied by remember(blockId, copy.text) { mutableStateOf(false) }
+-
+-    val isDark = AgentColors.IsDark
+-    val cardBackground = if (isDark) Color(0xFF1F1B17) else Color(0xFFFAF6F0)
+-    val cardBorder = if (isDark) Color(0xFF3A3127) else Color(0xFFE5DACB)
+-    val categoryAccent = if (isDark) Color(0xFFD6B588) else Color(0xFF8C6639)
+-    val copyBtnBg = if (isDark) Color(0xFF2D261F) else Color(0xFFEFE7DB)
+-    val shape = RoundedCornerShape(24.dp)
+-
+-    val categoryLabel = copy.effectiveCategoryLabel
++    val rawLabel = (copy.kind?.trim()?.takeIf { it.isNotBlank() }
++        ?: copy.label.trim().takeIf { it.isNotBlank() && !it.equals("Copy", ignoreCase = true) }
++        ?: "Text").replace('_', ' ')
++    // The AI chooses the identifier (Email, JSON, Bash, Document, MD, Schema...).
++    val label = (if (rawLabel == rawLabel.uppercase(Locale.US) && rawLabel.length > 4)
++        rawLabel.lowercase(Locale.US) else rawLabel).replaceFirstChar { it.uppercase(Locale.US) }
+     val displayTitle = title?.trim()?.takeIf {
+-        it.isNotBlank() && !it.equals(categoryLabel, ignoreCase = true)
++        it.isNotBlank() && !it.equals(label, ignoreCase = true) && !it.equals(rawLabel, ignoreCase = true)
+     }
+-
+-    Column(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .clip(shape)
+-            .background(cardBackground)
+-            .border(1.dp, cardBorder, shape)
+-            .padding(18.dp)
+-            .testTag("agent_block_copy_$blockId"),
+-        verticalArrangement = Arrangement.spacedBy(12.dp)
+-    ) {
+-        Row(
+-            modifier = Modifier.fillMaxWidth(),
+-            horizontalArrangement = Arrangement.SpaceBetween,
+-            verticalAlignment = Alignment.CenterVertically
+-        ) {
+-            Column(
+-                modifier = Modifier.weight(1f),
+-                verticalArrangement = Arrangement.spacedBy(2.dp)
+-            ) {
++    val format = copy.effectiveFormat
++
++    AgentCopyableSurface(
++        rootTag = "agent_block_copy_$blockId",
++        headerTag = "agent_copy_card_label_$blockId",
++        copyTag = "agent_copy_summary_button",
++        label = label,
++        copyText = copy.text,
++        clipboardLabel = label
++    ) { _ ->
++        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++            if (!displayTitle.isNullOrBlank()) {
+                 Text(
+-                    text = categoryLabel,
++                    text = displayTitle,
+                     fontFamily = AgentInterFontFamily,
+-                    fontSize = 11.sp,
++                    fontSize = 15.sp,
+                     fontWeight = FontWeight.SemiBold,
+-                    letterSpacing = 0.9.sp,
+-                    color = categoryAccent,
+-                    modifier = Modifier.testTag("agent_copy_card_label_$blockId")
++                    color = AgentColors.Text
+                 )
+-                if (!displayTitle.isNullOrBlank()) {
+-                    Text(
+-                        text = displayTitle,
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 14.sp,
+-                        fontWeight = FontWeight.Medium,
+-                        color = AgentColors.Text,
+-                        maxLines = 1,
+-                        overflow = TextOverflow.Ellipsis
+-                    )
+-                }
+-                if (!copy.message.isNullOrBlank()) {
+-                    Text(
+-                        text = copy.message,
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 12.sp,
+-                        color = AgentColors.Muted
+-                    )
+-                }
+             }
+-
+-            Row(
+-                modifier = Modifier
+-                    .defaultMinSize(minWidth = 48.dp, minHeight = 36.dp)
+-                    .clip(RoundedCornerShape(18.dp))
+-                    .background(copyBtnBg)
+-                    .testTag("agent_copy_summary_button")
+-                    .clickable(role = Role.Button) {
+-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+-                        clipboard?.setPrimaryClip(ClipData.newPlainText(categoryLabel, copy.text))
+-                        isCopied = true
+-                    }
+-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+-                    .semantics { contentDescription = "Copy $categoryLabel text" },
+-                verticalAlignment = Alignment.CenterVertically,
+-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+-            ) {
+-                AgentStrokeGlyph(
+-                    type = if (isCopied) AgentGlyphType.CHECK else AgentGlyphType.COPY,
+-                    modifier = Modifier.size(14.dp),
+-                    color = if (isCopied) AgentColors.Positive else AgentColors.Text
+-                )
++            if (!copy.message.isNullOrBlank()) {
+                 Text(
+-                    text = if (isCopied) "Copied" else "Copy",
++                    text = copy.message,
+                     fontFamily = AgentInterFontFamily,
+                     fontSize = 12.sp,
+-                    fontWeight = FontWeight.SemiBold,
+-                    color = if (isCopied) AgentColors.Positive else AgentColors.Text
++                    color = AgentColors.Muted
+                 )
+             }
+-        }
+-
+-        SelectionContainer {
+-            when (copy.effectiveFormat) {
+-                "markdown" -> {
+-                    AgentRichMarkdownProse(
++            SelectionContainer {
++                when (format) {
++                    "markdown" -> AgentRichMarkdownProse(
+                         text = copy.text,
+                         tone = "normal",
+                         blockId = "${blockId}_copy_md",
+@@ -1066,35 +1020,24 @@ fun AgentPartCCopyCard(
+                         bodyLineHeight = 25.sp,
+                         modifier = Modifier.testTag("agent_copy_card_body_$blockId")
+                     )
+-                }
+-
+-                "csv", "code" -> {
+-                    Box(
+-                        modifier = Modifier
+-                            .fillMaxWidth()
+-                            .horizontalScroll(rememberScrollState())
+-                            .testTag("agent_copy_card_body_$blockId")
+-                    ) {
++                    "csv", "code" -> AgentSidewaysScroll {
+                         Text(
+                             text = copy.text,
+                             fontFamily = FontFamily.Monospace,
+                             fontSize = 13.5.sp,
+-                            lineHeight = 20.sp,
+-                            color = AgentColors.Text
++                            lineHeight = 21.sp,
++                            softWrap = false,
++                            color = AgentColors.Text,
++                            modifier = Modifier.testTag("agent_copy_card_body_$blockId")
+                         )
+                     }
+-                }
+-
+-                else -> {
+-                    Text(
++                    else -> Text(
+                         text = copy.text,
+                         fontFamily = AgentInterFontFamily,
+                         fontSize = 16.sp,
+                         lineHeight = 25.sp,
+                         color = AgentColors.Text,
+-                        modifier = Modifier
+-                            .fillMaxWidth()
+-                            .testTag("agent_copy_card_body_$blockId")
++                        modifier = Modifier.testTag("agent_copy_card_body_$blockId")
+                     )
+                 }
+             }
+@@ -1346,30 +1289,12 @@ fun AgentSyntaxCodeBlock(
+     blockId: String,
+     codeData: AgentCodeBlockData
+ ) {
+-    val context = LocalContext.current
+     val isDark = AgentColors.IsDark
+-    var copyFeedback by remember(blockId, codeData.content) { mutableStateOf<String?>(null) }
+-    val horizontalScroll = rememberScrollState()
+-
+-    val cardBg = if (isDark) Color(0xFF15171A) else Color(0xFFF6F7F9)
+-    val headerBg = if (isDark) Color(0xFF1E2025) else Color(0xFFECEFF4)
+-    val cardBorder = if (isDark) Color(0xFF2B2E36) else Color(0xFFE0E4EC)
+-    val shape = RoundedCornerShape(20.dp)
+-
+     val cleanLang = codeData.language.trim().ifBlank { "text" }
+-    val headerLabel = buildString {
+-        if (!codeData.fileName.isNullOrBlank()) {
+-            append(codeData.fileName)
+-            if (!cleanLang.equals("text", ignoreCase = true) && !contains(cleanLang, ignoreCase = true)) {
+-                append(" · ")
+-                append(cleanLang.lowercase(Locale.US))
+-            }
+-        } else if (!cleanLang.equals("text", ignoreCase = true)) {
+-            append(cleanLang.lowercase(Locale.US))
+-        } else {
+-            append(codeData.label.ifBlank { "code" })
+-        }
+-    }
++    // The label is set by the AI (Bash, JSON, Schema, Markdown...). Fall back to file name or language.
++    val headerLabel = codeData.label.trim().takeIf { it.isNotBlank() && !it.equals("code", ignoreCase = true) }
++        ?: codeData.fileName?.trim()?.takeIf { it.isNotBlank() }
++        ?: cleanLang.replaceFirstChar { it.uppercase(Locale.US) }
+ 
+     val highlightedCode = remember(codeData.content, cleanLang, isDark) {
+         highlightCodeSyntax(
+@@ -1379,90 +1304,27 @@ fun AgentSyntaxCodeBlock(
+         )
+     }
+ 
+-    Column(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .clip(shape)
+-            .background(cardBg)
+-            .border(1.dp, cardBorder, shape)
+-            .testTag("agent_block_code_$blockId")
+-    ) {
+-        Row(
+-            modifier = Modifier
+-                .fillMaxWidth()
+-                .background(headerBg)
+-                .padding(horizontal = 16.dp, vertical = 10.dp),
+-            horizontalArrangement = Arrangement.SpaceBetween,
+-            verticalAlignment = Alignment.CenterVertically
+-        ) {
+-            Text(
+-                text = headerLabel,
+-                fontFamily = AgentInterFontFamily,
+-                fontSize = 13.sp,
+-                fontWeight = FontWeight.Medium,
+-                color = AgentColors.Muted,
+-                maxLines = 1,
+-                overflow = TextOverflow.Ellipsis,
+-                modifier = Modifier
+-                    .weight(1f)
+-                    .testTag("agent_code_header_$blockId")
+-            )
+-
+-            Row(
+-                modifier = Modifier
+-                    .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
+-                    .clip(RoundedCornerShape(14.dp))
+-                    .background(if (isDark) Color(0xFF2B2E36) else Color(0xFFE1E5EE))
+-                    .testTag("agent_code_copy_button_$blockId")
+-                    .clickable(role = Role.Button) {
+-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+-                        if (clipboard != null) {
+-                            clipboard.setPrimaryClip(
+-                                ClipData.newPlainText(
+-                                    codeData.fileName ?: cleanLang,
+-                                    codeData.content
+-                                )
+-                            )
+-                            copyFeedback = "Copied"
+-                        } else {
+-                            copyFeedback = "Copy failed"
+-                        }
+-                    }
+-                    .padding(horizontal = 10.dp, vertical = 5.dp)
+-                    .semantics { contentDescription = "Copy $headerLabel code" },
+-                verticalAlignment = Alignment.CenterVertically,
+-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+-            ) {
+-                AgentStrokeGlyph(
+-                    type = if (copyFeedback == "Copied") AgentGlyphType.CHECK else AgentGlyphType.COPY,
+-                    modifier = Modifier.size(13.dp),
+-                    color = if (copyFeedback == "Copied") AgentColors.Positive else AgentColors.Text
+-                )
+-                Text(
+-                    text = copyFeedback ?: "Copy",
+-                    fontFamily = AgentInterFontFamily,
+-                    fontSize = 12.sp,
+-                    fontWeight = FontWeight.SemiBold,
+-                    color = if (copyFeedback == "Copied") AgentColors.Positive else AgentColors.Text
+-                )
+-            }
+-        }
+-
+-        Box(
+-            modifier = Modifier
+-                .fillMaxWidth()
+-                .horizontalScroll(horizontalScroll)
+-                .padding(horizontal = 16.dp, vertical = 14.dp)
+-                .testTag("agent_code_content_$blockId")
+-        ) {
++    AgentCopyableSurface(
++        rootTag = "agent_block_code_$blockId",
++        headerTag = "agent_code_header_$blockId",
++        copyTag = "agent_code_copy_button_$blockId",
++        label = headerLabel,
++        copyText = codeData.content,
++        clipboardLabel = codeData.fileName ?: cleanLang
++    ) { expanded ->
++        val codeText: @Composable () -> Unit = {
+             SelectionContainer {
+                 Text(
+                     text = highlightedCode,
+                     fontFamily = FontFamily.Monospace,
+                     fontSize = 13.5.sp,
+-                    lineHeight = 21.sp
++                    lineHeight = 21.sp,
++                    softWrap = false,
++                    modifier = Modifier.testTag("agent_code_content_$blockId")
+                 )
+             }
+         }
++        // Sideways scrolling in both the inline card and the expanded view; long lines never wrap.
++        AgentSidewaysScroll { codeText() }
+     }
+ }
+diff --git a/app/src/main/java/com/example/agent/ui/AgentTableUi.kt b/app/src/main/java/com/example/agent/ui/AgentTableUi.kt
+index 797d55d..ea67ee0 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentTableUi.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentTableUi.kt
+@@ -192,7 +192,7 @@ internal fun agentTableColumnWidths(headers: List<String>, rows: List<List<Strin
+         (longest * 7.4f + 28f).coerceIn(88f, 220f).dp
+     }
+ 
+-private fun Modifier.horizontalEdgeFade(scrollState: ScrollState, fade: Dp = 28.dp): Modifier =
++internal fun Modifier.horizontalEdgeFade(scrollState: ScrollState, fade: Dp = 28.dp): Modifier =
+     this
+         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+         .drawWithContent {
+diff --git a/app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt b/app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt
+index ecdb839..fa071f3 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentV2ChartAndDiagramRenderers.kt
+@@ -1486,7 +1486,7 @@ fun AgentV2DiagramBlock(
+         diagram.nodes.any { it.effectiveGroup != null || it.x != null || it.y != null } ||
+         diagram.expandable == true
+ 
+-    val useFlowStack = diagram.nodes.size <= 10 && diagram.groups.isEmpty()
++    val useFlowStack = diagram.nodes.size <= 40
+ 
+     val selectedNode = diagram.nodes.firstOrNull { it.id == selectedNodeId } ?: diagram.nodes.first()
+     val connectedIncoming = remember(selectedNode.id, diagram.edges, diagram.nodes) {
+@@ -1566,37 +1566,6 @@ fun AgentV2DiagramBlock(
+                 selectedNodeId = selectedNode.id,
+                 onSelectNode = { clickedId -> selectedNodeId = clickedId }
+             )
+-            Row(
+-                modifier = Modifier.fillMaxWidth(),
+-                horizontalArrangement = Arrangement.SpaceBetween,
+-                verticalAlignment = Alignment.CenterVertically
+-            ) {
+-                Text(
+-                    text = selectedNode.effectiveDescription ?: selectedNode.effectiveLabel,
+-                    fontFamily = AgentInterFontFamily,
+-                    fontSize = 12.sp,
+-                    color = AgentColors.Muted,
+-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+-                    maxLines = 2,
+-                    overflow = TextOverflow.Ellipsis
+-                )
+-                Box(
+-                    modifier = Modifier
+-                        .clip(RoundedCornerShape(999.dp))
+-                        .background(AgentColors.Surface2)
+-                        .testTag("agent_diagram_expand_button_$blockId")
+-                        .clickable { isExpandedSheetOpen = true }
+-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+-                ) {
+-                    Text(
+-                        text = "Expand",
+-                        fontFamily = AgentInterFontFamily,
+-                        fontSize = 12.sp,
+-                        fontWeight = FontWeight.SemiBold,
+-                        color = AgentColors.Text
+-                    )
+-                }
+-            }
+         } else if (isMultiLayerCanvas) {
+             // Inline Scaled Layered Canvas Preview (matches Screenshot_20261122-182340 & 182347)
+             DiagramInlineLayeredPreview(
+diff --git a/app/src/test/java/com/example/agent/AgentPartCRichProseDocRefAndSyncTest.kt b/app/src/test/java/com/example/agent/AgentPartCRichProseDocRefAndSyncTest.kt
+index b817a49..fe78f55 100644
+--- a/app/src/test/java/com/example/agent/AgentPartCRichProseDocRefAndSyncTest.kt
++++ b/app/src/test/java/com/example/agent/AgentPartCRichProseDocRefAndSyncTest.kt
+@@ -332,7 +332,7 @@ class AgentPartCRichProseDocRefAndSyncTest {
+         composeTestRule.waitForIdle()
+ 
+         composeTestRule.onNodeWithTag("agent_block_copy_email_1").assertIsDisplayed()
+-        composeTestRule.onNodeWithText("EMAIL DRAFT").assertIsDisplayed()
++        composeTestRule.onNodeWithText("Email draft").assertIsDisplayed()
+         composeTestRule.onNodeWithText("Thank you for sending the Q3 invoice", substring = true).assertIsDisplayed()
+ 
+         composeTestRule.onNodeWithTag("agent_copy_summary_button").performClick()
+diff --git a/app/src/test/java/com/example/agent/AgentRendererExpansionV2Test.kt b/app/src/test/java/com/example/agent/AgentRendererExpansionV2Test.kt
+index fd37dcf..829324b 100644
+--- a/app/src/test/java/com/example/agent/AgentRendererExpansionV2Test.kt
++++ b/app/src/test/java/com/example/agent/AgentRendererExpansionV2Test.kt
+@@ -249,7 +249,7 @@ class AgentRendererExpansionV2Test {
+     }
+ 
+     @Test
+-    fun diagramRenderer_expandsToInteractiveCanvasSheetAndSupportsNodeSelectionAndZoom() {
++    fun diagramRenderer_showsCleanFlowStackWithoutAnExpandedSheet() {
+         val diagram = AgentDiagramData(
+             title = "Canvas diagram · expands to a sheet",
+             nodes = listOf(
+@@ -283,24 +283,10 @@ class AgentRendererExpansionV2Test {
+             )
+         }
+ 
+-        // Inline overview card shows node count pill and Expand button
++        // The flow is drawn full size inline: boxes and arrows, no separate expanded canvas.
+         composeRule.onNodeWithTag("agent_block_diagram_arch_diag").assertExists()
+-        composeRule.onNodeWithText("6 nodes").assertExists()
+-        composeRule.onNodeWithTag("agent_diagram_expand_button_arch_diag").performClick()
+-
+-        // Expanded interactive canvas sheet appears
+-        composeRule.onNodeWithTag("agent_diagram_expanded_sheet_arch_diag").assertExists()
+-        composeRule.onNodeWithTag("agent_diagram_detail_panel_arch_diag").assertExists()
+-
+-        // Select "Block builder" node and verify connected detail updates
+-        composeRule.onNodeWithTag("agent_diagram_sheet_node_arch_diag_b1").performClick()
+-        composeRule.onNodeWithText("From: Web search · To: Charts", substring = true).assertExists()
+-
+-        // Zoom controls and layout orientation toggle work
+-        composeRule.onNodeWithTag("agent_diagram_zoom_in_arch_diag").performClick()
+-        composeRule.onNodeWithTag("agent_diagram_zoom_out_arch_diag").performClick()
+-        composeRule.onNodeWithTag("agent_diagram_zoom_fit_arch_diag").performClick()
+-        composeRule.onNodeWithTag("agent_diagram_layout_toggle_arch_diag").performClick()
++        composeRule.onNodeWithTag("agent_diagram_flow_arch_diag").assertExists()
++        composeRule.onNodeWithTag("agent_diagram_expand_button_arch_diag").assertDoesNotExist()
+     }
+ 
+     // ========================================================================

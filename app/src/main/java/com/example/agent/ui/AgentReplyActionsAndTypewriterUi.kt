@@ -11,24 +11,26 @@ import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -36,7 +38,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.agent.model.AgentMessage
@@ -395,11 +396,12 @@ fun AgentAssistantActionRow(
 
     Row(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxWidth(0.48f)
+            .widthIn(max = 176.dp)
             .padding(top = 2.dp)
-            .offset(x = (-8).dp)
+            .offset(x = (-4).dp)
             .testTag("agent_assistant_actions_${message.id}"),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 1. Copy
@@ -408,11 +410,11 @@ fun AgentAssistantActionRow(
             testTag = "agent_action_copy_${message.id}",
             onClick = { onCopy(replyText) }
         ) {
-            AgentStrokeGlyph(
-                type = AgentGlyphType.COPY,
-                modifier = Modifier.size(18.dp),
-                color = AgentColors.Muted,
-                strokeWidthDp = 1.8.dp
+            Icon(
+                imageVector = Icons.Rounded.ContentCopy,
+                contentDescription = null,
+                tint = AgentColors.Muted,
+                modifier = Modifier.size(17.dp)
             )
         }
 
@@ -422,22 +424,30 @@ fun AgentAssistantActionRow(
             testTag = "agent_action_share_${message.id}",
             onClick = { onShare(replyText) }
         ) {
-            AgentActionShareGlyph(
-                modifier = Modifier.size(18.dp),
-                color = AgentColors.Muted
+            Icon(
+                imageVector = Icons.Outlined.Share,
+                contentDescription = null,
+                tint = AgentColors.Muted,
+                modifier = Modifier.size(17.dp)
             )
         }
 
-        // 3. Read aloud (green while speaking)
+        // 3. Read aloud (green + filled while speaking)
         AssistantActionIconButton(
             contentDesc = if (isSpeaking) "Stop reading aloud" else "Read aloud",
             stateDesc = if (isSpeaking) "speaking" else "idle",
             testTag = "agent_action_read_aloud_${message.id}",
             onClick = { onToggleReadAloud(replyText) }
         ) {
-            AgentActionSpeakerGlyph(
-                modifier = Modifier.size(18.dp),
-                color = if (isSpeaking) AgentColors.Positive else AgentColors.Muted
+            Icon(
+                imageVector = if (isSpeaking) {
+                    Icons.AutoMirrored.Rounded.VolumeUp
+                } else {
+                    Icons.AutoMirrored.Outlined.VolumeUp
+                },
+                contentDescription = null,
+                tint = if (isSpeaking) AgentColors.Positive else AgentColors.Muted,
+                modifier = Modifier.size(18.dp)
             )
         }
 
@@ -449,11 +459,11 @@ fun AgentAssistantActionRow(
             testTag = "agent_action_good_${message.id}",
             onClick = onGoodResponse
         ) {
-            AgentActionThumbGlyph(
-                isDown = false,
-                filled = isGoodSelected,
-                modifier = Modifier.size(18.dp),
-                color = if (isGoodSelected) AgentColors.Positive else AgentColors.Muted
+            Icon(
+                imageVector = if (isGoodSelected) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                contentDescription = null,
+                tint = if (isGoodSelected) AgentColors.Positive else AgentColors.Muted,
+                modifier = Modifier.size(17.dp)
             )
         }
 
@@ -465,11 +475,11 @@ fun AgentAssistantActionRow(
             testTag = "agent_action_bad_${message.id}",
             onClick = onBadResponse
         ) {
-            AgentActionThumbGlyph(
-                isDown = true,
-                filled = isBadSelected,
-                modifier = Modifier.size(18.dp),
-                color = if (isBadSelected) AgentColors.Text else AgentColors.Muted
+            Icon(
+                imageVector = if (isBadSelected) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+                contentDescription = null,
+                tint = if (isBadSelected) AgentColors.Text else AgentColors.Muted,
+                modifier = Modifier.size(17.dp)
             )
         }
 
@@ -481,11 +491,11 @@ fun AgentAssistantActionRow(
                 testTag = "agent_action_retry_${message.id}",
                 onClick = onRetryMessage
             ) {
-                AgentStrokeGlyph(
-                    type = AgentGlyphType.REFRESH,
-                    modifier = Modifier.size(18.dp),
-                    color = AgentColors.Muted,
-                    strokeWidthDp = 1.8.dp
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    tint = AgentColors.Muted,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -503,7 +513,8 @@ private fun AssistantActionIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .width(28.dp)
+            .height(34.dp)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(testTag)
@@ -534,130 +545,5 @@ internal fun buildReplyShareIntent(text: String): Intent {
     }
     return Intent.createChooser(sendIntent, "Share reply").apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-}
-
-// ============================================================================
-// Crisp Canvas Vector Icons Matching Agent_Lab_v3.html Action Bar
-// ============================================================================
-
-@Composable
-private fun AgentActionShareGlyph(
-    modifier: Modifier = Modifier.size(18.dp),
-    color: Color = AgentColors.Muted,
-    strokeWidthDp: Dp = 1.8.dp
-) {
-    Canvas(modifier = modifier) {
-        val sw = strokeWidthDp.toPx()
-        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val w = size.width
-        val h = size.height
-        fun sx(v: Float) = w * (v / 24f)
-        fun sy(v: Float) = h * (v / 24f)
-
-        drawLine(color, Offset(sx(12f), sy(15f)), Offset(sx(12f), sy(4f)), strokeWidth = sw, cap = StrokeCap.Round)
-        val arrow = Path().apply {
-            moveTo(sx(8f), sy(8f))
-            lineTo(sx(12f), sy(4f))
-            lineTo(sx(16f), sy(8f))
-        }
-        drawPath(arrow, color, style = stroke)
-        val tray = Path().apply {
-            moveTo(sx(5f), sy(12f))
-            lineTo(sx(5f), sy(19f))
-            lineTo(sx(19f), sy(19f))
-            lineTo(sx(19f), sy(12f))
-        }
-        drawPath(tray, color, style = stroke)
-    }
-}
-
-@Composable
-private fun AgentActionSpeakerGlyph(
-    modifier: Modifier = Modifier.size(18.dp),
-    color: Color = AgentColors.Muted,
-    strokeWidthDp: Dp = 1.8.dp
-) {
-    Canvas(modifier = modifier) {
-        val sw = strokeWidthDp.toPx()
-        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val w = size.width
-        val h = size.height
-        fun sx(v: Float) = w * (v / 24f)
-        fun sy(v: Float) = h * (v / 24f)
-
-        val cone = Path().apply {
-            moveTo(sx(4f), sy(9f))
-            lineTo(sx(4f), sy(15f))
-            lineTo(sx(8f), sy(15f))
-            lineTo(sx(13f), sy(19f))
-            lineTo(sx(13f), sy(5f))
-            lineTo(sx(8f), sy(9f))
-            close()
-        }
-        drawPath(cone, color, style = stroke)
-
-        val wave1 = Path().apply {
-            moveTo(sx(16.2f), sy(9.2f))
-            quadraticTo(sx(18.2f), sy(12f), sx(16.2f), sy(14.8f))
-        }
-        drawPath(wave1, color, style = stroke)
-
-        val wave2 = Path().apply {
-            moveTo(sx(18.8f), sy(7f))
-            quadraticTo(sx(21.6f), sy(12f), sx(18.8f), sy(17f))
-        }
-        drawPath(wave2, color, style = stroke)
-    }
-}
-
-@Composable
-private fun AgentActionThumbGlyph(
-    isDown: Boolean,
-    filled: Boolean,
-    modifier: Modifier = Modifier.size(18.dp),
-    color: Color = AgentColors.Muted,
-    strokeWidthDp: Dp = 1.8.dp
-) {
-    Canvas(modifier = modifier) {
-        val sw = strokeWidthDp.toPx()
-        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val w = size.width
-        val h = size.height
-        fun sx(v: Float) = w * (v / 24f)
-        fun sy(v: Float) = h * (v / 24f)
-
-        withTransform({
-            if (isDown) {
-                rotate(degrees = 180f, pivot = Offset(w / 2f, h / 2f))
-            }
-        }) {
-            val cuff = Path().apply {
-                moveTo(sx(4f), sy(11f))
-                lineTo(sx(7f), sy(11f))
-                lineTo(sx(7f), sy(20f))
-                lineTo(sx(4f), sy(20f))
-                close()
-            }
-            val hand = Path().apply {
-                moveTo(sx(7f), sy(11f))
-                lineTo(sx(11f), sy(4f))
-                cubicTo(sx(12.5f), sy(4f), sx(13.5f), sy(5.2f), sx(13f), sy(6.7f))
-                lineTo(sx(12.5f), sy(9f))
-                lineTo(sx(19f), sy(9f))
-                cubicTo(sx(20.2f), sy(9f), sx(21.1f), sy(10.1f), sx(20.9f), sy(11.3f))
-                lineTo(sx(19.7f), sy(18.3f))
-                cubicTo(sx(19.5f), sy(19.3f), sx(18.7f), sy(20f), sx(17.7f), sy(20f))
-                lineTo(sx(7f), sy(20f))
-                close()
-            }
-            if (filled) {
-                drawPath(cuff, color)
-                drawPath(hand, color)
-            } else {
-                drawPath(cuff, color, style = stroke)
-                drawPath(hand, color, style = stroke)
-            }
-        }
     }
 }

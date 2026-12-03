@@ -1604,6 +1604,101 @@ class AgentApiClient(
         }
     }
 
+    // ========================================================================
+    // Account, Profile, Avatar & Memory API (/api/v1/agent/memory)
+    // ========================================================================
+
+    /**
+     * Executes a GET request against `/api/v1/agent/memory?mode=<mode>` and returns the raw JSON body string.
+     */
+    suspend fun getAgentMemoryRaw(
+        mode: String,
+        query: String? = null,
+        limit: Int? = null,
+        cursor: String? = null,
+        refresh: Boolean? = null
+    ): AgentApiResult<String> {
+        val rawResult = executeWithPolicy(isIdempotentGet = true) { headers ->
+            apiService.getAgentMemory(
+                mode = mode,
+                query = query?.trim()?.takeIf { it.isNotEmpty() },
+                limit = limit,
+                cursor = cursor?.trim()?.takeIf { it.isNotEmpty() },
+                refresh = refresh,
+                headers = headers
+            )
+        }
+        return when (rawResult) {
+            is AgentApiResult.Success -> {
+                val json = runCatching { rawResult.data.string() }.getOrDefault("{}")
+                AgentApiResult.Success(json, rawResult.wireDiagnostics)
+            }
+            is AgentApiResult.HttpError -> rawResult
+            is AgentApiResult.UnauthorizedSessionExpired -> rawResult
+            is AgentApiResult.NetworkError -> rawResult
+        }
+    }
+
+    /**
+     * Executes a POST request against `/api/v1/agent/memory` with a JSON payload string and returns the raw JSON response string.
+     */
+    suspend fun postAgentMemoryRaw(
+        jsonPayload: String
+    ): AgentApiResult<String> {
+        val body = jsonPayload.toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull())
+        val rawResult = executeWithPolicy(isIdempotentGet = false) { headers ->
+            apiService.postAgentMemory(body = body, headers = headers)
+        }
+        return when (rawResult) {
+            is AgentApiResult.Success -> {
+                val json = runCatching { rawResult.data.string() }.getOrDefault("{}")
+                AgentApiResult.Success(json, rawResult.wireDiagnostics)
+            }
+            is AgentApiResult.HttpError -> rawResult
+            is AgentApiResult.UnauthorizedSessionExpired -> rawResult
+            is AgentApiResult.NetworkError -> rawResult
+        }
+    }
+
+    /**
+     * Uploads raw avatar image bytes directly to Supabase Storage using a signed upload token/URL
+     * (`PUT {supabaseUrl}/storage/v1/object/upload/sign/{bucket}/{path}?token={token}`).
+     */
+    suspend fun uploadToSignedUrl(
+        bucket: String = "avatars",
+        path: String,
+        token: String,
+        signedUrl: String? = null,
+        contentType: String = "image/jpeg",
+        data: ByteArray
+    ): AgentApiResult<Unit> {
+        val cleanSigned = signedUrl?.trim()?.takeIf { it.isNotEmpty() }
+        val supabaseBase = config.supabaseUrl.trim().trimEnd('/')
+        val resolvedUrl = when {
+            cleanSigned != null && (cleanSigned.startsWith("http://", ignoreCase = true) || cleanSigned.startsWith("https://", ignoreCase = true)) ->
+                cleanSigned
+            cleanSigned != null && supabaseBase.isNotEmpty() ->
+                "$supabaseBase/${cleanSigned.trimStart('/')}"
+            path.isNotBlank() && token.isNotBlank() && supabaseBase.isNotEmpty() -> {
+                val cleanBucket = bucket.trim().trim('/').ifEmpty { "avatars" }
+                val cleanPath = path.trim().trimStart('/')
+                val encodedToken = runCatching { java.net.URLEncoder.encode(token.trim(), "UTF-8") }.getOrDefault(token.trim())
+                "$supabaseBase/storage/v1/object/upload/sign/$cleanBucket/$cleanPath?token=$encodedToken"
+            }
+            else -> ""
+        }
+        return uploadAttachmentBytesToSignedUrl(
+            uploadUrl = resolvedUrl,
+            bytes = data,
+            contentType = contentType,
+            headers = mapOf(
+                "Content-Type" to contentType,
+                "x-upsert" to "true"
+            ),
+            method = "PUT"
+        )
+    }
+
     private fun mapNormalizedRun(result: AgentApiResult<AgentRun>): AgentApiResult<AgentRun> {
         return when (result) {
             is AgentApiResult.Success -> result.copy(data = result.data.normalized())

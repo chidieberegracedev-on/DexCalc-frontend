@@ -15,11 +15,16 @@ import com.example.agent.config.AgentConfig
 import com.example.agent.coordinator.AgentCoordinatorState
 import com.example.agent.coordinator.AgentRunCoordinator
 import com.example.agent.executor.AgentToolExecutor
+import com.example.agent.model.AgentAccountProfile
 import com.example.agent.model.AgentAttachment
 import com.example.agent.model.AgentConversationThread
 import com.example.agent.model.AgentDocumentReferenceData
 import com.example.agent.model.AgentHealthResponse
 import com.example.agent.model.AgentLibraryUploadItem
+import com.example.agent.model.AgentMemoryExportData
+import com.example.agent.model.AgentMemoryItem
+import com.example.agent.model.AgentMemorySettings
+import com.example.agent.model.AgentMemorySummary
 import com.example.agent.model.AgentMessage
 import com.example.agent.model.AgentRunStatus
 import com.example.agent.model.AgentToolRequest
@@ -28,6 +33,21 @@ import com.example.agent.network.AgentApiClient
 import com.example.agent.network.AgentApiResult
 import com.example.agent.repository.AgentRepository
 import com.example.agent.repository.ResolvedArtifactDownload
+import com.example.agent.repository.deleteAccount
+import com.example.agent.repository.deleteAllMemories
+import com.example.agent.repository.deleteCustomAvatar
+import com.example.agent.repository.deleteMemoryItem
+import com.example.agent.repository.exportMemories
+import com.example.agent.repository.getAccountProfile
+import com.example.agent.repository.getMemorySettings
+import com.example.agent.repository.getMemorySummary
+import com.example.agent.repository.listSavedMemories
+import com.example.agent.repository.saveMemoryItem
+import com.example.agent.repository.setMemoryEnabled
+import com.example.agent.repository.setMemoryIncognito
+import com.example.agent.repository.updateAccountProfile
+import com.example.agent.repository.updateMemoryItem
+import com.example.agent.repository.uploadAndCompleteAvatar
 import com.example.agent.sync.AgentSyncScheduler
 import com.example.data.db.DexCalcDatabase
 import com.example.data.preferences.UserSettings
@@ -154,6 +174,7 @@ class AgentViewModel(
         viewModelScope.launch {
             coordinator.hydrateFromLocalCache()
             if (repository.isAuthenticatedCrossDeviceAccount()) {
+                refreshAccountProfile()
                 coordinator.syncAccountThreads()
             }
             val activeConvId = coordinator.state.value.conversationId
@@ -189,6 +210,11 @@ class AgentViewModel(
                             newAccountUserId = accountId,
                             isAuthenticatedAccount = isAuthenticated
                         )
+                        if (isAuthenticated) {
+                            refreshAccountProfile()
+                        } else {
+                            clearAccountAndMemoryState()
+                        }
                         if (isAuthenticated && coordinator.canStartNewSubmission()) {
                             coordinator.recoverPendingOperation()
                         }
@@ -353,6 +379,7 @@ class AgentViewModel(
     }
 
     fun signOutSession() {
+        clearAccountAndMemoryState()
         onboardingController.resetToWelcomeOnSignOut()
         viewModelScope.launch {
             tokenProvider.signOutFromSupabase()
@@ -777,4 +804,410 @@ class AgentViewModel(
     fun attachDocumentReferenceToComposer(docRef: AgentDocumentReferenceData) {
         coordinator.attachDocumentReferenceToComposer(docRef)
     }
+
+    // ========================================================================
+    // Account, Profile, Avatar & Memory State and Operations (/api/v1/agent/memory)
+    // ========================================================================
+
+    private val _accountProfile = MutableStateFlow<AgentAccountProfile?>(null)
+    val accountProfile: StateFlow<AgentAccountProfile?> = _accountProfile.asStateFlow()
+
+    private val _isLoadingAccountProfile = MutableStateFlow(false)
+    val isLoadingAccountProfile: StateFlow<Boolean> = _isLoadingAccountProfile.asStateFlow()
+
+    private val _isUploadingAvatar = MutableStateFlow(false)
+    val isUploadingAvatar: StateFlow<Boolean> = _isUploadingAvatar.asStateFlow()
+
+    private val _memorySettings = MutableStateFlow<AgentMemorySettings?>(null)
+    val memorySettings: StateFlow<AgentMemorySettings?> = _memorySettings.asStateFlow()
+
+    private val _isLoadingMemorySettings = MutableStateFlow(false)
+    val isLoadingMemorySettings: StateFlow<Boolean> = _isLoadingMemorySettings.asStateFlow()
+
+    private val _memorySettingsError = MutableStateFlow<String?>(null)
+    val memorySettingsError: StateFlow<String?> = _memorySettingsError.asStateFlow()
+
+    private val _memorySummary = MutableStateFlow<AgentMemorySummary?>(null)
+    val memorySummary: StateFlow<AgentMemorySummary?> = _memorySummary.asStateFlow()
+
+    private val _isLoadingMemorySummary = MutableStateFlow(false)
+    val isLoadingMemorySummary: StateFlow<Boolean> = _isLoadingMemorySummary.asStateFlow()
+
+    private val _memorySummaryError = MutableStateFlow<String?>(null)
+    val memorySummaryError: StateFlow<String?> = _memorySummaryError.asStateFlow()
+
+    private val _savedMemories = MutableStateFlow<List<AgentMemoryItem>>(emptyList())
+    val savedMemories: StateFlow<List<AgentMemoryItem>> = _savedMemories.asStateFlow()
+
+    private val _isLoadingSavedMemories = MutableStateFlow(false)
+    val isLoadingSavedMemories: StateFlow<Boolean> = _isLoadingSavedMemories.asStateFlow()
+
+    private val _savedMemoriesError = MutableStateFlow<String?>(null)
+    val savedMemoriesError: StateFlow<String?> = _savedMemoriesError.asStateFlow()
+
+    private fun clearAccountAndMemoryState() {
+        _accountProfile.value = null
+        _isLoadingAccountProfile.value = false
+        _isUploadingAvatar.value = false
+        _memorySettings.value = null
+        _isLoadingMemorySettings.value = false
+        _memorySettingsError.value = null
+        _memorySummary.value = null
+        _isLoadingMemorySummary.value = false
+        _memorySummaryError.value = null
+        _savedMemories.value = emptyList()
+        _isLoadingSavedMemories.value = false
+        _savedMemoriesError.value = null
+    }
+
+    fun refreshAccountProfile() {
+        val session = tokenProvider.sessionState.value as? AgentAuthSessionState.AuthenticatedUser ?: return
+        viewModelScope.launch {
+            _isLoadingAccountProfile.value = true
+            try {
+                val res = repository.getAccountProfile(
+                    fallbackUserId = session.userId,
+                    fallbackEmail = session.email.orEmpty(),
+                    fallbackDisplayName = session.displayName.orEmpty()
+                )
+                if (res is AgentApiResult.Success) {
+                    _accountProfile.value = res.data
+                    if (res.data.displayName.isNotBlank() && res.data.displayName != session.displayName) {
+                        runCatching {
+                            tokenProvider.updateSession(session.copy(displayName = res.data.displayName))
+                        }
+                    }
+                } else if (_accountProfile.value == null) {
+                    _accountProfile.value = AgentAccountProfile(
+                        userId = session.userId,
+                        email = session.email.orEmpty(),
+                        displayName = session.displayName.orEmpty()
+                    )
+                }
+            } finally {
+                _isLoadingAccountProfile.value = false
+            }
+        }
+    }
+
+    fun updateAccountDisplayName(
+        displayName: String,
+        onResult: (Result<AgentAccountProfile>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = repository.updateAccountProfile(
+                displayName = displayName,
+                fallbackProfile = _accountProfile.value
+            )
+            when (res) {
+                is AgentApiResult.Success -> {
+                    _accountProfile.value = res.data
+                    val currentSession = tokenProvider.sessionState.value
+                    if (currentSession is AgentAuthSessionState.AuthenticatedUser) {
+                        runCatching {
+                            tokenProvider.updateSession(currentSession.copy(displayName = res.data.displayName))
+                        }
+                    }
+                    onResult(Result.success(res.data))
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun updateAccountPreferredName(
+        preferredName: String,
+        onResult: (Result<AgentAccountProfile>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = repository.updateAccountProfile(
+                preferredName = preferredName,
+                fallbackProfile = _accountProfile.value
+            )
+            when (res) {
+                is AgentApiResult.Success -> {
+                    _accountProfile.value = res.data
+                    onResult(Result.success(res.data))
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun uploadAccountAvatar(
+        bytes: ByteArray,
+        contentType: String,
+        onResult: (Result<AgentAccountProfile>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _isUploadingAvatar.value = true
+            try {
+                val res = repository.uploadAndCompleteAvatar(
+                    bytes = bytes,
+                    contentType = contentType,
+                    fallbackProfile = _accountProfile.value
+                )
+                when (res) {
+                    is AgentApiResult.Success -> {
+                        _accountProfile.value = res.data
+                        onResult(Result.success(res.data))
+                    }
+                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                }
+            } finally {
+                _isUploadingAvatar.value = false
+            }
+        }
+    }
+
+    fun removeAccountCustomAvatar(
+        onResult: (Result<AgentAccountProfile>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _isUploadingAvatar.value = true
+            try {
+                val res = repository.deleteCustomAvatar(fallbackProfile = _accountProfile.value)
+                when (res) {
+                    is AgentApiResult.Success -> {
+                        _accountProfile.value = res.data
+                        onResult(Result.success(res.data))
+                    }
+                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                }
+            } finally {
+                _isUploadingAvatar.value = false
+            }
+        }
+    }
+
+    fun loadMemorySettings() {
+        viewModelScope.launch {
+            _isLoadingMemorySettings.value = true
+            _memorySettingsError.value = null
+            try {
+                when (val res = repository.getMemorySettings()) {
+                    is AgentApiResult.Success -> {
+                        _memorySettings.value = res.data
+                    }
+                    is AgentApiResult.HttpError -> {
+                        _memorySettingsError.value = res.message
+                    }
+                    is AgentApiResult.UnauthorizedSessionExpired -> {
+                        _memorySettingsError.value = res.message
+                    }
+                    is AgentApiResult.NetworkError -> {
+                        _memorySettingsError.value = res.message
+                    }
+                }
+            } finally {
+                _isLoadingMemorySettings.value = false
+            }
+        }
+    }
+
+    fun setMemoryEnabledState(
+        enabled: Boolean,
+        consentAccepted: Boolean? = null,
+        onResult: (Result<AgentMemorySettings>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.setMemoryEnabled(enabled = enabled, consentAccepted = consentAccepted)) {
+                is AgentApiResult.Success -> {
+                    _memorySettings.value = res.data
+                    onResult(Result.success(res.data))
+                    // Refresh from server to guarantee canonical consent/timestamp sync
+                    val refreshed = repository.getMemorySettings()
+                    if (refreshed is AgentApiResult.Success) {
+                        _memorySettings.value = refreshed.data
+                    }
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun setMemoryIncognitoState(
+        incognito: Boolean,
+        onResult: (Result<AgentMemorySettings>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.setMemoryIncognito(incognito = incognito)) {
+                is AgentApiResult.Success -> {
+                    _memorySettings.value = res.data
+                    coordinator.setIncognitoMode(incognito)
+                    onResult(Result.success(res.data))
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun loadMemorySummary(refresh: Boolean = false) {
+        viewModelScope.launch {
+            _isLoadingMemorySummary.value = true
+            _memorySummaryError.value = null
+            try {
+                when (val res = repository.getMemorySummary(refresh = refresh)) {
+                    is AgentApiResult.Success -> {
+                        _memorySummary.value = res.data
+                    }
+                    is AgentApiResult.HttpError -> {
+                        _memorySummaryError.value = res.message
+                    }
+                    is AgentApiResult.UnauthorizedSessionExpired -> {
+                        _memorySummaryError.value = res.message
+                    }
+                    is AgentApiResult.NetworkError -> {
+                        _memorySummaryError.value = res.message
+                    }
+                }
+            } finally {
+                _isLoadingMemorySummary.value = false
+            }
+        }
+    }
+
+    fun loadSavedMemories(query: String? = null) {
+        viewModelScope.launch {
+            _isLoadingSavedMemories.value = true
+            _savedMemoriesError.value = null
+            try {
+                when (val res = repository.listSavedMemories(query = query)) {
+                    is AgentApiResult.Success -> {
+                        _savedMemories.value = res.data.items
+                    }
+                    is AgentApiResult.HttpError -> {
+                        _savedMemoriesError.value = res.message
+                    }
+                    is AgentApiResult.UnauthorizedSessionExpired -> {
+                        _savedMemoriesError.value = res.message
+                    }
+                    is AgentApiResult.NetworkError -> {
+                        _savedMemoriesError.value = res.message
+                    }
+                }
+            } finally {
+                _isLoadingSavedMemories.value = false
+            }
+        }
+    }
+
+    fun saveMemory(
+        content: String,
+        category: String? = null,
+        onResult: (Result<AgentMemoryItem>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.saveMemoryItem(content = content, category = category)) {
+                is AgentApiResult.Success -> {
+                    _savedMemories.value = listOf(res.data) + _savedMemories.value.filterNot { it.id == res.data.id }
+                    onResult(Result.success(res.data))
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun updateMemory(
+        memoryId: String,
+        content: String,
+        category: String? = null,
+        onResult: (Result<AgentMemoryItem>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.updateMemoryItem(memoryId = memoryId, content = content, category = category)) {
+                is AgentApiResult.Success -> {
+                    _savedMemories.value = _savedMemories.value.map { existing ->
+                        if (existing.id == memoryId) res.data else existing
+                    }
+                    onResult(Result.success(res.data))
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun deleteMemory(
+        memoryId: String,
+        onResult: (Result<Boolean>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.deleteMemoryItem(memoryId = memoryId)) {
+                is AgentApiResult.Success -> {
+                    _savedMemories.value = _savedMemories.value.filterNot { it.id == memoryId }
+                    onResult(Result.success(true))
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun deleteAllMemories(
+        onResult: (Result<Boolean>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.deleteAllMemories()) {
+                is AgentApiResult.Success -> {
+                    _savedMemories.value = emptyList()
+                    _memorySummary.value = AgentMemorySummary(summary = "", memoryCount = 0)
+                    _memorySettings.value = _memorySettings.value?.copy(memoryCount = 0)
+                    onResult(Result.success(true))
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun exportMemories(
+        onResult: (Result<AgentMemoryExportData>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.exportMemories()) {
+                is AgentApiResult.Success -> onResult(Result.success(res.data))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
+
+    fun deleteUserAccount(
+        confirmEmail: String,
+        onResult: (Result<Boolean>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.deleteAccount(confirmEmail = confirmEmail)) {
+                is AgentApiResult.Success -> {
+                    clearAccountAndMemoryState()
+                    onboardingController.resetToWelcomeOnSignOut()
+                    tokenProvider.clearSession()
+                    onResult(Result.success(true))
+                }
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+            }
+        }
+    }
 }
+

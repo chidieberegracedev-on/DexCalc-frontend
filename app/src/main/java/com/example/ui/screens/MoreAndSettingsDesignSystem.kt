@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.LocalDexColors
 import kotlinx.coroutines.delay
@@ -244,7 +246,14 @@ enum class HtmlIconName {
     SHARE,
     SEARCH,
     DEL,
-    KEYBOARD
+    KEYBOARD,
+    USER,
+    CAM,
+    LOCK,
+    OUT,
+    BOX,
+    DB,
+    EDIT
 }
 
 @Composable
@@ -551,6 +560,66 @@ fun HtmlIcon(
                 drawSvgRoundRect(2f, 6f, 20f, 12f, 3f, tint, stroke, scaleX, scaleY)
                 drawSvgPath(
                     "M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
+                    tint,
+                    stroke,
+                    scaleX,
+                    scaleY
+                )
+            }
+            HtmlIconName.USER -> {
+                drawSvgPath("M20 21a8 8 0 0 0-16 0", tint, stroke, scaleX, scaleY)
+                drawSvgCircle(12f, 8f, 4f, tint, stroke, scaleX)
+            }
+            HtmlIconName.CAM -> {
+                drawSvgPath(
+                    "M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3z",
+                    tint,
+                    stroke,
+                    scaleX,
+                    scaleY
+                )
+                drawSvgCircle(12f, 13f, 3.5f, tint, stroke, scaleX)
+            }
+            HtmlIconName.LOCK -> {
+                drawSvgRoundRect(4f, 11f, 16f, 10f, 2f, tint, stroke, scaleX, scaleY)
+                drawSvgPath("M8 11V7a4 4 0 0 1 8 0v4", tint, stroke, scaleX, scaleY)
+            }
+            HtmlIconName.OUT -> {
+                drawSvgPath(
+                    "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+                    tint,
+                    stroke,
+                    scaleX,
+                    scaleY
+                )
+            }
+            HtmlIconName.BOX -> {
+                drawSvgPath(
+                    "m21 8-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+                    tint,
+                    stroke,
+                    scaleX,
+                    scaleY
+                )
+            }
+            HtmlIconName.DB -> {
+                drawOval(
+                    color = tint,
+                    topLeft = Offset(4f * scaleX, 2f * scaleY),
+                    size = Size(16f * scaleX, 6f * scaleY),
+                    style = stroke
+                )
+                drawSvgPath(
+                    "M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+                    tint,
+                    stroke,
+                    scaleX,
+                    scaleY
+                )
+            }
+            HtmlIconName.EDIT -> {
+                drawSvgPath(
+                    "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z",
                     tint,
                     stroke,
                     scaleX,
@@ -1493,3 +1562,59 @@ fun BoxScope.HtmlTopToastOverlay(
         }
     }
 }
+
+/**
+ * Profile avatar circle matching:
+ * `.av { width: 44px; height: 44px; border-radius: 22px; overflow: hidden; background: var(--s2); display: flex; align-items: center; justify-content: center; color: var(--mu) }`
+ * `.av img { width: 100%; height: 100%; object-fit: cover; display: block }`
+ * `.av.lg { width: 104px; height: 104px; border-radius: 52px } .av.lg .i { width: 46px; height: 46px }`
+ */
+@Composable
+fun HtmlProfileAvatar(
+    avatarUrl: String?,
+    palette: MoreSettingsPalette,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    iconSize: Dp = 20.dp,
+    contentDescription: String = "Profile avatar",
+    testTag: String = "profile_avatar"
+) {
+    val cleanUrl = avatarUrl?.trim()?.takeIf { it.isNotEmpty() }
+    var imageLoadFailed by remember(cleanUrl) { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(palette.s2)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        if (cleanUrl == null || imageLoadFailed) {
+            HtmlIcon(
+                name = HtmlIconName.USER,
+                tint = palette.mu,
+                size = iconSize,
+                contentDescription = contentDescription,
+                modifier = Modifier.testTag("${testTag}_generic")
+            )
+        } else {
+            HtmlIcon(
+                name = HtmlIconName.USER,
+                tint = palette.mu,
+                size = iconSize
+            )
+            AsyncImage(
+                model = cleanUrl,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                onError = { imageLoadFailed = true },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .testTag("${testTag}_image")
+            )
+        }
+    }
+}
+
