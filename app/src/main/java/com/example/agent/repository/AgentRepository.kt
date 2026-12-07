@@ -725,26 +725,23 @@ class AgentRepository(
                         ?: msg.id
                 }
 
-            val hasServerSeq = deduplicated.any { (it.seq ?: 0L) > 0L }
-            return if (hasServerSeq) {
-                // Spec v1.2 §2.2: Never sort by timestamp — order strictly by server `seq` ascending.
-                deduplicated.sortedWith(
-                    compareBy<AgentMessage>(
-                        { it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE },
-                        { if (it.role == "user") 0 else 1 },
-                        { it.serverMessageId ?: it.id }
-                    )
+            // Ordering rule: rows the server has confirmed are ordered strictly by server `seq`.
+            // Rows that exist only on this device (optimistic user message / assistant placeholder)
+            // carry a *guessed* local `seq` from the same number space as the server's, which also
+            // counts hidden tool rows. A guess can collide with a real `seq` (e.g. message 3 vs the
+            // still-arriving reply to message 2) and the user-first tie-break then puts the newer
+            // question above the older answer. Local-only rows therefore always sort after every
+            // confirmed row, by creation time, until the server confirms them with a real `seq`.
+            fun isLocalOnly(msg: AgentMessage): Boolean = msg.effectiveServerMessageId.isNullOrBlank()
+            return deduplicated.sortedWith(
+                compareBy<AgentMessage>(
+                    { if (isLocalOnly(it)) 1 else 0 },
+                    { if (isLocalOnly(it)) it.createdAt else (it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE) },
+                    { it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE },
+                    { if (it.role == "user") 0 else 1 },
+                    { it.serverMessageId ?: it.id }
                 )
-            } else {
-                deduplicated.sortedWith(
-                    compareBy<AgentMessage>(
-                        { it.isPendingLocal },
-                        { it.createdAt },
-                        { if (it.role == "user") 0 else 1 },
-                        { it.serverMessageId ?: it.id }
-                    )
-                )
-            }
+            )
         }
 
         /**

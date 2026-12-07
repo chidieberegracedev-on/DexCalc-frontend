@@ -211,13 +211,35 @@ class AgentChatUiRefinementsTest {
             toolbarWidth <= screenWidth * 0.50f
         )
 
-        // All 6 action icons must still be displayed and functional
-        composeTestRule.onNodeWithTag("agent_action_copy_asst_1").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("agent_action_share_asst_1").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("agent_action_read_aloud_asst_1").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("agent_action_good_asst_1").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("agent_action_bad_asst_1").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("agent_action_retry_asst_1").assertIsDisplayed()
+        // All 6 action icons must still be displayed, have identical size, and have even spacing
+        val actionTags = listOf(
+            "agent_action_copy_asst_1",
+            "agent_action_share_asst_1",
+            "agent_action_read_aloud_asst_1",
+            "agent_action_good_asst_1",
+            "agent_action_bad_asst_1",
+            "agent_action_retry_asst_1"
+        )
+        val buttonBounds = actionTags.map { tag ->
+            composeTestRule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        val firstWidth = buttonBounds.first().width
+        buttonBounds.forEachIndexed { idx, rect ->
+            assertTrue(
+                "Expected button ${actionTags[idx]} width (${rect.width}) to match first button width ($firstWidth)",
+                abs(rect.width - firstWidth) <= 1f
+            )
+        }
+        val gaps = (0 until buttonBounds.lastIndex).map { i ->
+            buttonBounds[i + 1].left - buttonBounds[i].right
+        }
+        val firstGap = gaps.first()
+        gaps.forEachIndexed { idx, gap ->
+            assertTrue(
+                "Expected gap #$idx ($gap) to equal first gap ($firstGap)",
+                abs(gap - firstGap) <= 1f
+            )
+        }
     }
 
     // ------------------------------------------------------------------------

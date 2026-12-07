@@ -83,25 +83,25 @@ import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 
-// Exact HTML Reference Color Tokens
-private val HistoryBg = Color(0xFF0E0E0F)
-private val HistorySurface1 = Color(0xFF1B1B1D)
-private val HistorySurface2 = Color(0xFF2E2E31)
+// Gray Side Panel Color Tokens
+private val HistoryBg = Color(0xFF1E1E22)
+private val HistorySurface1 = Color(0xFF2A2A2F)
+private val HistorySurface2 = Color(0xFF3A3A40)
 private val HistoryText1 = Color(0xFFF2F2F7)
 private val HistoryText2 = Color(0xFF8E8E93)
 private val HistoryText3 = Color(0xFF636366)
 private val HistoryAccentGreen = Color(0xFF14B866)
 private val HistoryAccentAmber = Color(0xFFF5B94A)
 private val HistoryDangerRed = Color(0xFFFF453A)
-private val HistoryBorder = Color(0xFF262628)
+private val HistoryBorder = Color(0xFF34343A)
 private val HistoryDrawerScrim = Color(0x8C000000)
 private val HistoryModalScrim = Color(0x6B000000)
-private val HistoryGlassBg = Color(0xE6202022)
+private val HistoryGlassBg = Color(0xF228282D)
 private val HistoryGlassBorder = Color(0x1FFFFFFF)
-private val HistorySearchGlassBg = Color(0xCC222225)
-private val HistoryInputBg = Color(0xFF141416)
-private val HistoryCancelBtnBg = Color(0xFF2A2A2D)
-private val HistoryToastBg = Color(0xF5262629)
+private val HistorySearchGlassBg = Color(0xE62C2C32)
+private val HistoryInputBg = Color(0xFF18181B)
+private val HistoryCancelBtnBg = Color(0xFF323237)
+private val HistoryToastBg = Color(0xF52E2E33)
 
 /**
  * Custom round speech-bubble outline vector (`24dp x 24dp` viewport, `1.9f` stroke width)
@@ -1953,9 +1953,9 @@ private fun ChatHistoryRowItem(
                 }
             } else if (isPinnedRow || thread.isPinned) {
                 Icon(
-                    imageVector = Icons.Rounded.PushPin,
+                    imageVector = Icons.Outlined.PushPin,
                     contentDescription = "Pinned chat",
-                    tint = HistoryAccentAmber,
+                    tint = Color.White,
                     modifier = Modifier
                         .size(19.dp)
                         .rotate(35f)
@@ -2724,9 +2724,9 @@ private fun HistoryFloatingContextMenu(
                 )
             } else {
                 ContextMenuActionRow(
-                    icon = if (thread.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                    icon = Icons.Outlined.PushPin,
                     label = if (thread.isPinned) "Unpin" else "Pin chat",
-                    tint = HistoryText1,
+                    tint = Color.White,
                     testTag = "agent_chat_action_pin",
                     onClick = onPinToggle
                 )

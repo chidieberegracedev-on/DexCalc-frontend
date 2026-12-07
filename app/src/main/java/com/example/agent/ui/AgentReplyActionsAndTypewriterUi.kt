@@ -396,12 +396,10 @@ fun AgentAssistantActionRow(
 
     Row(
         modifier = modifier
-            .fillMaxWidth(0.48f)
-            .widthIn(max = 176.dp)
+            .wrapContentWidth(Alignment.Start)
             .padding(top = 2.dp)
-            .offset(x = (-4).dp)
             .testTag("agent_assistant_actions_${message.id}"),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 1. Copy
@@ -447,7 +445,7 @@ fun AgentAssistantActionRow(
                 },
                 contentDescription = null,
                 tint = if (isSpeaking) AgentColors.Positive else AgentColors.Muted,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
         }
 
@@ -495,7 +493,7 @@ fun AgentAssistantActionRow(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = null,
                     tint = AgentColors.Muted,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }
@@ -513,8 +511,8 @@ private fun AssistantActionIconButton(
 ) {
     Box(
         modifier = Modifier
-            .width(28.dp)
-            .height(34.dp)
+            .width(22.dp)
+            .height(30.dp)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(testTag)
