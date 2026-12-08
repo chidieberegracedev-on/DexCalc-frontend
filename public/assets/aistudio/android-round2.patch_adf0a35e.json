@@ -1,0 +1,372 @@
+From 8e0755b6399fb81ceb2e0cb17d33a27c2b33104b Mon Sep 17 00:00:00 2001
+From: dev <dev@x>
+Date: Tue, 8 Dec 2026 05:03:10 +0000
+Subject: [PATCH 1/2] Do not draw a previous turn's structured response while a
+ run is active
+
+---
+ .../main/java/com/example/agent/ui/AgentResponseRenderer.kt | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt b/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
+index 7288cbb..adf3066 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
+@@ -4936,10 +4936,14 @@ fun DexCalcAgentScreen(
+                     }
+ 
+                     // Standalone approval / structured response when the current turn has not yet produced an assistant message
++                    // While a run is still executing, its own answer does not exist yet. Any structuredResponse
++                    // in state at that moment belongs to the PREVIOUS turn (restored when the thread was opened),
++                    // so it must never be drawn under the new question. Approvals are still shown while active.
+                     if (!lastVisibleMessageIsAssistant &&
+                         !hasActiveRunAssistantInMessages &&
+                         (state.pendingApprovals.isNotEmpty() ||
+-                            (state.structuredResponse != null && state.status != AgentRunStatus.FAILED && state.status != AgentRunStatus.CANCELLED))
++                            (!isRunActive && state.structuredResponse != null &&
++                                state.status != AgentRunStatus.FAILED && state.status != AgentRunStatus.CANCELLED))
+                     ) {
+                         item(key = "standalone_structured_response") {
+                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+-- 
+2.43.0
+
+
+From 87bdcbd575c6b5e07a26d9d26370c5281e085814 Mon Sep 17 00:00:00 2001
+From: dev <dev@x>
+Date: Tue, 8 Dec 2026 05:05:11 +0000
+Subject: [PATCH 2/2] Show real step explanations in the live and completed
+ thinking panel
+
+---
+ .../coordinator/AgentActivityFormatter.kt     |  36 ++++-
+ .../com/example/agent/model/AgentModels.kt    |   4 +-
+ .../example/agent/ui/AgentProgressTimeline.kt | 146 ++++++++++++++----
+ .../example/agent/AgentActivityDetailTest.kt  |  43 ++++++
+ 4 files changed, 198 insertions(+), 31 deletions(-)
+ create mode 100644 app/src/test/java/com/example/agent/AgentActivityDetailTest.kt
+
+diff --git a/app/src/main/java/com/example/agent/coordinator/AgentActivityFormatter.kt b/app/src/main/java/com/example/agent/coordinator/AgentActivityFormatter.kt
+index 7e8d12f..0dae5b4 100644
+--- a/app/src/main/java/com/example/agent/coordinator/AgentActivityFormatter.kt
++++ b/app/src/main/java/com/example/agent/coordinator/AgentActivityFormatter.kt
+@@ -62,6 +62,37 @@ object AgentActivityFormatter {
+         RegexOption.IGNORE_CASE
+     )
+ 
++    /** Separates a step title from its explanation inside one persisted step string (keeps Room schema unchanged). */
++    const val STEP_DETAIL_SEPARATOR = "\u001F"
++
++    fun splitStep(step: String): Pair<String, String?> {
++        val index = step.indexOf(STEP_DETAIL_SEPARATOR)
++        if (index < 0) return step to null
++        return step.substring(0, index) to step.substring(index + 1).trim().takeIf { it.isNotBlank() }
++    }
++
++    /** The explanation of the newest step that has a visible label, for the live thinking row. */
++    fun formatActiveDetail(events: List<AgentEvent>): String? {
++        val relevant = events.filter {
++            it.parsedType != AgentEventType.FAILED &&
++                it.parsedType != AgentEventType.CANCELLED &&
++                it.parsedType != AgentEventType.COMPLETED &&
++                it.parsedType != AgentEventType.UNKNOWN
++        }
++        for (event in relevant.asReversed()) {
++            if (!formatEventLabel(event, forCompletedChecklist = false).isNullOrBlank()) {
++                return cleanDetail(event.detail)
++            }
++        }
++        return null
++    }
++
++    private fun cleanDetail(raw: String?): String? {
++        val text = raw?.trim()?.takeIf { it.isNotBlank() && it.length <= 220 } ?: return null
++        if (PROVIDER_METADATA_REGEX.containsMatchIn(text)) return null
++        return text
++    }
++
+     private val COMPLETED_TENSE_EVENT_TYPES = setOf(
+         AgentEventType.TOOL_COMPLETED,
+         AgentEventType.SERVER_TOOL_COMPLETED,
+@@ -179,9 +210,10 @@ object AgentActivityFormatter {
+ 
+             if (isGenericThinkingOrPlaceholder(label)) continue
+ 
+-            val dedupeKey = label.lowercase(Locale.US)
++            val detail = cleanDetail(event.detail)
++            val dedupeKey = label.lowercase(Locale.US) + "|" + (detail?.lowercase(Locale.US) ?: "")
+             if (seenKeys.add(dedupeKey)) {
+-                steps.add(label)
++                steps.add(if (detail != null) label + STEP_DETAIL_SEPARATOR + detail else label)
+             }
+         }
+         return steps
+diff --git a/app/src/main/java/com/example/agent/model/AgentModels.kt b/app/src/main/java/com/example/agent/model/AgentModels.kt
+index c477486..8631824 100644
+--- a/app/src/main/java/com/example/agent/model/AgentModels.kt
++++ b/app/src/main/java/com/example/agent/model/AgentModels.kt
+@@ -121,7 +121,9 @@ data class AgentEvent(
+     @Json(name = "blockType") val blockType: String? = null,
+     @Json(name = "fileName") val fileName: String? = null,
+     @Json(name = "messageId") val eventMessageId: String? = null,
+-    @Json(name = "assistantMessageId") val assistantMessageId: String? = null
++    @Json(name = "assistantMessageId") val assistantMessageId: String? = null,
++    /** Plain-language explanation of what the server is doing in this step and why (shown under the step title). */
++    @Json(name = "detail") val detail: String? = null
+ ) {
+     val parsedType: AgentEventType
+         get() = AgentEventType.fromWireValue(type)
+diff --git a/app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt b/app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt
+index 9d92ff5..7f17157 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt
+@@ -24,6 +24,9 @@ import androidx.compose.animation.slideInHorizontally
+ import androidx.compose.animation.slideOutHorizontally
+ import androidx.compose.animation.togetherWith
+ import androidx.compose.foundation.clickable
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+@@ -106,8 +109,11 @@ fun AgentProgressTimeline(
+                     streamingAssistantText = streamingAssistantText
+                 )
+             }
++            val activeDetail = remember(events, status) { AgentActivityFormatter.formatActiveDetail(events) }
+             ActiveThinkingRow(
+                 activeLabel = activeLabel,
++                activeDetail = activeDetail,
++                liveSteps = stepTitles,
+                 reducedMotion = reducedMotion,
+                 modifier = modifier
+             )
+@@ -146,10 +152,13 @@ fun AgentProgressTimeline(
+ @Composable
+ private fun ActiveThinkingRow(
+     activeLabel: String,
++    activeDetail: String? = null,
++    liveSteps: List<String> = emptyList(),
+     reducedMotion: Boolean,
+     modifier: Modifier = Modifier
+ ) {
+     var textWidthPx by remember { mutableFloatStateOf(240f) }
++    var stepsExpanded by remember { mutableStateOf(false) }
+ 
+     val infiniteTransition = if (!reducedMotion) {
+         rememberInfiniteTransition(label = "agent_activity_transition")
+@@ -197,12 +206,22 @@ private fun ActiveThinkingRow(
+         null
+     }
+ 
+-    Row(
++    Column(
+         modifier = modifier
++            .fillMaxWidth()
++            .testTag("agent_progress_timeline")
++    ) {
++    Row(
++        modifier = Modifier
+             .fillMaxWidth()
+             .heightIn(min = 40.dp)
+             .padding(vertical = 2.dp)
+-            .testTag("agent_progress_timeline"),
++            .clickable(
++                enabled = liveSteps.isNotEmpty(),
++                interactionSource = remember { MutableInteractionSource() },
++                indication = null
++            ) { stepsExpanded = !stepsExpanded }
++            .testTag("agent_live_thinking_toggle"),
+         verticalAlignment = Alignment.CenterVertically,
+         horizontalArrangement = Arrangement.Start
+     ) {
+@@ -267,6 +286,98 @@ private fun ActiveThinkingRow(
+                         .testTag("agent_active_activity_label")
+                 )
+             }
++            if (liveSteps.isNotEmpty()) {
++                AgentStrokeGlyph(
++                    type = AgentGlyphType.CHEVRON_RIGHT,
++                    modifier = Modifier
++                        .size(14.dp)
++                        .rotate(if (stepsExpanded) 90f else 0f),
++                    color = AgentColors.Muted,
++                    strokeWidthDp = 2.dp
++                )
++            }
++        }
++    }
++    if (!activeDetail.isNullOrBlank() && !stepsExpanded) {
++        Text(
++            text = activeDetail,
++            fontSize = 13.sp,
++            lineHeight = 18.sp,
++            color = AgentColors.Muted,
++            maxLines = 3,
++            overflow = TextOverflow.Ellipsis,
++            modifier = Modifier
++                .padding(start = 26.dp, bottom = 8.dp)
++                .testTag("agent_active_activity_detail")
++        )
++    }
++    AnimatedVisibility(
++        visible = stepsExpanded && liveSteps.isNotEmpty(),
++        enter = if (reducedMotion) EnterTransition.None else expandVertically() + fadeIn(),
++        exit = if (reducedMotion) ExitTransition.None else shrinkVertically() + fadeOut()
++    ) {
++        ThinkingStepList(
++            steps = liveSteps,
++            inProgressLast = true,
++            modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 10.dp)
++        )
++    }
++    }
++}
++
++/** Ordered thinking steps: a title and, when the server provided one, a short explanation underneath. */
++@Composable
++private fun ThinkingStepList(
++    steps: List<String>,
++    inProgressLast: Boolean,
++    modifier: Modifier = Modifier
++) {
++    Column(
++        modifier = modifier
++            .fillMaxWidth()
++            .testTag("agent_expanded_steps_list"),
++        verticalArrangement = Arrangement.spacedBy(10.dp)
++    ) {
++        steps.forEachIndexed { index, step ->
++            val (title, detail) = AgentActivityFormatter.splitStep(step)
++            val isLiveStep = inProgressLast && index == steps.lastIndex
++            Row(
++                verticalAlignment = Alignment.Top,
++                horizontalArrangement = Arrangement.spacedBy(10.dp)
++            ) {
++                if (isLiveStep) {
++                    Box(
++                        modifier = Modifier
++                            .padding(top = 6.dp, start = 4.dp)
++                            .size(6.dp)
++                            .clip(CircleShape)
++                            .background(AgentColors.Muted)
++                    )
++                } else {
++                    AgentStrokeGlyph(
++                        type = AgentGlyphType.CHECK,
++                        modifier = Modifier.padding(top = 2.dp).size(14.dp),
++                        color = AgentColors.Positive,
++                        strokeWidthDp = 2.2.dp
++                    )
++                }
++                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
++                    Text(
++                        text = title,
++                        fontSize = 13.sp,
++                        fontWeight = FontWeight.Medium,
++                        color = AgentColors.SubtleText
++                    )
++                    if (!detail.isNullOrBlank()) {
++                        Text(
++                            text = detail,
++                            fontSize = 12.sp,
++                            lineHeight = 17.sp,
++                            color = AgentColors.Muted
++                        )
++                    }
++                }
++            }
+         }
+     }
+ }
+@@ -344,32 +455,11 @@ private fun CompletedThoughtSummaryRow(
+             enter = if (reducedMotion) EnterTransition.None else expandVertically() + fadeIn(),
+             exit = if (reducedMotion) ExitTransition.None else shrinkVertically() + fadeOut()
+         ) {
+-            Column(
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .padding(top = 2.dp, bottom = 10.dp)
+-                    .testTag("agent_expanded_steps_list"),
+-                verticalArrangement = Arrangement.spacedBy(8.dp)
+-            ) {
+-                stepTitles.forEach { step ->
+-                    Row(
+-                        verticalAlignment = Alignment.CenterVertically,
+-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+-                    ) {
+-                        AgentStrokeGlyph(
+-                            type = AgentGlyphType.CHECK,
+-                            modifier = Modifier.size(14.dp),
+-                            color = AgentColors.Positive,
+-                            strokeWidthDp = 2.2.dp
+-                        )
+-                        Text(
+-                            text = step,
+-                            fontSize = 13.sp,
+-                            color = AgentColors.Muted
+-                        )
+-                    }
+-                }
+-            }
++            ThinkingStepList(
++                steps = stepTitles,
++                inProgressLast = false,
++                modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
++            )
+         }
+     }
+ }
+diff --git a/app/src/test/java/com/example/agent/AgentActivityDetailTest.kt b/app/src/test/java/com/example/agent/AgentActivityDetailTest.kt
+new file mode 100644
+index 0000000..d933214
+--- /dev/null
++++ b/app/src/test/java/com/example/agent/AgentActivityDetailTest.kt
+@@ -0,0 +1,43 @@
++package com.example.agent
++
++import com.example.agent.coordinator.AgentActivityFormatter
++import com.example.agent.model.AgentEvent
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class AgentActivityDetailTest {
++
++    private val routeEvent = AgentEvent(
++        id = "e1", type = "route_selected", route = "chat",
++        detail = "This is a conversation or writing request, so I'll answer directly in my own words."
++    )
++
++    @Test
++    fun completedStepsCarryTheServerExplanation() {
++        val steps = AgentActivityFormatter.buildCompletedSteps(listOf(routeEvent))
++        assertEquals(1, steps.size)
++        val (title, detail) = AgentActivityFormatter.splitStep(steps.first())
++        assertEquals("Selected approach", title)
++        assertEquals(routeEvent.detail, detail)
++    }
++
++    @Test
++    fun stepsWithoutDetailStayPlainStrings() {
++        val steps = AgentActivityFormatter.buildCompletedSteps(listOf(routeEvent.copy(detail = null)))
++        assertEquals(listOf("Selected approach"), steps)
++        assertNull(AgentActivityFormatter.splitStep(steps.first()).second)
++    }
++
++    @Test
++    fun providerMetadataNeverLeaksIntoTheDetail() {
++        val leaky = routeEvent.copy(detail = "model gpt-6-luna returned resp_abc123")
++        assertNull(AgentActivityFormatter.formatActiveDetail(listOf(leaky)))
++    }
++
++    @Test
++    fun liveDetailFollowsTheNewestVisibleStep() {
++        val second = AgentEvent(id = "e2", type = "build_file_started", fileName = "index.html", detail = "Writing index.html.")
++        assertEquals("Writing index.html.", AgentActivityFormatter.formatActiveDetail(listOf(routeEvent, second)))
++    }
++}
+-- 
+2.43.0
+

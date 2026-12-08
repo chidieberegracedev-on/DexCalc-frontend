@@ -4936,10 +4936,14 @@ fun DexCalcAgentScreen(
                     }
 
                     // Standalone approval / structured response when the current turn has not yet produced an assistant message
+                    // While a run is still executing, its own answer does not exist yet. Any structuredResponse
+                    // in state at that moment belongs to the PREVIOUS turn (restored when the thread was opened),
+                    // so it must never be drawn under the new question. Approvals are still shown while active.
                     if (!lastVisibleMessageIsAssistant &&
                         !hasActiveRunAssistantInMessages &&
                         (state.pendingApprovals.isNotEmpty() ||
-                            (state.structuredResponse != null && state.status != AgentRunStatus.FAILED && state.status != AgentRunStatus.CANCELLED))
+                            (!isRunActive && state.structuredResponse != null &&
+                                state.status != AgentRunStatus.FAILED && state.status != AgentRunStatus.CANCELLED))
                     ) {
                         item(key = "standalone_structured_response") {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

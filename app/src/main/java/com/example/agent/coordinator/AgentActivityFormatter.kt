@@ -62,6 +62,37 @@ object AgentActivityFormatter {
         RegexOption.IGNORE_CASE
     )
 
+    /** Separates a step title from its explanation inside one persisted step string (keeps Room schema unchanged). */
+    const val STEP_DETAIL_SEPARATOR = "\u001F"
+
+    fun splitStep(step: String): Pair<String, String?> {
+        val index = step.indexOf(STEP_DETAIL_SEPARATOR)
+        if (index < 0) return step to null
+        return step.substring(0, index) to step.substring(index + 1).trim().takeIf { it.isNotBlank() }
+    }
+
+    /** The explanation of the newest step that has a visible label, for the live thinking row. */
+    fun formatActiveDetail(events: List<AgentEvent>): String? {
+        val relevant = events.filter {
+            it.parsedType != AgentEventType.FAILED &&
+                it.parsedType != AgentEventType.CANCELLED &&
+                it.parsedType != AgentEventType.COMPLETED &&
+                it.parsedType != AgentEventType.UNKNOWN
+        }
+        for (event in relevant.asReversed()) {
+            if (!formatEventLabel(event, forCompletedChecklist = false).isNullOrBlank()) {
+                return cleanDetail(event.detail)
+            }
+        }
+        return null
+    }
+
+    private fun cleanDetail(raw: String?): String? {
+        val text = raw?.trim()?.takeIf { it.isNotBlank() && it.length <= 220 } ?: return null
+        if (PROVIDER_METADATA_REGEX.containsMatchIn(text)) return null
+        return text
+    }
+
     private val COMPLETED_TENSE_EVENT_TYPES = setOf(
         AgentEventType.TOOL_COMPLETED,
         AgentEventType.SERVER_TOOL_COMPLETED,
@@ -179,9 +210,10 @@ object AgentActivityFormatter {
 
             if (isGenericThinkingOrPlaceholder(label)) continue
 
-            val dedupeKey = label.lowercase(Locale.US)
+            val detail = cleanDetail(event.detail)
+            val dedupeKey = label.lowercase(Locale.US) + "|" + (detail?.lowercase(Locale.US) ?: "")
             if (seenKeys.add(dedupeKey)) {
-                steps.add(label)
+                steps.add(if (detail != null) label + STEP_DETAIL_SEPARATOR + detail else label)
             }
         }
         return steps

@@ -24,6 +24,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -106,8 +109,11 @@ fun AgentProgressTimeline(
                     streamingAssistantText = streamingAssistantText
                 )
             }
+            val activeDetail = remember(events, status) { AgentActivityFormatter.formatActiveDetail(events) }
             ActiveThinkingRow(
                 activeLabel = activeLabel,
+                activeDetail = activeDetail,
+                liveSteps = stepTitles,
                 reducedMotion = reducedMotion,
                 modifier = modifier
             )
@@ -146,10 +152,13 @@ fun AgentProgressTimeline(
 @Composable
 private fun ActiveThinkingRow(
     activeLabel: String,
+    activeDetail: String? = null,
+    liveSteps: List<String> = emptyList(),
     reducedMotion: Boolean,
     modifier: Modifier = Modifier
 ) {
     var textWidthPx by remember { mutableFloatStateOf(240f) }
+    var stepsExpanded by remember { mutableStateOf(false) }
 
     val infiniteTransition = if (!reducedMotion) {
         rememberInfiniteTransition(label = "agent_activity_transition")
@@ -197,12 +206,22 @@ private fun ActiveThinkingRow(
         null
     }
 
-    Row(
+    Column(
         modifier = modifier
+            .fillMaxWidth()
+            .testTag("agent_progress_timeline")
+    ) {
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 40.dp)
             .padding(vertical = 2.dp)
-            .testTag("agent_progress_timeline"),
+            .clickable(
+                enabled = liveSteps.isNotEmpty(),
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { stepsExpanded = !stepsExpanded }
+            .testTag("agent_live_thinking_toggle"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
@@ -266,6 +285,98 @@ private fun ActiveThinkingRow(
                         }
                         .testTag("agent_active_activity_label")
                 )
+            }
+            if (liveSteps.isNotEmpty()) {
+                AgentStrokeGlyph(
+                    type = AgentGlyphType.CHEVRON_RIGHT,
+                    modifier = Modifier
+                        .size(14.dp)
+                        .rotate(if (stepsExpanded) 90f else 0f),
+                    color = AgentColors.Muted,
+                    strokeWidthDp = 2.dp
+                )
+            }
+        }
+    }
+    if (!activeDetail.isNullOrBlank() && !stepsExpanded) {
+        Text(
+            text = activeDetail,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = AgentColors.Muted,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(start = 26.dp, bottom = 8.dp)
+                .testTag("agent_active_activity_detail")
+        )
+    }
+    AnimatedVisibility(
+        visible = stepsExpanded && liveSteps.isNotEmpty(),
+        enter = if (reducedMotion) EnterTransition.None else expandVertically() + fadeIn(),
+        exit = if (reducedMotion) ExitTransition.None else shrinkVertically() + fadeOut()
+    ) {
+        ThinkingStepList(
+            steps = liveSteps,
+            inProgressLast = true,
+            modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 10.dp)
+        )
+    }
+    }
+}
+
+/** Ordered thinking steps: a title and, when the server provided one, a short explanation underneath. */
+@Composable
+private fun ThinkingStepList(
+    steps: List<String>,
+    inProgressLast: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("agent_expanded_steps_list"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        steps.forEachIndexed { index, step ->
+            val (title, detail) = AgentActivityFormatter.splitStep(step)
+            val isLiveStep = inProgressLast && index == steps.lastIndex
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (isLiveStep) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 6.dp, start = 4.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(AgentColors.Muted)
+                    )
+                } else {
+                    AgentStrokeGlyph(
+                        type = AgentGlyphType.CHECK,
+                        modifier = Modifier.padding(top = 2.dp).size(14.dp),
+                        color = AgentColors.Positive,
+                        strokeWidthDp = 2.2.dp
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AgentColors.SubtleText
+                    )
+                    if (!detail.isNullOrBlank()) {
+                        Text(
+                            text = detail,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = AgentColors.Muted
+                        )
+                    }
+                }
             }
         }
     }
@@ -344,32 +455,11 @@ private fun CompletedThoughtSummaryRow(
             enter = if (reducedMotion) EnterTransition.None else expandVertically() + fadeIn(),
             exit = if (reducedMotion) ExitTransition.None else shrinkVertically() + fadeOut()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp, bottom = 10.dp)
-                    .testTag("agent_expanded_steps_list"),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                stepTitles.forEach { step ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        AgentStrokeGlyph(
-                            type = AgentGlyphType.CHECK,
-                            modifier = Modifier.size(14.dp),
-                            color = AgentColors.Positive,
-                            strokeWidthDp = 2.2.dp
-                        )
-                        Text(
-                            text = step,
-                            fontSize = 13.sp,
-                            color = AgentColors.Muted
-                        )
-                    }
-                }
-            }
+            ThinkingStepList(
+                steps = stepTitles,
+                inProgressLast = false,
+                modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+            )
         }
     }
 }

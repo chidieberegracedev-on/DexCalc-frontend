@@ -121,7 +121,9 @@ data class AgentEvent(
     @Json(name = "blockType") val blockType: String? = null,
     @Json(name = "fileName") val fileName: String? = null,
     @Json(name = "messageId") val eventMessageId: String? = null,
-    @Json(name = "assistantMessageId") val assistantMessageId: String? = null
+    @Json(name = "assistantMessageId") val assistantMessageId: String? = null,
+    /** Plain-language explanation of what the server is doing in this step and why (shown under the step title). */
+    @Json(name = "detail") val detail: String? = null
 ) {
     val parsedType: AgentEventType
         get() = AgentEventType.fromWireValue(type)
