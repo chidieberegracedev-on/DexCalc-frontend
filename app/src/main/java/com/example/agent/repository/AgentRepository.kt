@@ -279,7 +279,22 @@ class AgentRepository(
             "application/vnd.ms-excel",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/vnd.ms-powerpoint",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            // Plain-text family: JSON, HTML, XML, YAML, CSS/JS and source code. Android often reports
+            // source files as octet-stream, so that is included and filtered by extension afterwards.
+            "text/*",
+            "application/json",
+            "application/xml",
+            "application/x-yaml",
+            "application/javascript",
+            "application/octet-stream"
+        )
+
+        /** Text-like extensions the backend reads as plain text (sent to it as `text/plain`). */
+        val TEXT_LIKE_ATTACHMENT_EXTENSIONS = setOf(
+            "json", "html", "htm", "xml", "yaml", "yml", "css", "js", "jsx", "ts", "tsx", "kt", "kts",
+            "java", "py", "rb", "go", "rs", "swift", "c", "h", "cpp", "cs", "php", "sql", "sh", "bat",
+            "ini", "toml", "env", "log", "tsv", "gradle", "properties"
         )
 
         private val SYNTHETIC_LOCAL_CONVERSATION_REGEX = Regex("^conv_\\d{13,}$")
@@ -340,6 +355,8 @@ class AgentRepository(
                 }
             }
             if (fromMime != null) return fromMime
+            // JSON/HTML/XML/YAML and source code: the backend reads them as plain text.
+            if (ext in TEXT_LIKE_ATTACHMENT_EXTENSIONS) return "text/plain"
 
             return when (ext) {
                 "jpg", "jpeg" -> "image/jpeg"
@@ -725,20 +742,38 @@ class AgentRepository(
                         ?: msg.id
                 }
 
-            // Ordering rule: rows the server has confirmed are ordered strictly by server `seq`.
-            // Rows that exist only on this device (optimistic user message / assistant placeholder)
-            // carry a *guessed* local `seq` from the same number space as the server's, which also
-            // counts hidden tool rows. A guess can collide with a real `seq` (e.g. message 3 vs the
-            // still-arriving reply to message 2) and the user-first tie-break then puts the newer
-            // question above the older answer. Local-only rows therefore always sort after every
-            // confirmed row, by creation time, until the server confirms them with a real `seq`.
-            fun isLocalOnly(msg: AgentMessage): Boolean = msg.effectiveServerMessageId.isNullOrBlank()
-            return deduplicated.sortedWith(
+            return orderThreadMessagesByTurn(deduplicated)
+        }
+
+        /**
+         * Orders a conversation by TURN so a reply can never drift away from the question it answers.
+         *
+         * Every message is anchored to its run: the anchor is the smallest server-confirmed `seq` of any
+         * message in that run (normally the user's question). A reply therefore always sorts directly after
+         * its own question, even while it is still a local placeholder or has no server ID yet, and an
+         * optimistic new question (whose `seq` is only a local guess that can collide with a real one) can
+         * never jump above the previous answer. Messages without a run fall back to their own `seq`.
+         */
+        fun orderThreadMessagesByTurn(messages: List<AgentMessage>): List<AgentMessage> {
+            fun confirmedSeq(msg: AgentMessage): Long? =
+                if (msg.effectiveServerMessageId.isNullOrBlank()) null else msg.seq?.takeIf { it > 0L }
+            val anchorByRun = HashMap<String, Long>()
+            for (msg in messages) {
+                val run = msg.effectiveRunId ?: continue
+                val seq = confirmedSeq(msg) ?: continue
+                anchorByRun.merge(run, seq) { a, b -> minOf(a, b) }
+            }
+            fun anchor(msg: AgentMessage): Long =
+                msg.effectiveRunId?.let { anchorByRun[it] }
+                    ?: confirmedSeq(msg)
+                    ?: msg.seq?.takeIf { it > 0L }
+                    ?: Long.MAX_VALUE
+            return messages.sortedWith(
                 compareBy<AgentMessage>(
-                    { if (isLocalOnly(it)) 1 else 0 },
-                    { if (isLocalOnly(it)) it.createdAt else (it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE) },
-                    { it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE },
+                    { anchor(it) },
                     { if (it.role == "user") 0 else 1 },
+                    { it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE },
+                    { it.createdAt },
                     { it.serverMessageId ?: it.id }
                 )
             )
@@ -5431,7 +5466,7 @@ class AgentRepository(
         val dao = agentChatDao ?: return emptyFlow()
         if (threadId.isBlank()) return emptyFlow()
         return dao.observeMessagesForThreadForAccount(accountUserId, threadId)
-            .map { entities -> entities.map { it.toDomain() } }
+            .map { entities -> orderThreadMessagesByTurn(entities.map { it.toDomain() }) }
     }
 
     /**

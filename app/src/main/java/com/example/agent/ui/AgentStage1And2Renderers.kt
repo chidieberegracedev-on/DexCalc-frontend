@@ -95,6 +95,8 @@ sealed class ResolvedAgentUiBlock(val block: AgentUiBlock) {
     class Metrics(block: AgentUiBlock) : ResolvedAgentUiBlock(block)
     class Chart(block: AgentUiBlock, val spec: AgentChartSpec) : ResolvedAgentUiBlock(block)
     class Diagram(block: AgentUiBlock, val data: AgentDiagramData) : ResolvedAgentUiBlock(block)
+    class SvgIllustration(block: AgentUiBlock, val data: AgentSvgIllustrationData) : ResolvedAgentUiBlock(block)
+    class HtmlCard(block: AgentUiBlock, val data: AgentHtmlCardData) : ResolvedAgentUiBlock(block)
 
     // Stage 2 Interactive & Rich Native Cards
     class Options(block: AgentUiBlock, val data: AgentOptionsCardData) : ResolvedAgentUiBlock(block)
@@ -153,6 +155,16 @@ object AgentBlockRendererRegistry {
             "chart", "line", "bar", "scatter", "area", "donut" -> {
                 val spec = block.effectiveChart
                 if (spec != null) ResolvedAgentUiBlock.Chart(block, spec)
+                else fallbackOrIgnore(block)
+            }
+            "svg_illustration", "svg", "illustration" -> {
+                val data = block.illustration
+                if (data != null && data.svg.isNotBlank()) ResolvedAgentUiBlock.SvgIllustration(block, data)
+                else fallbackOrIgnore(block)
+            }
+            "html_card", "ui_card" -> {
+                val data = block.htmlCard
+                if (data != null && data.html.isNotBlank()) ResolvedAgentUiBlock.HtmlCard(block, data)
                 else fallbackOrIgnore(block)
             }
             "diagram", "flow", "canvas" -> {
@@ -453,6 +465,7 @@ fun AgentCitationBlock(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        val faviconUrl = source.faviconUrl?.takeIf { it.startsWith("https://") }
                         Box(
                             modifier = Modifier
                                 .size(18.dp)
@@ -460,7 +473,14 @@ fun AgentCitationBlock(
                                 .background(AgentColors.Surface3),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
+                            if (faviconUrl != null) {
+                                coil.compose.AsyncImage(
+                                    model = faviconUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp).clip(CircleShape)
+                                )
+                            }
+                            if (faviconUrl == null) Text(
                                 text = "${idx + 1}",
                                 fontFamily = AgentInterFontFamily,
                                 fontSize = 10.sp,
@@ -1616,7 +1636,7 @@ private enum class GalleryAssetLoadState {
  * - Loads actual image assets (file, content, or https URLs) and handles loading and failure states honestly.
  */
 @Composable
-fun AgentImageGalleryCard(
+fun AgentImageGalleryCardLegacyGrid(
     blockId: String,
     gallery: AgentImagesCardData
 ) {

@@ -371,9 +371,7 @@ interface AgentChatDao {
         """
         SELECT * FROM agent_messages
         WHERE accountUserId = :accountUserId AND threadId = :threadId
-        ORDER BY CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN 1 ELSE 0 END ASC,
-                 CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN createdAt ELSE seq END ASC,
-                 seq ASC,
+        ORDER BY seq ASC,
                  CASE WHEN role = 'user' THEN 0 ELSE 1 END ASC,
                  COALESCE(serverMessageId, id) ASC
         """
@@ -387,9 +385,7 @@ interface AgentChatDao {
         """
         SELECT * FROM agent_messages
         WHERE accountUserId = :accountUserId AND threadId = :threadId
-        ORDER BY CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN 1 ELSE 0 END ASC,
-                 CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN createdAt ELSE seq END ASC,
-                 seq ASC,
+        ORDER BY seq ASC,
                  CASE WHEN role = 'user' THEN 0 ELSE 1 END ASC,
                  COALESCE(serverMessageId, id) ASC
         """
@@ -403,9 +399,7 @@ interface AgentChatDao {
         """
         SELECT * FROM agent_messages
         WHERE threadId = :threadId
-        ORDER BY CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN 1 ELSE 0 END ASC,
-                 CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN createdAt ELSE seq END ASC,
-                 seq ASC,
+        ORDER BY seq ASC,
                  CASE WHEN role = 'user' THEN 0 ELSE 1 END ASC,
                  COALESCE(serverMessageId, id) ASC
         """

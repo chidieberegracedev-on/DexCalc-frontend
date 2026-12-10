@@ -1,0 +1,224 @@
+From 6e09d79e780d3a6f13e0be817b047726dfebb2e6 Mon Sep 17 00:00:00 2001
+From: dev <dev@x>
+Date: Tue, 8 Dec 2026 11:12:11 +0000
+Subject: [PATCH] Order chat by turn so replies stay with their own question
+
+---
+ .../agent/repository/AgentRepository.kt       | 44 +++++++---
+ .../com/example/data/db/AgentChatEntities.kt  | 12 +--
+ .../AgentMessageOrderingRegressionTest.kt     | 84 ++++++++++++-------
+ 3 files changed, 87 insertions(+), 53 deletions(-)
+
+diff --git a/app/src/main/java/com/example/agent/repository/AgentRepository.kt b/app/src/main/java/com/example/agent/repository/AgentRepository.kt
+index 3c54d2e..c7deb5d 100644
+--- a/app/src/main/java/com/example/agent/repository/AgentRepository.kt
++++ b/app/src/main/java/com/example/agent/repository/AgentRepository.kt
+@@ -725,20 +725,38 @@ class AgentRepository(
+                         ?: msg.id
+                 }
+ 
+-            // Ordering rule: rows the server has confirmed are ordered strictly by server `seq`.
+-            // Rows that exist only on this device (optimistic user message / assistant placeholder)
+-            // carry a *guessed* local `seq` from the same number space as the server's, which also
+-            // counts hidden tool rows. A guess can collide with a real `seq` (e.g. message 3 vs the
+-            // still-arriving reply to message 2) and the user-first tie-break then puts the newer
+-            // question above the older answer. Local-only rows therefore always sort after every
+-            // confirmed row, by creation time, until the server confirms them with a real `seq`.
+-            fun isLocalOnly(msg: AgentMessage): Boolean = msg.effectiveServerMessageId.isNullOrBlank()
+-            return deduplicated.sortedWith(
++            return orderThreadMessagesByTurn(deduplicated)
++        }
++
++        /**
++         * Orders a conversation by TURN so a reply can never drift away from the question it answers.
++         *
++         * Every message is anchored to its run: the anchor is the smallest server-confirmed `seq` of any
++         * message in that run (normally the user's question). A reply therefore always sorts directly after
++         * its own question, even while it is still a local placeholder or has no server ID yet, and an
++         * optimistic new question (whose `seq` is only a local guess that can collide with a real one) can
++         * never jump above the previous answer. Messages without a run fall back to their own `seq`.
++         */
++        fun orderThreadMessagesByTurn(messages: List<AgentMessage>): List<AgentMessage> {
++            fun confirmedSeq(msg: AgentMessage): Long? =
++                if (msg.effectiveServerMessageId.isNullOrBlank()) null else msg.seq?.takeIf { it > 0L }
++            val anchorByRun = HashMap<String, Long>()
++            for (msg in messages) {
++                val run = msg.effectiveRunId ?: continue
++                val seq = confirmedSeq(msg) ?: continue
++                anchorByRun.merge(run, seq) { a, b -> minOf(a, b) }
++            }
++            fun anchor(msg: AgentMessage): Long =
++                msg.effectiveRunId?.let { anchorByRun[it] }
++                    ?: confirmedSeq(msg)
++                    ?: msg.seq?.takeIf { it > 0L }
++                    ?: Long.MAX_VALUE
++            return messages.sortedWith(
+                 compareBy<AgentMessage>(
+-                    { if (isLocalOnly(it)) 1 else 0 },
+-                    { if (isLocalOnly(it)) it.createdAt else (it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE) },
+-                    { it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE },
++                    { anchor(it) },
+                     { if (it.role == "user") 0 else 1 },
++                    { it.seq?.takeIf { s -> s > 0L } ?: Long.MAX_VALUE },
++                    { it.createdAt },
+                     { it.serverMessageId ?: it.id }
+                 )
+             )
+@@ -5431,7 +5449,7 @@ class AgentRepository(
+         val dao = agentChatDao ?: return emptyFlow()
+         if (threadId.isBlank()) return emptyFlow()
+         return dao.observeMessagesForThreadForAccount(accountUserId, threadId)
+-            .map { entities -> entities.map { it.toDomain() } }
++            .map { entities -> orderThreadMessagesByTurn(entities.map { it.toDomain() }) }
+     }
+ 
+     /**
+diff --git a/app/src/main/java/com/example/data/db/AgentChatEntities.kt b/app/src/main/java/com/example/data/db/AgentChatEntities.kt
+index 81ee731..183ea5a 100644
+--- a/app/src/main/java/com/example/data/db/AgentChatEntities.kt
++++ b/app/src/main/java/com/example/data/db/AgentChatEntities.kt
+@@ -371,9 +371,7 @@ interface AgentChatDao {
+         """
+         SELECT * FROM agent_messages
+         WHERE accountUserId = :accountUserId AND threadId = :threadId
+-        ORDER BY CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN 1 ELSE 0 END ASC,
+-                 CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN createdAt ELSE seq END ASC,
+-                 seq ASC,
++        ORDER BY seq ASC,
+                  CASE WHEN role = 'user' THEN 0 ELSE 1 END ASC,
+                  COALESCE(serverMessageId, id) ASC
+         """
+@@ -387,9 +385,7 @@ interface AgentChatDao {
+         """
+         SELECT * FROM agent_messages
+         WHERE accountUserId = :accountUserId AND threadId = :threadId
+-        ORDER BY CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN 1 ELSE 0 END ASC,
+-                 CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN createdAt ELSE seq END ASC,
+-                 seq ASC,
++        ORDER BY seq ASC,
+                  CASE WHEN role = 'user' THEN 0 ELSE 1 END ASC,
+                  COALESCE(serverMessageId, id) ASC
+         """
+@@ -403,9 +399,7 @@ interface AgentChatDao {
+         """
+         SELECT * FROM agent_messages
+         WHERE threadId = :threadId
+-        ORDER BY CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN 1 ELSE 0 END ASC,
+-                 CASE WHEN serverMessageId IS NULL AND (substr(id, 1, 4) = 'msg_' OR substr(id, 1, 4) = 'run_') THEN createdAt ELSE seq END ASC,
+-                 seq ASC,
++        ORDER BY seq ASC,
+                  CASE WHEN role = 'user' THEN 0 ELSE 1 END ASC,
+                  COALESCE(serverMessageId, id) ASC
+         """
+diff --git a/app/src/test/java/com/example/agent/AgentMessageOrderingRegressionTest.kt b/app/src/test/java/com/example/agent/AgentMessageOrderingRegressionTest.kt
+index f9eed8a..edee76c 100644
+--- a/app/src/test/java/com/example/agent/AgentMessageOrderingRegressionTest.kt
++++ b/app/src/test/java/com/example/agent/AgentMessageOrderingRegressionTest.kt
+@@ -6,51 +6,73 @@ import org.junit.Assert.assertEquals
+ import org.junit.Test
+ 
+ /**
+- * Regression: the third message used to jump above the second reply because an optimistic local
+- * message guessed a `seq` (max + 1) that collided with the server's real `seq` for the still-arriving
+- * assistant reply, and the user-first tie-break then sorted the newer question first.
++ * A reply must stay attached to the question of its own run:
++ *  - an optimistic question whose guessed `seq` collides with a real one must not jump above an answer,
++ *  - a finished reply without a server ID must not drift below the next (already confirmed) question.
+  */
+ class AgentMessageOrderingRegressionTest {
+ 
+-    private fun server(id: String, role: String, seq: Long, createdAt: Long) = AgentMessage(
+-        id = id, serverMessageId = id, role = role, content = id, createdAt = createdAt, seq = seq, status = "completed"
++    private fun server(id: String, role: String, seq: Long, run: String, createdAt: Long) = AgentMessage(
++        id = id, serverMessageId = id, role = role, content = id, createdAt = createdAt, seq = seq,
++        runId = run, status = "completed"
+     )
+ 
++    private fun order(messages: List<AgentMessage>) =
++        AgentRepository.orderThreadMessagesByTurn(messages).map { it.content }
++
+     @Test
+-    fun localPendingMessageWithCollidingSeqSortsAfterConfirmedReply() {
+-        // Server: u1=1, a1=2, u2=3, a2=4. Device has not seen tool rows or a2's final seq yet.
+-        val existing = listOf(
+-            server("u1", "user", 1, 1_000),
+-            server("a1", "assistant", 2, 2_000),
+-            server("u2", "user", 3, 3_000),
+-            // Optimistic third question guessed seq 4 (max + 1) -> collides with a2's real seq.
+-            AgentMessage(id = "msg_user_local3", clientMessageId = "c3", role = "user", content = "q3",
+-                createdAt = 5_000, seq = 4L, status = "sending")
+-        )
+-        val incoming = listOf(server("a2", "assistant", 4, 4_000))
++    fun optimisticQuestionWithCollidingSeqSortsAfterTheStillArrivingReply() {
++        val ordered = AgentRepository.mergeAndSortThreadMessages(
++            listOf(
++                server("u1", "user", 1, "r1", 1_000),
++                server("a1", "assistant", 2, "r1", 2_000),
++                server("u2", "user", 3, "r2", 3_000),
++                AgentMessage(id = "msg_user_local3", clientMessageId = "c3", role = "user", content = "q3",
++                    createdAt = 5_000, seq = 4L, status = "sending")
++            ),
++            listOf(server("a2", "assistant", 4, "r2", 4_000))
++        ).map { it.content }
++        assertEquals(listOf("u1", "a1", "u2", "a2", "q3"), ordered)
++    }
+ 
+-        val ids = AgentRepository.mergeAndSortThreadMessages(existing, incoming).map { it.content }
+-        assertEquals(listOf("u1", "a1", "u2", "a2", "q3"), ids)
++    @Test
++    fun finishedReplyWithoutServerIdStaysUnderItsOwnQuestionWhileTheNextRunIsActive() {
++        val oldReply = AgentMessage(
++            id = "msg_assistant_r1", role = "assistant", content = "old reply", createdAt = 9_000,
++            seq = 2L, runId = "r1", status = "completed"
++        )
++        val ordered = order(listOf(
++            server("u2", "user", 3, "r2", 3_000),                      // new question, already confirmed
++            server("a2", "assistant", 4, "r2", 3_100).copy(status = "running"),
++            oldReply,
++            server("u1", "user", 1, "r1", 1_000)
++        ))
++        assertEquals(listOf("u1", "old reply", "u2", "a2"), ordered)
+     }
+ 
+     @Test
+     fun confirmedMessagesIgnoreTimestampsAndFollowSeq() {
+-        val merged = AgentRepository.mergeAndSortThreadMessages(
+-            emptyList(),
+-            listOf(server("a1", "assistant", 2, 1_000), server("u1", "user", 1, 9_000))
++        assertEquals(
++            listOf("u1", "a1"),
++            order(listOf(server("a1", "assistant", 2, "r1", 1_000), server("u1", "user", 1, "r1", 9_000)))
+         )
+-        assertEquals(listOf("u1", "a1"), merged.map { it.content })
+     }
+ 
+     @Test
+-    fun twoPendingLocalMessagesKeepSendOrder() {
+-        val merged = AgentRepository.mergeAndSortThreadMessages(
+-            listOf(
+-                AgentMessage(id = "msg_user_b", clientMessageId = "cb", role = "user", content = "second", createdAt = 2_000, seq = 3L),
+-                AgentMessage(id = "msg_user_a", clientMessageId = "ca", role = "user", content = "first", createdAt = 1_000, seq = 3L)
+-            ),
+-            emptyList()
+-        )
+-        assertEquals(listOf("first", "second"), merged.map { it.content })
++    fun twoPendingLocalQuestionsKeepSendOrder() {
++        val ordered = order(listOf(
++            AgentMessage(id = "msg_user_b", clientMessageId = "cb", role = "user", content = "second", createdAt = 2_000, seq = 5L),
++            AgentMessage(id = "msg_user_a", clientMessageId = "ca", role = "user", content = "first", createdAt = 1_000, seq = 4L)
++        ))
++        assertEquals(listOf("first", "second"), ordered)
++    }
++
++    @Test
++    fun aReplyAlwaysFollowsItsQuestionEvenWithEqualSeq() {
++        val ordered = order(listOf(
++            server("a1", "assistant", 5, "r1", 1_000),
++            server("u1", "user", 5, "r1", 1_000)
++        ))
++        assertEquals(listOf("u1", "a1"), ordered)
+     }
+ }
+-- 
+2.43.0
+

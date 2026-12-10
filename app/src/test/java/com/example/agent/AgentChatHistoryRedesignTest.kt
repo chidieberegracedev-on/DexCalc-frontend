@@ -30,8 +30,14 @@ import com.example.agent.model.AgentThreadSearchResponse
 import com.example.agent.model.AgentThreadsListResponse
 import com.example.agent.network.AgentApiClient
 import com.example.agent.repository.AgentRepository
+import com.example.agent.model.AgentArtifactListItem
+import com.example.agent.ui.AgentArtifactsLibraryPanel
 import com.example.agent.ui.AgentChatsHistoryScreen
 import com.example.agent.ui.partitionPinnedAndRegularActiveThreads
+import com.example.agent.ui.resolvedArtifactsBackgroundColor
+import com.example.agent.ui.resolvedArtifactsCardColor
+import com.example.agent.ui.resolvedHistoryBackgroundColor
+import com.example.ui.theme.DexCalcTheme
 import com.example.data.db.AgentProjectEntity
 import com.example.data.db.AgentThreadEntity
 import com.example.data.db.DexCalcDatabase
@@ -1127,5 +1133,84 @@ class AgentChatHistoryRedesignTest {
         assertEquals(listOf(setOf(regularId)), deletedCalls)
         composeTestRule.onNodeWithTag("agent_history_row_$regularId").assertDoesNotExist()
         composeTestRule.onNodeWithTag("agent_history_row_$pinnedId").assertIsDisplayed()
+    }
+
+    @Test
+    fun lightThemeHistoryPanelUsesWhiteBackground_whileDarkThemeUsesGray() {
+        assertEquals(androidx.compose.ui.graphics.Color.White, resolvedHistoryBackgroundColor(isDarkTheme = false))
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF1E1E22), resolvedHistoryBackgroundColor(isDarkTheme = true))
+
+        val thread = AgentConversationThread(
+            conversationId = "light-thread-1",
+            title = "Tax bracket check",
+            subtitle = "Tax calc",
+            updatedAt = System.currentTimeMillis() - 120_000L,
+            pinnedAt = System.currentTimeMillis() - 60_000L
+        )
+        composeTestRule.setContent {
+            DexCalcTheme(darkTheme = false) {
+                AgentChatsHistoryScreen(
+                    threads = listOf(thread),
+                    pinnedThreads = listOf(thread),
+                    onBackClick = {},
+                    onSelectThread = {},
+                    onNewChatClick = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("agent_history_drawer_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("agent_history_row_pin_icon_light-thread-1", useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun artifactsLibraryPanel_supportsDarkAndLightThemesAndFiltering() {
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF0E0E0F), resolvedArtifactsBackgroundColor(isDarkTheme = true))
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF1B1B1D), resolvedArtifactsCardColor(isDarkTheme = true))
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFF7F8FA), resolvedArtifactsBackgroundColor(isDarkTheme = false))
+        assertEquals(androidx.compose.ui.graphics.Color.White, resolvedArtifactsCardColor(isDarkTheme = false))
+
+        val now = System.currentTimeMillis()
+        val sampleArtifacts = listOf(
+            AgentArtifactListItem(
+                artifactId = "art_web_1",
+                title = "Programming Tutor Bio Link",
+                artifactType = "website",
+                byteSize = 8_192L,
+                createdAt = now - 2 * 86_400_000L
+            ),
+            AgentArtifactListItem(
+                artifactId = "art_pdf_1",
+                title = "How to Code: A Beginner's Guide",
+                format = "pdf",
+                byteSize = 109_363L,
+                createdAt = now - 2 * 86_400_000L
+            )
+        )
+        var openedId: String? = null
+        composeTestRule.setContent {
+            DexCalcTheme(darkTheme = false) {
+                AgentArtifactsLibraryPanel(
+                    loadArtifacts = { sampleArtifacts },
+                    onBack = {},
+                    onOpen = { openedId = it.effectiveArtifactId },
+                    isDarkTheme = false
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("agent_artifacts_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("agent_artifact_card_art_web_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("agent_artifact_card_art_pdf_1").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("agent_artifacts_filter_websites").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("agent_artifact_card_art_web_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("agent_artifact_card_art_pdf_1").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("agent_artifact_card_art_web_1").performClick()
+        assertEquals("art_web_1", openedId)
     }
 }

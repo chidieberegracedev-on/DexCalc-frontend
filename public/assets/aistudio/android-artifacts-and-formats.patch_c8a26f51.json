@@ -1,0 +1,584 @@
+From c867d0ae583be087acd1cd3336f67f83694a0151 Mon Sep 17 00:00:00 2001
+From: dev <dev@x>
+Date: Tue, 8 Dec 2026 22:52:48 +0000
+Subject: [PATCH 1/3] Accept JSON/HTML/XML/YAML and source files as attachments
+
+---
+ .../agent/repository/AgentRepository.kt       | 19 +++++++++++-
+ .../agent/AgentAttachmentFormatsTest.kt       | 31 +++++++++++++++++++
+ 2 files changed, 49 insertions(+), 1 deletion(-)
+ create mode 100644 app/src/test/java/com/example/agent/AgentAttachmentFormatsTest.kt
+
+diff --git a/app/src/main/java/com/example/agent/repository/AgentRepository.kt b/app/src/main/java/com/example/agent/repository/AgentRepository.kt
+index 3c54d2e..d282891 100644
+--- a/app/src/main/java/com/example/agent/repository/AgentRepository.kt
++++ b/app/src/main/java/com/example/agent/repository/AgentRepository.kt
+@@ -279,7 +279,22 @@ class AgentRepository(
+             "application/vnd.ms-excel",
+             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+             "application/vnd.ms-powerpoint",
+-            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
++            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
++            // Plain-text family: JSON, HTML, XML, YAML, CSS/JS and source code. Android often reports
++            // source files as octet-stream, so that is included and filtered by extension afterwards.
++            "text/*",
++            "application/json",
++            "application/xml",
++            "application/x-yaml",
++            "application/javascript",
++            "application/octet-stream"
++        )
++
++        /** Text-like extensions the backend reads as plain text (sent to it as `text/plain`). */
++        val TEXT_LIKE_ATTACHMENT_EXTENSIONS = setOf(
++            "json", "html", "htm", "xml", "yaml", "yml", "css", "js", "jsx", "ts", "tsx", "kt", "kts",
++            "java", "py", "rb", "go", "rs", "swift", "c", "h", "cpp", "cs", "php", "sql", "sh", "bat",
++            "ini", "toml", "env", "log", "tsv", "gradle", "properties"
+         )
+ 
+         private val SYNTHETIC_LOCAL_CONVERSATION_REGEX = Regex("^conv_\\d{13,}$")
+@@ -340,6 +355,8 @@ class AgentRepository(
+                 }
+             }
+             if (fromMime != null) return fromMime
++            // JSON/HTML/XML/YAML and source code: the backend reads them as plain text.
++            if (ext in TEXT_LIKE_ATTACHMENT_EXTENSIONS) return "text/plain"
+ 
+             return when (ext) {
+                 "jpg", "jpeg" -> "image/jpeg"
+diff --git a/app/src/test/java/com/example/agent/AgentAttachmentFormatsTest.kt b/app/src/test/java/com/example/agent/AgentAttachmentFormatsTest.kt
+new file mode 100644
+index 0000000..e585e7f
+--- /dev/null
++++ b/app/src/test/java/com/example/agent/AgentAttachmentFormatsTest.kt
+@@ -0,0 +1,31 @@
++package com.example.agent
++
++import com.example.agent.repository.AgentRepository
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class AgentAttachmentFormatsTest {
++    @Test
++    fun codeAndDataFilesAreSentAsPlainText() {
++        for (name in listOf("data.json", "index.html", "App.kt", "script.py", "styles.css", "config.yaml", "build.gradle")) {
++            assertEquals(name, "text/plain", AgentRepository.resolveAttachmentContentType(name, "application/octet-stream"))
++        }
++    }
++
++    @Test
++    fun existingDocumentTypesAreUnchanged() {
++        assertEquals("text/markdown", AgentRepository.resolveAttachmentContentType("README.md", "text/plain"))
++        assertEquals(
++            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
++            AgentRepository.resolveAttachmentContentType("Report.docx", null)
++        )
++        assertEquals("application/pdf", AgentRepository.resolveAttachmentContentType("a.pdf", "application/pdf"))
++    }
++
++    @Test
++    fun trulyUnsupportedFilesAreStillRejected() {
++        assertNull(AgentRepository.resolveAttachmentContentType("movie.mp4", "video/mp4"))
++        assertNull(AgentRepository.resolveAttachmentContentType("archive.zip", "application/zip"))
++    }
++}
+-- 
+2.43.0
+
+
+From af63f48025c09fcec30ec0e235a023087f7a79b9 Mon Sep 17 00:00:00 2001
+From: dev <dev@x>
+Date: Tue, 8 Dec 2026 22:54:01 +0000
+Subject: [PATCH 2/3] Add Artifacts panel to chat history: every built file as
+ white cards, opens the full-screen viewer
+
+---
+ .../agent/ui/AgentArtifactsLibraryPanel.kt    | 290 ++++++++++++++++++
+ .../agent/ui/AgentChatsHistoryScreen.kt       |  31 ++
+ .../example/agent/ui/AgentResponseRenderer.kt |  12 +
+ .../AgentArtifactsPanelFormattersTest.kt      |  29 ++
+ 4 files changed, 362 insertions(+)
+ create mode 100644 app/src/main/java/com/example/agent/ui/AgentArtifactsLibraryPanel.kt
+ create mode 100644 app/src/test/java/com/example/agent/AgentArtifactsPanelFormattersTest.kt
+
+diff --git a/app/src/main/java/com/example/agent/ui/AgentArtifactsLibraryPanel.kt b/app/src/main/java/com/example/agent/ui/AgentArtifactsLibraryPanel.kt
+new file mode 100644
+index 0000000..90522ab
+--- /dev/null
++++ b/app/src/main/java/com/example/agent/ui/AgentArtifactsLibraryPanel.kt
+@@ -0,0 +1,290 @@
++package com.example.agent.ui
++
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.LazyRow
++import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.rounded.ArrowBack
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import com.example.agent.network.AgentApiResult
++import com.example.agent.model.AgentArtifactListItem
++import com.example.agent.repository.AgentRepository
++import java.util.Locale
++import java.util.concurrent.TimeUnit
++
++private val PanelBg = Color(0xFF1E1E22)
++private val PanelButton = Color(0xFF2A2A2F)
++private val PanelTextOnDark = Color(0xFFF2F2F7)
++private val PanelMutedOnDark = Color(0xFF8E8E93)
++private val CardWhite = Color(0xFFFFFFFF)
++private val CardTitle = Color(0xFF14151A)
++private val CardMeta = Color(0xFF6B6F7A)
++private val ChipSelected = Color(0xFFF2F2F7)
++
++/** Loads up to `maxItems` of the user's artifacts across every chat (newest first), following the cursor. */
++internal suspend fun loadAllArtifacts(repository: AgentRepository, maxItems: Int = 150): List<AgentArtifactListItem> {
++    val items = ArrayList<AgentArtifactListItem>()
++    var beforeCreatedAt: String? = null
++    var beforeId: String? = null
++    while (items.size < maxItems) {
++        val result = repository.listArtifacts(limit = 50, beforeCreatedAt = beforeCreatedAt, beforeId = beforeId)
++        if (result !is AgentApiResult.Success) {
++            if (items.isEmpty()) throw IllegalStateException("Could not load artifacts")
++            break
++        }
++        items += result.data.effectiveArtifacts
++        val cursor = result.data.nextCursor
++        if (!result.data.hasMore || cursor == null) break
++        beforeCreatedAt = cursor.beforeCreatedAt
++        beforeId = cursor.beforeId
++    }
++    return items.distinctBy { it.effectiveArtifactId }
++}
++
++private enum class ArtifactFilter(val label: String) { ALL("All"), WEBSITES("Websites"), DOCUMENTS("Documents"), FILES("Files") }
++
++private fun AgentArtifactListItem.formatLabel(): String =
++    (format?.takeIf { it.isNotBlank() } ?: artifactType?.takeIf { it.isNotBlank() }
++        ?: fileName?.substringAfterLast('.', "")?.takeIf { it.isNotBlank() } ?: "FILE")
++        .trim().uppercase(Locale.US)
++
++private fun AgentArtifactListItem.matches(filter: ArtifactFilter): Boolean {
++    val label = formatLabel()
++    val isWebsite = artifactType.equals("website", true) || label == "WEBSITE"
++    val isDocument = label in setOf("PDF", "DOCX", "DOC", "RTF", "ODT", "MD", "MARKDOWN", "TXT")
++    return when (filter) {
++        ArtifactFilter.ALL -> true
++        ArtifactFilter.WEBSITES -> isWebsite
++        ArtifactFilter.DOCUMENTS -> isDocument
++        ArtifactFilter.FILES -> !isWebsite && !isDocument
++    }
++}
++
++internal fun formatArtifactSize(bytes: Long?): String? {
++    val size = bytes?.takeIf { it > 0 } ?: return null
++    return when {
++        size < 1024 -> "$size B"
++        size < 1024 * 1024 -> String.format(Locale.US, "%.1f KB", size / 1024.0)
++        else -> String.format(Locale.US, "%.1f MB", size / (1024.0 * 1024.0))
++    }
++}
++
++internal fun formatArtifactAge(createdAtMillis: Long, nowMillis: Long = System.currentTimeMillis()): String? {
++    if (createdAtMillis <= 0L) return null
++    val minutes = TimeUnit.MILLISECONDS.toMinutes((nowMillis - createdAtMillis).coerceAtLeast(0))
++    return when {
++        minutes < 1 -> "Just now"
++        minutes < 60 -> "${minutes}m ago"
++        minutes < 60 * 24 -> "${minutes / 60}h ago"
++        minutes < 60 * 24 * 7 -> "${minutes / (60 * 24)}d ago"
++        else -> "${minutes / (60 * 24 * 7)}w ago"
++    }
++}
++
++/**
++ * Every file the agent has built for the user, across all chats, as white cards.
++ * Tapping a card opens the full-screen viewer (preview, share, "Ask AI to change this").
++ */
++@Composable
++internal fun AgentArtifactsLibraryPanel(
++    loadArtifacts: suspend () -> List<AgentArtifactListItem>,
++    onBack: () -> Unit,
++    onOpen: (AgentArtifactListItem) -> Unit,
++    modifier: Modifier = Modifier
++) {
++    var items by remember { mutableStateOf<List<AgentArtifactListItem>>(emptyList()) }
++    var isLoading by remember { mutableStateOf(true) }
++    var loadFailed by remember { mutableStateOf(false) }
++    var reloadToken by remember { mutableIntStateOf(0) }
++    var filter by remember { mutableStateOf(ArtifactFilter.ALL) }
++
++    LaunchedEffect(reloadToken) {
++        isLoading = true
++        loadFailed = false
++        runCatching { loadArtifacts() }
++            .onSuccess { items = it }
++            .onFailure { loadFailed = true }
++        isLoading = false
++    }
++
++    val visible = remember(items, filter) { items.filter { it.matches(filter) } }
++
++    Column(
++        modifier = modifier
++            .fillMaxSize()
++            .background(PanelBg)
++            .testTag("agent_artifacts_panel")
++    ) {
++        Row(
++            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            Box(
++                modifier = Modifier
++                    .size(44.dp)
++                    .clip(CircleShape)
++                    .background(PanelButton)
++                    .clickable(role = Role.Button, onClick = onBack)
++                    .semantics { contentDescription = "Back" }
++                    .testTag("agent_artifacts_back_btn"),
++                contentAlignment = Alignment.Center
++            ) {
++                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = PanelTextOnDark, modifier = Modifier.size(20.dp))
++            }
++            Spacer(Modifier.width(12.dp))
++            Text("Artifacts", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PanelTextOnDark)
++            if (items.isNotEmpty()) {
++                Spacer(Modifier.width(8.dp))
++                Text(items.size.toString(), fontSize = 14.sp, color = PanelMutedOnDark)
++            }
++        }
++
++        if (items.isNotEmpty()) {
++            LazyRow(
++                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
++                horizontalArrangement = Arrangement.spacedBy(8.dp),
++                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
++            ) {
++                items(ArtifactFilter.values().toList()) { option ->
++                    val selected = option == filter
++                    Box(
++                        modifier = Modifier
++                            .clip(RoundedCornerShape(50))
++                            .background(if (selected) ChipSelected else PanelButton)
++                            .clickable { filter = option }
++                            .padding(horizontal = 14.dp, vertical = 8.dp)
++                            .testTag("agent_artifacts_filter_${option.name.lowercase(Locale.US)}")
++                    ) {
++                        Text(
++                            option.label,
++                            fontSize = 13.sp,
++                            fontWeight = FontWeight.Medium,
++                            color = if (selected) CardTitle else PanelTextOnDark
++                        )
++                    }
++                }
++            }
++        }
++
++        when {
++            isLoading && items.isEmpty() -> CenteredNote("Loading your files…")
++            loadFailed && items.isEmpty() -> Column(
++                modifier = Modifier.fillMaxSize(),
++                verticalArrangement = Arrangement.Center,
++                horizontalAlignment = Alignment.CenterHorizontally
++            ) {
++                Text("Couldn’t load your files", color = PanelTextOnDark, fontSize = 15.sp)
++                Spacer(Modifier.height(12.dp))
++                Box(
++                    modifier = Modifier.clip(RoundedCornerShape(50)).background(ChipSelected)
++                        .clickable { reloadToken++ }.padding(horizontal = 18.dp, vertical = 10.dp)
++                ) { Text("Try again", color = CardTitle, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
++            }
++            items.isEmpty() -> CenteredNote("Websites, PDFs and files DexCalc AI builds for you will appear here.")
++            visible.isEmpty() -> CenteredNote("Nothing in this filter yet.")
++            else -> LazyColumn(
++                modifier = Modifier.fillMaxSize(),
++                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
++                verticalArrangement = Arrangement.spacedBy(10.dp)
++            ) {
++                items(visible, key = { it.effectiveArtifactId.ifBlank { it.hashCode().toString() } }) { item ->
++                    ArtifactWhiteCard(item = item, onClick = { onOpen(item) })
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun CenteredNote(text: String) {
++    Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
++        Text(text, color = PanelMutedOnDark, fontSize = 14.sp, lineHeight = 20.sp)
++    }
++}
++
++@Composable
++private fun ArtifactWhiteCard(item: AgentArtifactListItem, onClick: () -> Unit) {
++    val label = item.formatLabel()
++    val visual = artifactVisualFor(label)
++    val meta = listOfNotNull(
++        visual.kindLabel,
++        formatArtifactSize(item.byteSize),
++        item.version?.takeIf { it > 1 }?.let { "v$it" },
++        formatArtifactAge(item.createdAt)
++    ).joinToString(" · ")
++    val shape = RoundedCornerShape(18.dp)
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .clip(shape)
++            .background(CardWhite)
++            .clickable(role = Role.Button, onClick = onClick)
++            .padding(12.dp)
++            .testTag("agent_artifact_card_${item.effectiveArtifactId}"),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        Box(
++            modifier = Modifier
++                .size(48.dp)
++                .clip(RoundedCornerShape(14.dp))
++                .background(visual.tint.copy(alpha = 0.14f)),
++            contentAlignment = Alignment.Center
++        ) {
++            Text(
++                text = label.take(4),
++                fontSize = 11.sp,
++                fontWeight = FontWeight.Bold,
++                color = visual.tint
++            )
++        }
++        Spacer(Modifier.width(12.dp))
++        Column(modifier = Modifier.weight(1f)) {
++            Text(
++                item.effectiveTitle,
++                fontSize = 15.sp,
++                fontWeight = FontWeight.SemiBold,
++                color = CardTitle,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis
++            )
++            Spacer(Modifier.height(2.dp))
++            Text(meta, fontSize = 12.sp, color = CardMeta, maxLines = 1, overflow = TextOverflow.Ellipsis)
++        }
++    }
++}
+diff --git a/app/src/main/java/com/example/agent/ui/AgentChatsHistoryScreen.kt b/app/src/main/java/com/example/agent/ui/AgentChatsHistoryScreen.kt
+index a5cb2a9..b0ce75a 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentChatsHistoryScreen.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentChatsHistoryScreen.kt
+@@ -278,6 +278,8 @@ fun AgentChatsHistoryScreen(
+     onOpenArchivedView: (() -> Unit)? = null,
+     onLoadMoreArchivedThreads: (() -> Unit)? = null,
+     onOpenProjectsView: (() -> Unit)? = null,
++    onLoadArtifacts: (suspend () -> List<com.example.agent.model.AgentArtifactListItem>)? = null,
++    onOpenArtifact: ((com.example.agent.model.AgentArtifactListItem) -> Unit)? = null,
+     onOpenProjectDetailView: ((projectId: String) -> Unit)? = null,
+     onLoadMoreProjectThreads: ((projectId: String) -> Unit)? = null,
+     onBackClick: () -> Unit,
+@@ -305,6 +307,7 @@ fun AgentChatsHistoryScreen(
+     var isSelectionMode by remember { mutableStateOf(false) }
+     var selectedThreadIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+     var subPanelMode by remember { mutableStateOf<HistorySubPanelMode?>(null) }
++    var showArtifactsPanel by remember { mutableStateOf(false) }
+ 
+     var isSearchActive by remember { mutableStateOf(false) }
+     var searchQuery by remember { mutableStateOf("") }
+@@ -354,6 +357,7 @@ fun AgentChatsHistoryScreen(
+ 
+     BackHandler {
+         when {
++            showArtifactsPanel -> showArtifactsPanel = false
+             contextMenuThread != null -> contextMenuThread = null
+             showPinLimitSheet -> showPinLimitSheet = false
+             showNewProjectSheet -> showNewProjectSheet = false
+@@ -1033,6 +1037,17 @@ fun AgentChatsHistoryScreen(
+                                     }
+                                 )
+                             }
++                            if (onLoadArtifacts != null) {
++                                item(key = "nav_artifacts_row") {
++                                    HistoryNavEntryRow(
++                                        icon = Icons.Outlined.Folder,
++                                        label = "Artifacts",
++                                        countText = null,
++                                        testTag = "agent_chats_nav_artifacts",
++                                        onClick = { showArtifactsPanel = true }
++                                    )
++                                }
++                            }
+                         }
+ 
+                         if (isFilteringBySearch) {
+@@ -1309,6 +1324,22 @@ fun AgentChatsHistoryScreen(
+                 }
+             }
+ 
++            // Artifacts overlay: every file the agent built, across all chats.
++            AnimatedVisibility(
++                visible = showArtifactsPanel && onLoadArtifacts != null,
++                enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(260)),
++                exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(240)),
++                modifier = Modifier.fillMaxSize()
++            ) {
++                if (onLoadArtifacts != null) {
++                    AgentArtifactsLibraryPanel(
++                        loadArtifacts = onLoadArtifacts,
++                        onBack = { showArtifactsPanel = false },
++                        onOpen = { item -> onOpenArtifact?.invoke(item) }
++                    )
++                }
++            }
++
+             // Sub-Panel Overlay: Projects List, Project Detail, or Archived List
+             AnimatedVisibility(
+                 visible = subPanelMode != null,
+diff --git a/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt b/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
+index adf3066..996ea3f 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
+@@ -5428,6 +5428,18 @@ fun DexCalcAgentScreen(
+                 )
+             ) {
+                 AgentChatsHistoryScreen(
++                    onLoadArtifacts = artifactRepository?.let { repo -> suspend { loadAllArtifacts(repo) } },
++                    onOpenArtifact = { item ->
++                        activeArtifactViewerTarget = AgentArtifactViewerTarget(
++                            artifactId = item.effectiveArtifactId,
++                            title = item.effectiveTitle,
++                            fileName = item.fileName,
++                            mimeType = item.mimeType,
++                            format = item.format ?: item.artifactType,
++                            threadId = item.threadId,
++                            sizeBytes = item.byteSize
++                        )
++                    },
+                     threads = state.conversationHistory,
+                     pinnedThreads = state.pinnedConversationHistory,
+                     archivedThreads = state.archivedConversationHistory,
+diff --git a/app/src/test/java/com/example/agent/AgentArtifactsPanelFormattersTest.kt b/app/src/test/java/com/example/agent/AgentArtifactsPanelFormattersTest.kt
+new file mode 100644
+index 0000000..4d0d0d9
+--- /dev/null
++++ b/app/src/test/java/com/example/agent/AgentArtifactsPanelFormattersTest.kt
+@@ -0,0 +1,29 @@
++package com.example.agent
++
++import com.example.agent.ui.formatArtifactAge
++import com.example.agent.ui.formatArtifactSize
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class AgentArtifactsPanelFormattersTest {
++    @Test
++    fun sizesAreHumanReadable() {
++        assertNull(formatArtifactSize(null))
++        assertNull(formatArtifactSize(0))
++        assertEquals("512 B", formatArtifactSize(512))
++        assertEquals("8.0 KB", formatArtifactSize(8 * 1024L))
++        assertEquals("2.5 MB", formatArtifactSize((2.5 * 1024 * 1024).toLong()))
++    }
++
++    @Test
++    fun agesAreRelative() {
++        val now = 1_000_000_000_000L
++        assertNull(formatArtifactAge(0L, now))
++        assertEquals("Just now", formatArtifactAge(now - 20_000, now))
++        assertEquals("5m ago", formatArtifactAge(now - 5 * 60_000L, now))
++        assertEquals("3h ago", formatArtifactAge(now - 3 * 3_600_000L, now))
++        assertEquals("2d ago", formatArtifactAge(now - 2 * 86_400_000L, now))
++        assertEquals("2w ago", formatArtifactAge(now - 15 * 86_400_000L, now))
++    }
++}
+-- 
+2.43.0
+
+
+From 6236da01deb854fbe2087dd36054e556e078025f Mon Sep 17 00:00:00 2001
+From: dev <dev@x>
+Date: Tue, 8 Dec 2026 22:55:01 +0000
+Subject: [PATCH 3/3] Prefill the AI name from sign-up
+
+---
+ .../example/ui/screens/AccountProfileScreen.kt   | 16 +++++++++++++---
+ 1 file changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/app/src/main/java/com/example/ui/screens/AccountProfileScreen.kt b/app/src/main/java/com/example/ui/screens/AccountProfileScreen.kt
+index 505f4b9..f95948d 100644
+--- a/app/src/main/java/com/example/ui/screens/AccountProfileScreen.kt
++++ b/app/src/main/java/com/example/ui/screens/AccountProfileScreen.kt
+@@ -228,6 +228,12 @@ fun AccountProfileScreen(
+         accountProfile?.preferredName?.trim().orEmpty()
+     }
+ 
++    // The name given at sign-up is the default; the user only types something here to override it.
++    val suggestedPreferredName = remember(effectiveDisplayName) {
++        effectiveDisplayName.trim().substringBefore(' ').takeIf { it.isNotBlank() && !it.contains('@') }.orEmpty()
++    }
++    val shownPreferredName = effectivePreferredName.ifBlank { suggestedPreferredName }
++
+     val effectiveSignInMethodLabel = remember(accountProfile) {
+         accountProfile?.signInMethodDisplayLabel ?: "Email and password"
+     }
+@@ -568,15 +574,19 @@ fun AccountProfileScreen(
+                     )
+                     HtmlCardRow(
+                         title = "What should DexCalc call you?",
+-                        subtitle = "Preferred name used by DexCalc AI",
++                        subtitle = if (effectivePreferredName.isBlank() && suggestedPreferredName.isNotBlank()) {
++                            "From your sign-up · tap to change"
++                        } else {
++                            "Preferred name used by DexCalc AI"
++                        },
+                         icon = HtmlIconName.USER,
+-                        trailingValue = effectivePreferredName.ifBlank { "Add name" },
++                        trailingValue = shownPreferredName.ifBlank { "Add name" },
+                         showChevron = true,
+                         showTopDivider = true,
+                         palette = palette,
+                         testTag = "account_row_preferred_name",
+                         onClick = {
+-                            draftPreferredName = effectivePreferredName
++                            draftPreferredName = shownPreferredName
+                             activeSheet = AccountSheetType.EditPreferredName
+                         }
+                     )
+-- 
+2.43.0
+

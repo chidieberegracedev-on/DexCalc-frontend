@@ -228,6 +228,12 @@ fun AccountProfileScreen(
         accountProfile?.preferredName?.trim().orEmpty()
     }
 
+    // The name given at sign-up is the default; the user only types something here to override it.
+    val suggestedPreferredName = remember(effectiveDisplayName) {
+        effectiveDisplayName.trim().substringBefore(' ').takeIf { it.isNotBlank() && !it.contains('@') }.orEmpty()
+    }
+    val shownPreferredName = effectivePreferredName.ifBlank { suggestedPreferredName }
+
     val effectiveSignInMethodLabel = remember(accountProfile) {
         accountProfile?.signInMethodDisplayLabel ?: "Email and password"
     }
@@ -568,15 +574,19 @@ fun AccountProfileScreen(
                     )
                     HtmlCardRow(
                         title = "What should DexCalc call you?",
-                        subtitle = "Preferred name used by DexCalc AI",
+                        subtitle = if (effectivePreferredName.isBlank() && suggestedPreferredName.isNotBlank()) {
+                            "From your sign-up · tap to change"
+                        } else {
+                            "Preferred name used by DexCalc AI"
+                        },
                         icon = HtmlIconName.USER,
-                        trailingValue = effectivePreferredName.ifBlank { "Add name" },
+                        trailingValue = shownPreferredName.ifBlank { "Add name" },
                         showChevron = true,
                         showTopDivider = true,
                         palette = palette,
                         testTag = "account_row_preferred_name",
                         onClick = {
-                            draftPreferredName = effectivePreferredName
+                            draftPreferredName = shownPreferredName
                             activeSheet = AccountSheetType.EditPreferredName
                         }
                     )

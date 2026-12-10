@@ -57,9 +57,9 @@ fun MoreScreen(
     val appVersion = remember {
         try {
             val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            pInfo.versionName ?: "25.0"
+            pInfo.versionName ?: "26.0"
         } catch (_: Exception) {
-            "25.0"
+            "26.0"
         }
     }
 

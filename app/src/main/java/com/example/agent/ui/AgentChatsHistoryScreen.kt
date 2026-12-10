@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import com.example.agent.model.AgentConversationThread
 import com.example.agent.model.AgentProject
 import com.example.agent.model.AgentThreadMutationResult
+import com.example.ui.theme.LocalDexColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -83,25 +84,109 @@ import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 
-// Gray Side Panel Color Tokens
-private val HistoryBg = Color(0xFF1E1E22)
-private val HistorySurface1 = Color(0xFF2A2A2F)
-private val HistorySurface2 = Color(0xFF3A3A40)
-private val HistoryText1 = Color(0xFFF2F2F7)
-private val HistoryText2 = Color(0xFF8E8E93)
-private val HistoryText3 = Color(0xFF636366)
-private val HistoryAccentGreen = Color(0xFF14B866)
-private val HistoryAccentAmber = Color(0xFFF5B94A)
-private val HistoryDangerRed = Color(0xFFFF453A)
-private val HistoryBorder = Color(0xFF34343A)
-private val HistoryDrawerScrim = Color(0x8C000000)
-private val HistoryModalScrim = Color(0x6B000000)
-private val HistoryGlassBg = Color(0xF228282D)
-private val HistoryGlassBorder = Color(0x1FFFFFFF)
-private val HistorySearchGlassBg = Color(0xE62C2C32)
-private val HistoryInputBg = Color(0xFF18181B)
-private val HistoryCancelBtnBg = Color(0xFF323237)
-private val HistoryToastBg = Color(0xF52E2E33)
+@Immutable
+private data class HistoryThemePalette(
+    val bg: Color,
+    val surface1: Color,
+    val surface2: Color,
+    val text1: Color,
+    val text2: Color,
+    val text3: Color,
+    val accentGreen: Color,
+    val accentAmber: Color,
+    val dangerRed: Color,
+    val border: Color,
+    val drawerScrim: Color,
+    val modalScrim: Color,
+    val contextScrim: Color,
+    val glassBg: Color,
+    val glassBorder: Color,
+    val searchGlassBg: Color,
+    val inputBg: Color,
+    val cancelBtnBg: Color,
+    val toastBg: Color,
+    val toastBorder: Color,
+    val divider: Color,
+    val pinTint: Color
+)
+
+private val DarkHistoryPalette = HistoryThemePalette(
+    bg = Color(0xFF1E1E22),
+    surface1 = Color(0xFF2A2A2F),
+    surface2 = Color(0xFF3A3A40),
+    text1 = Color(0xFFF2F2F7),
+    text2 = Color(0xFF8E8E93),
+    text3 = Color(0xFF636366),
+    accentGreen = Color(0xFF14B866),
+    accentAmber = Color(0xFFF5B94A),
+    dangerRed = Color(0xFFFF453A),
+    border = Color(0xFF34343A),
+    drawerScrim = Color(0x8C000000),
+    modalScrim = Color(0x6B000000),
+    contextScrim = Color(0x59000000),
+    glassBg = Color(0xF228282D),
+    glassBorder = Color(0x1FFFFFFF),
+    searchGlassBg = Color(0xE62C2C32),
+    inputBg = Color(0xFF18181B),
+    cancelBtnBg = Color(0xFF323237),
+    toastBg = Color(0xF52E2E33),
+    toastBorder = Color(0x24FFFFFF),
+    divider = Color(0x12FFFFFF),
+    pinTint = Color.White
+)
+
+private val LightHistoryPalette = HistoryThemePalette(
+    bg = Color.White,
+    surface1 = Color(0xFFF3F4F6),
+    surface2 = Color(0xFFE5E7EB),
+    text1 = Color(0xFF111318),
+    text2 = Color(0xFF6B7280),
+    text3 = Color(0xFF9CA3AF),
+    accentGreen = Color(0xFF10A367),
+    accentAmber = Color(0xFFD97706),
+    dangerRed = Color(0xFFDC2626),
+    border = Color(0xFFE5E7EB),
+    drawerScrim = Color(0x52000000),
+    modalScrim = Color(0x52000000),
+    contextScrim = Color(0x47000000),
+    glassBg = Color(0xFAFFFFFF),
+    glassBorder = Color(0x14000000),
+    searchGlassBg = Color(0xF5F3F4F6),
+    inputBg = Color(0xFFF9FAFB),
+    cancelBtnBg = Color(0xFFF3F4F6),
+    toastBg = Color(0xFAFFFFFF),
+    toastBorder = Color(0x1A000000),
+    divider = Color(0x14000000),
+    pinTint = Color(0xFF111318)
+)
+
+private val LocalHistoryPalette = staticCompositionLocalOf { DarkHistoryPalette }
+
+private val HistoryBg: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.bg
+private val HistorySurface1: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.surface1
+private val HistorySurface2: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.surface2
+private val HistoryText1: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.text1
+private val HistoryText2: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.text2
+private val HistoryText3: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.text3
+private val HistoryAccentGreen: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.accentGreen
+private val HistoryAccentAmber: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.accentAmber
+private val HistoryDangerRed: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.dangerRed
+private val HistoryBorder: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.border
+private val HistoryDrawerScrim: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.drawerScrim
+private val HistoryModalScrim: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.modalScrim
+private val HistoryContextScrim: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.contextScrim
+private val HistoryGlassBg: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.glassBg
+private val HistoryGlassBorder: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.glassBorder
+private val HistorySearchGlassBg: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.searchGlassBg
+private val HistoryInputBg: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.inputBg
+private val HistoryCancelBtnBg: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.cancelBtnBg
+private val HistoryToastBg: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.toastBg
+private val HistoryToastBorder: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.toastBorder
+private val HistoryDivider: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.divider
+private val HistoryPinTint: Color @Composable @ReadOnlyComposable get() = LocalHistoryPalette.current.pinTint
+
+internal fun resolvedHistoryBackgroundColor(isDarkTheme: Boolean): Color =
+    (if (isDarkTheme) DarkHistoryPalette else LightHistoryPalette).bg
 
 /**
  * Custom round speech-bubble outline vector (`24dp x 24dp` viewport, `1.9f` stroke width)
@@ -258,6 +343,7 @@ private data class HistoryToastData(
 @Composable
 fun AgentChatsHistoryScreen(
     threads: List<AgentConversationThread>,
+    isDarkTheme: Boolean = LocalDexColors.current.isDark,
     pinnedThreads: List<AgentConversationThread> = emptyList(),
     archivedThreads: List<AgentConversationThread> = emptyList(),
     archivedCount: Int? = null,
@@ -278,6 +364,8 @@ fun AgentChatsHistoryScreen(
     onOpenArchivedView: (() -> Unit)? = null,
     onLoadMoreArchivedThreads: (() -> Unit)? = null,
     onOpenProjectsView: (() -> Unit)? = null,
+    onLoadArtifacts: (suspend () -> List<com.example.agent.model.AgentArtifactListItem>)? = null,
+    onOpenArtifact: ((com.example.agent.model.AgentArtifactListItem) -> Unit)? = null,
     onOpenProjectDetailView: ((projectId: String) -> Unit)? = null,
     onLoadMoreProjectThreads: ((projectId: String) -> Unit)? = null,
     onBackClick: () -> Unit,
@@ -305,6 +393,7 @@ fun AgentChatsHistoryScreen(
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedThreadIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var subPanelMode by remember { mutableStateOf<HistorySubPanelMode?>(null) }
+    var showArtifactsPanel by remember { mutableStateOf(false) }
 
     var isSearchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -354,6 +443,7 @@ fun AgentChatsHistoryScreen(
 
     BackHandler {
         when {
+            showArtifactsPanel -> showArtifactsPanel = false
             contextMenuThread != null -> contextMenuThread = null
             showPinLimitSheet -> showPinLimitSheet = false
             showNewProjectSheet -> showNewProjectSheet = false
@@ -810,6 +900,8 @@ fun AgentChatsHistoryScreen(
         }
     }
 
+    val historyPalette = if (isDarkTheme) DarkHistoryPalette else LightHistoryPalette
+    CompositionLocalProvider(LocalHistoryPalette provides historyPalette) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1032,6 +1124,17 @@ fun AgentChatsHistoryScreen(
                                         subPanelMode = HistorySubPanelMode.ArchivedList
                                     }
                                 )
+                            }
+                            if (onLoadArtifacts != null) {
+                                item(key = "nav_artifacts_row") {
+                                    HistoryNavEntryRow(
+                                        icon = Icons.Outlined.Folder,
+                                        label = "Artifacts",
+                                        countText = null,
+                                        testTag = "agent_chats_nav_artifacts",
+                                        onClick = { showArtifactsPanel = true }
+                                    )
+                                }
                             }
                         }
 
@@ -1305,6 +1408,23 @@ fun AgentChatsHistoryScreen(
                             isSearchActive = false
                         },
                         onNewChatClick = onNewChatClick
+                    )
+                }
+            }
+
+            // Artifacts overlay: every file the agent built, across all chats.
+            AnimatedVisibility(
+                visible = showArtifactsPanel && onLoadArtifacts != null,
+                enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(260)),
+                exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(240)),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (onLoadArtifacts != null) {
+                    AgentArtifactsLibraryPanel(
+                        loadArtifacts = onLoadArtifacts,
+                        onBack = { showArtifactsPanel = false },
+                        onOpen = { item -> onOpenArtifact?.invoke(item) },
+                        isDarkTheme = isDarkTheme
                     )
                 }
             }
@@ -1634,7 +1754,7 @@ fun AgentChatsHistoryScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .background(HistoryToastBg)
-                            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(999.dp))
+                            .border(1.dp, HistoryToastBorder, RoundedCornerShape(999.dp))
                             .padding(horizontal = 18.dp, vertical = 11.dp)
                             .testTag("agent_history_toast"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1667,6 +1787,7 @@ fun AgentChatsHistoryScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -1955,7 +2076,7 @@ private fun ChatHistoryRowItem(
                 Icon(
                     imageVector = Icons.Outlined.PushPin,
                     contentDescription = "Pinned chat",
-                    tint = Color.White,
+                    tint = HistoryPinTint,
                     modifier = Modifier
                         .size(19.dp)
                         .rotate(35f)
@@ -2658,7 +2779,7 @@ private fun HistoryFloatingContextMenu(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x59000000))
+            .background(HistoryContextScrim)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -2697,7 +2818,7 @@ private fun HistoryFloatingContextMenu(
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
                     .height(1.dp)
-                    .background(Color(0x12FFFFFF))
+                    .background(HistoryDivider)
             )
 
             if (thread.isArchived) {
@@ -2713,7 +2834,7 @@ private fun HistoryFloatingContextMenu(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .height(1.dp)
-                        .background(Color(0x12FFFFFF))
+                        .background(HistoryDivider)
                 )
                 ContextMenuActionRow(
                     icon = Icons.Rounded.DeleteOutline,
@@ -2726,7 +2847,7 @@ private fun HistoryFloatingContextMenu(
                 ContextMenuActionRow(
                     icon = Icons.Outlined.PushPin,
                     label = if (thread.isPinned) "Unpin" else "Pin chat",
-                    tint = Color.White,
+                    tint = HistoryPinTint,
                     testTag = "agent_chat_action_pin",
                     onClick = onPinToggle
                 )
@@ -2770,7 +2891,7 @@ private fun HistoryFloatingContextMenu(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .height(1.dp)
-                        .background(Color(0x12FFFFFF))
+                        .background(HistoryDivider)
                 )
                 ContextMenuActionRow(
                     icon = Icons.Rounded.DeleteOutline,
@@ -3128,7 +3249,7 @@ private fun HistoryMoveToProjectBottomSheet(
                     .fillMaxWidth()
                     .padding(vertical = 4.dp)
                     .height(1.dp)
-                    .background(Color(0x12FFFFFF))
+                    .background(HistoryDivider)
             )
             Row(
                 modifier = Modifier

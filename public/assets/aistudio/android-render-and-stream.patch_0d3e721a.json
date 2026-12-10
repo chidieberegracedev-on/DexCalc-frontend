@@ -1,0 +1,523 @@
+From 7f87e75d6cd64335e0d572c4d49ccdf699b6a040 Mon Sep 17 00:00:00 2001
+From: dev <dev@x>
+Date: Thu, 10 Dec 2026 11:19:42 +0000
+Subject: [PATCH] Render SVG illustrations and HTML cards, favicon sources,
+ image hero/strip, faster polling while streaming
+
+---
+ .../agent/coordinator/AgentRunCoordinator.kt  |   3 +
+ .../com/example/agent/model/AgentModels.kt    |  24 +-
+ .../com/example/agent/ui/AgentMarkupBlocks.kt | 308 ++++++++++++++++++
+ .../example/agent/ui/AgentResponseRenderer.kt |  10 +
+ .../agent/ui/AgentStage1And2Renderers.kt      |  24 +-
+ .../example/agent/AgentMarkupBlocksTest.kt    |  29 ++
+ 6 files changed, 395 insertions(+), 3 deletions(-)
+ create mode 100644 app/src/main/java/com/example/agent/ui/AgentMarkupBlocks.kt
+ create mode 100644 app/src/test/java/com/example/agent/AgentMarkupBlocksTest.kt
+
+diff --git a/app/src/main/java/com/example/agent/coordinator/AgentRunCoordinator.kt b/app/src/main/java/com/example/agent/coordinator/AgentRunCoordinator.kt
+index a25c172..2a1e5c2 100644
+--- a/app/src/main/java/com/example/agent/coordinator/AgentRunCoordinator.kt
++++ b/app/src/main/java/com/example/agent/coordinator/AgentRunCoordinator.kt
+@@ -175,6 +175,7 @@ class AgentRunCoordinator(
+         const val ERROR_CODE_STALE_RUN_CORRELATION = "STALE_RUN_CORRELATION"
+         const val USE_PROGRESSIVE_POLL_SCHEDULE = -1L
+         val DEFAULT_PROGRESSIVE_POLL_SCHEDULE_MS = listOf(1_000L, 2_000L, 3_000L, 5_000L)
++        const val STREAMING_POLL_DELAY_MS = 350L
+         val DEFAULT_POLL_ERROR_BACKOFF_MS = listOf(2_000L, 4_000L, 8_000L, 15_000L, 30_000L)
+     }
+ 
+@@ -336,6 +337,8 @@ class AgentRunCoordinator(
+ 
+     private fun computeActivePollDelayMs(pollAttemptZeroBased: Int): Long {
+         if (pollIntervalMillis >= 0L) return pollIntervalMillis
++        // While the answer is being streamed, poll quickly so text appears as it is written.
++        if (_state.value.streamingAssistantText.isNotBlank()) return STREAMING_POLL_DELAY_MS
+         if (pollScheduleMillis.isEmpty()) return 5_000L
+         return pollScheduleMillis[pollAttemptZeroBased.coerceIn(0, pollScheduleMillis.lastIndex)]
+     }
+diff --git a/app/src/main/java/com/example/agent/model/AgentModels.kt b/app/src/main/java/com/example/agent/model/AgentModels.kt
+index 8631824..853fe0c 100644
+--- a/app/src/main/java/com/example/agent/model/AgentModels.kt
++++ b/app/src/main/java/com/example/agent/model/AgentModels.kt
+@@ -794,6 +794,8 @@ data class AgentUiBlock(
+     @Json(name = "fileName") val fileName: String? = null,
+     // Stage 1 Citation / Source fields
+     @Json(name = "citation") val citation: AgentCitationData? = null,
++    @Json(name = "illustration") val illustration: AgentSvgIllustrationData? = null,
++    @Json(name = "htmlCard") val htmlCard: AgentHtmlCardData? = null,
+     @Json(name = "sources") val sources: List<AgentCitationSource> = emptyList(),
+     // Stage 1 & V2 Diagram / Canvas / Flow fields
+     @Json(name = "diagram") val diagram: AgentDiagramData? = null,
+@@ -1662,7 +1664,27 @@ data class AgentCitationSource(
+     @Json(name = "id") val id: String = "src_${System.nanoTime()}",
+     @Json(name = "title") val title: String = "",
+     @Json(name = "url") val url: String? = null,
+-    @Json(name = "domain") val domain: String? = null
++    @Json(name = "domain") val domain: String? = null,
++    @Json(name = "faviconUrl") val faviconUrl: String? = null
++)
++
++/** `svg_illustration`: a sanitized SVG drawn by the model, rendered theme-aware inside the chat. */
++@JsonClass(generateAdapter = true)
++data class AgentSvgIllustrationData(
++    @Json(name = "svg") val svg: String = "",
++    @Json(name = "altText") val altText: String = "",
++    @Json(name = "caption") val caption: String? = null,
++    @Json(name = "aspectRatio") val aspectRatio: Double = 1.5
++)
++
++/** `html_card`: sanitized HTML + CSS shown as a static design card (no scripts, links do nothing). */
++@JsonClass(generateAdapter = true)
++data class AgentHtmlCardData(
++    @Json(name = "html") val html: String = "",
++    @Json(name = "css") val css: String? = null,
++    @Json(name = "altText") val altText: String = "",
++    @Json(name = "caption") val caption: String? = null,
++    @Json(name = "heightDp") val heightDp: Int = 280
+ )
+ 
+ /**
+diff --git a/app/src/main/java/com/example/agent/ui/AgentMarkupBlocks.kt b/app/src/main/java/com/example/agent/ui/AgentMarkupBlocks.kt
+new file mode 100644
+index 0000000..c8adfab
+--- /dev/null
++++ b/app/src/main/java/com/example/agent/ui/AgentMarkupBlocks.kt
+@@ -0,0 +1,308 @@
++package com.example.agent.ui
++
++import android.annotation.SuppressLint
++import android.graphics.Color as AndroidColor
++import android.view.View
++import android.webkit.WebResourceRequest
++import android.webkit.WebView
++import android.webkit.WebViewClient
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxWithConstraints
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.widthIn
++import androidx.compose.foundation.lazy.LazyRow
++import androidx.compose.foundation.lazy.itemsIndexed
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.toArgb
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.viewinterop.AndroidView
++import androidx.compose.ui.window.Dialog
++import androidx.compose.ui.window.DialogProperties
++import coil.compose.AsyncImage
++import com.example.agent.model.AgentHtmlCardData
++import com.example.agent.model.AgentImagesCardData
++import com.example.agent.model.AgentSvgIllustrationData
++
++private fun Color.css(): String = String.format("#%06X", 0xFFFFFF and toArgb())
++
++/** CSS variables the model is told to use, so illustrations and cards follow the app's light/dark theme. */
++internal fun themeCss(): String {
++    val accent = AgentColors.Positive
++    val accentFg = if (AgentColors.IsDark) Color(0xFF0B0B0F) else Color.White
++    return """
++        :root{--fg:${AgentColors.Text.css()};--muted:${AgentColors.Muted.css()};--card:${AgentColors.Surface2.css()};
++        --border:${AgentColors.Surface3.css()};--accent:${accent.css()};--accent-fg:${accentFg.css()};
++        color-scheme:${if (AgentColors.IsDark) "dark" else "light"}}
++        *{box-sizing:border-box}
++        html,body{margin:0;padding:0;background:transparent;color:var(--fg);
++        font-family:Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.4;-webkit-text-size-adjust:100%}
++        svg{display:block;width:100%;height:auto;max-width:100%;color:var(--fg)}
++        img{max-width:100%;height:auto;border-radius:12px}
++        button{font-family:inherit}
++    """.trimIndent()
++}
++
++private const val CARD_CSP =
++    "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; font-src data:; base-uri 'none'; form-action 'none'"
++
++internal fun buildSvgDocument(svg: String): String =
++    "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
++        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">" +
++        "<style>${themeCss()}</style></head><body>$svg</body></html>"
++
++internal fun buildCardDocument(card: AgentHtmlCardData): String =
++    "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
++        "<meta http-equiv=\"Content-Security-Policy\" content=\"$CARD_CSP\">" +
++        "<style>${themeCss()}</style><style>${card.css.orEmpty()}</style></head><body style=\"padding:2px\">${card.html}</body></html>"
++
++/** A locked-down WebView: no JavaScript, no file access, no navigation. Content is already sanitized server-side. */
++@SuppressLint("SetJavaScriptEnabled")
++@Composable
++private fun MarkupWebView(document: String, allowScroll: Boolean, blockImages: Boolean, modifier: Modifier = Modifier) {
++    AndroidView(
++        modifier = modifier,
++        factory = { context ->
++            WebView(context).apply {
++                setBackgroundColor(AndroidColor.TRANSPARENT)
++                settings.javaScriptEnabled = false
++                settings.allowFileAccess = false
++                settings.allowContentAccess = false
++                settings.domStorageEnabled = false
++                settings.javaScriptCanOpenWindowsAutomatically = false
++                settings.setSupportZoom(false)
++                settings.blockNetworkImage = blockImages
++                isVerticalScrollBarEnabled = allowScroll
++                isHorizontalScrollBarEnabled = false
++                overScrollMode = View.OVER_SCROLL_NEVER
++                isLongClickable = false
++                webViewClient = object : WebViewClient() {
++                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
++                }
++            }
++        },
++        update = { webView ->
++            if (webView.tag != document) {
++                webView.tag = document
++                webView.loadDataWithBaseURL(null, document, "text/html", "utf-8", null)
++            }
++        },
++        onRelease = { it.destroy() }
++    )
++}
++
++@Composable
++private fun MarkupFrame(
++    blockId: String,
++    tag: String,
++    title: String?,
++    caption: String?,
++    altText: String,
++    content: @Composable () -> Unit
++) {
++    Column(
++        modifier = Modifier.fillMaxWidth().testTag("${tag}_$blockId"),
++        verticalArrangement = Arrangement.spacedBy(8.dp)
++    ) {
++        if (!title.isNullOrBlank()) {
++            Text(
++                text = title,
++                fontFamily = AgentInterFontFamily,
++                fontSize = 15.sp,
++                fontWeight = FontWeight.SemiBold,
++                color = AgentColors.Text
++            )
++        }
++        Box(
++            modifier = Modifier
++                .fillMaxWidth()
++                .clip(RoundedCornerShape(18.dp))
++                .background(AgentColors.Surface1)
++                .border(1.dp, AgentColors.Surface3, RoundedCornerShape(18.dp))
++                .semantics { if (altText.isNotBlank()) contentDescription = altText }
++        ) { content() }
++        if (!caption.isNullOrBlank()) {
++            Text(
++                text = caption,
++                fontFamily = AgentInterFontFamily,
++                fontSize = 13.sp,
++                lineHeight = 18.sp,
++                color = AgentColors.Muted
++            )
++        }
++    }
++}
++
++/** `svg_illustration`: sized from the picture's own aspect ratio, so it never clips or leaves gaps. */
++@Composable
++fun AgentSvgIllustrationBlock(blockId: String, title: String?, data: AgentSvgIllustrationData) {
++    val document = remember(data.svg, AgentColors.IsDark) { buildSvgDocument(data.svg) }
++    var expanded by remember(blockId) { mutableStateOf(false) }
++    MarkupFrame(blockId, "agent_block_svg", title, data.caption, data.altText) {
++        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
++            val ratio = data.aspectRatio.coerceIn(0.5, 2.5).toFloat()
++            val height = (maxWidth - 24.dp) / ratio + 24.dp
++            MarkupWebView(
++                document = document, allowScroll = false, blockImages = true,
++                modifier = Modifier.fillMaxWidth().height(height).padding(12.dp)
++            )
++            Box(
++                modifier = Modifier.matchParentSizeCompat(height)
++                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = true }
++            )
++        }
++    }
++    if (expanded) {
++        MarkupDialog(title = title, onClose = { expanded = false }) {
++            MarkupWebView(document = document, allowScroll = true, blockImages = true, modifier = Modifier.fillMaxSize().padding(16.dp))
++        }
++    }
++}
++
++/** `html_card`: a static design card. Tap to open it larger. */
++@Composable
++fun AgentHtmlCardBlock(blockId: String, title: String?, data: AgentHtmlCardData) {
++    val document = remember(data.html, data.css, AgentColors.IsDark) { buildCardDocument(data) }
++    var expanded by remember(blockId) { mutableStateOf(false) }
++    MarkupFrame(blockId, "agent_block_html_card", title, data.caption, data.altText) {
++        val height = data.heightDp.coerceIn(120, 640).dp
++        MarkupWebView(
++            document = document, allowScroll = false, blockImages = false,
++            modifier = Modifier.fillMaxWidth().height(height).padding(12.dp)
++        )
++        Box(
++            modifier = Modifier.fillMaxWidth().height(height)
++                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = true }
++        )
++    }
++    if (expanded) {
++        MarkupDialog(title = title, onClose = { expanded = false }) {
++            MarkupWebView(document = document, allowScroll = true, blockImages = false, modifier = Modifier.fillMaxSize().padding(16.dp))
++        }
++    }
++}
++
++private fun Modifier.matchParentSizeCompat(height: androidx.compose.ui.unit.Dp): Modifier = this.fillMaxWidth().height(height)
++
++@Composable
++private fun MarkupDialog(title: String?, onClose: () -> Unit, content: @Composable () -> Unit) {
++    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
++        Column(modifier = Modifier.fillMaxSize().background(AgentColors.Background)) {
++            Row(
++                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
++                verticalAlignment = Alignment.CenterVertically,
++                horizontalArrangement = Arrangement.SpaceBetween
++            ) {
++                Text(
++                    text = title.orEmpty(), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AgentColors.Text,
++                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
++                )
++                Box(
++                    modifier = Modifier.clip(RoundedCornerShape(50)).background(AgentColors.Surface2)
++                        .clickable(onClick = onClose).padding(horizontal = 16.dp, vertical = 8.dp)
++                ) { Text("Close", fontSize = 14.sp, color = AgentColors.Text) }
++            }
++            Box(modifier = Modifier.weight(1f).fillMaxWidth()) { content() }
++        }
++    }
++}
++
++/**
++ * Images from a web search, laid out the way chat apps do it: one picture reads as a hero,
++ * several become a swipeable strip of cropped tiles. Tap any image to see it large.
++ */
++@Composable
++fun AgentImageGalleryCard(blockId: String, gallery: AgentImagesCardData) {
++    val images = gallery.images.filter { !it.url.isNullOrBlank() }.take(8)
++    if (images.isEmpty()) return
++    var viewing by remember(blockId) { mutableStateOf<Int?>(null) }
++
++    Column(
++        modifier = Modifier.fillMaxWidth().testTag("agent_block_images_$blockId"),
++        verticalArrangement = Arrangement.spacedBy(6.dp)
++    ) {
++        if (images.size == 1) {
++            val item = images.first()
++            AsyncImage(
++                model = item.url,
++                contentDescription = item.caption ?: "Image",
++                contentScale = ContentScale.Crop,
++                modifier = Modifier
++                    .widthIn(max = 420.dp).fillMaxWidth().heightIn(max = 240.dp).height(220.dp)
++                    .clip(RoundedCornerShape(18.dp)).background(AgentColors.Surface2)
++                    .clickable { viewing = 0 }
++                    .testTag("agent_image_hero_$blockId")
++            )
++            if (!item.caption.isNullOrBlank()) {
++                Text(item.caption, fontFamily = AgentInterFontFamily, fontSize = 12.sp, color = AgentColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
++            }
++        } else {
++            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                itemsIndexed(images, key = { index, item -> "${item.id}_$index" }) { index, item ->
++                    Column(modifier = Modifier.width(170.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
++                        AsyncImage(
++                            model = item.url,
++                            contentDescription = item.caption ?: "Image ${index + 1}",
++                            contentScale = ContentScale.Crop,
++                            modifier = Modifier.fillMaxWidth().height(128.dp)
++                                .clip(RoundedCornerShape(14.dp)).background(AgentColors.Surface2)
++                                .clickable { viewing = index }
++                                .testTag("agent_image_tile_${blockId}_$index")
++                        )
++                        if (!item.caption.isNullOrBlank()) {
++                            Text(item.caption, fontFamily = AgentInterFontFamily, fontSize = 11.sp, lineHeight = 14.sp, color = AgentColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    viewing?.let { index ->
++        val item = images[index.coerceIn(0, images.lastIndex)]
++        Dialog(onDismissRequest = { viewing = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
++            Box(
++                modifier = Modifier.fillMaxSize().background(Color(0xE6000000))
++                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { viewing = null },
++                contentAlignment = Alignment.Center
++            ) {
++                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
++                    AsyncImage(model = item.url, contentDescription = item.caption ?: "Image", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp))
++                    if (!item.caption.isNullOrBlank()) {
++                        Text(item.caption, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt b/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
+index 996ea3f..0a7582f 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentResponseRenderer.kt
+@@ -642,6 +642,8 @@ internal fun shouldRenderVisibleSummaryText(response: AgentStructuredResponse):
+                 resolved.data.inputsSummary,
+                 resolved.data.primaryLabel
+             )
++            is ResolvedAgentUiBlock.SvgIllustration -> listOfNotNull(resolved.block.title, resolved.data.altText)
++            is ResolvedAgentUiBlock.HtmlCard -> listOfNotNull(resolved.block.title, resolved.data.altText)
+             is ResolvedAgentUiBlock.Website -> listOfNotNull(
+                 resolved.data.title,
+                 resolved.data.description
+@@ -1137,6 +1139,14 @@ fun AgentUiBlockView(
+             )
+         }
+ 
++        is ResolvedAgentUiBlock.SvgIllustration -> {
++            AgentSvgIllustrationBlock(blockId = block.id, title = block.effectiveTitle, data = resolved.data)
++        }
++
++        is ResolvedAgentUiBlock.HtmlCard -> {
++            AgentHtmlCardBlock(blockId = block.id, title = block.effectiveTitle, data = resolved.data)
++        }
++
+         // V2: 2. website -> AgentWebsiteArtifactCard
+         is ResolvedAgentUiBlock.Website -> {
+             AgentWebsiteArtifactCard(
+diff --git a/app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt b/app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt
+index 418c05b..b845524 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentStage1And2Renderers.kt
+@@ -95,6 +95,8 @@ sealed class ResolvedAgentUiBlock(val block: AgentUiBlock) {
+     class Metrics(block: AgentUiBlock) : ResolvedAgentUiBlock(block)
+     class Chart(block: AgentUiBlock, val spec: AgentChartSpec) : ResolvedAgentUiBlock(block)
+     class Diagram(block: AgentUiBlock, val data: AgentDiagramData) : ResolvedAgentUiBlock(block)
++    class SvgIllustration(block: AgentUiBlock, val data: AgentSvgIllustrationData) : ResolvedAgentUiBlock(block)
++    class HtmlCard(block: AgentUiBlock, val data: AgentHtmlCardData) : ResolvedAgentUiBlock(block)
+ 
+     // Stage 2 Interactive & Rich Native Cards
+     class Options(block: AgentUiBlock, val data: AgentOptionsCardData) : ResolvedAgentUiBlock(block)
+@@ -155,6 +157,16 @@ object AgentBlockRendererRegistry {
+                 if (spec != null) ResolvedAgentUiBlock.Chart(block, spec)
+                 else fallbackOrIgnore(block)
+             }
++            "svg_illustration", "svg", "illustration" -> {
++                val data = block.illustration
++                if (data != null && data.svg.isNotBlank()) ResolvedAgentUiBlock.SvgIllustration(block, data)
++                else fallbackOrIgnore(block)
++            }
++            "html_card", "ui_card" -> {
++                val data = block.htmlCard
++                if (data != null && data.html.isNotBlank()) ResolvedAgentUiBlock.HtmlCard(block, data)
++                else fallbackOrIgnore(block)
++            }
+             "diagram", "flow", "canvas" -> {
+                 val data = block.effectiveDiagram
+                 if (data != null && data.nodes.isNotEmpty()) ResolvedAgentUiBlock.Diagram(block, data)
+@@ -453,6 +465,7 @@ fun AgentCitationBlock(
+                         verticalAlignment = Alignment.CenterVertically,
+                         horizontalArrangement = Arrangement.spacedBy(6.dp)
+                     ) {
++                        val faviconUrl = source.faviconUrl?.takeIf { it.startsWith("https://") }
+                         Box(
+                             modifier = Modifier
+                                 .size(18.dp)
+@@ -460,7 +473,14 @@ fun AgentCitationBlock(
+                                 .background(AgentColors.Surface3),
+                             contentAlignment = Alignment.Center
+                         ) {
+-                            Text(
++                            if (faviconUrl != null) {
++                                coil.compose.AsyncImage(
++                                    model = faviconUrl,
++                                    contentDescription = null,
++                                    modifier = Modifier.size(18.dp).clip(CircleShape)
++                                )
++                            }
++                            if (faviconUrl == null) Text(
+                                 text = "${idx + 1}",
+                                 fontFamily = AgentInterFontFamily,
+                                 fontSize = 10.sp,
+@@ -1616,7 +1636,7 @@ private enum class GalleryAssetLoadState {
+  * - Loads actual image assets (file, content, or https URLs) and handles loading and failure states honestly.
+  */
+ @Composable
+-fun AgentImageGalleryCard(
++fun AgentImageGalleryCardLegacyGrid(
+     blockId: String,
+     gallery: AgentImagesCardData
+ ) {
+diff --git a/app/src/test/java/com/example/agent/AgentMarkupBlocksTest.kt b/app/src/test/java/com/example/agent/AgentMarkupBlocksTest.kt
+new file mode 100644
+index 0000000..d620493
+--- /dev/null
++++ b/app/src/test/java/com/example/agent/AgentMarkupBlocksTest.kt
+@@ -0,0 +1,29 @@
++package com.example.agent
++
++import com.example.agent.model.AgentHtmlCardData
++import com.example.agent.ui.buildCardDocument
++import com.example.agent.ui.buildSvgDocument
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class AgentMarkupBlocksTest {
++    @Test
++    fun svgDocumentIsLockedDownAndThemed() {
++        val doc = buildSvgDocument("<svg viewBox=\"0 0 10 10\"><circle r=\"3\"/></svg>")
++        assertTrue(doc.contains("Content-Security-Policy"))
++        assertTrue(doc.contains("default-src 'none'"))
++        assertTrue(doc.contains("--accent:"))
++        assertTrue(doc.contains("<svg viewBox"))
++        assertFalse(doc.contains("<script", ignoreCase = true))
++    }
++
++    @Test
++    fun cardDocumentAllowsOnlyHttpsAndInlineImages() {
++        val doc = buildCardDocument(AgentHtmlCardData(html = "<p>Hi</p>", css = ".a{color:var(--fg)}", heightDp = 200))
++        assertTrue(doc.contains("img-src https: data:"))
++        assertTrue(doc.contains("form-action 'none'"))
++        assertTrue(doc.contains(".a{color:var(--fg)}"))
++        assertTrue(doc.contains("<p>Hi</p>"))
++    }
++}
+-- 
+2.43.0
+

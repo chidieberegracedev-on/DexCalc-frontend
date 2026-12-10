@@ -24,6 +24,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -110,8 +115,10 @@ fun AgentProgressTimeline(
                 )
             }
             val activeDetail = remember(events, status) { AgentActivityFormatter.formatActiveDetail(events) }
+            val activeKind = remember(events) { thinkingKindFor(events) }
             ActiveThinkingRow(
                 activeLabel = activeLabel,
+                activeKind = activeKind,
                 activeDetail = activeDetail,
                 liveSteps = stepTitles,
                 reducedMotion = reducedMotion,
@@ -152,6 +159,7 @@ fun AgentProgressTimeline(
 @Composable
 private fun ActiveThinkingRow(
     activeLabel: String,
+    activeKind: AgentThinkingKind = AgentThinkingKind.REASONING,
     activeDetail: String? = null,
     liveSteps: List<String> = emptyList(),
     reducedMotion: Boolean,
@@ -164,21 +172,6 @@ private fun ActiveThinkingRow(
         rememberInfiniteTransition(label = "agent_activity_transition")
     } else {
         null
-    }
-
-    val sparkleScale = if (infiniteTransition != null) {
-        val animatedScale by infiniteTransition.animateFloat(
-            initialValue = 0.86f,
-            targetValue = 1.12f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "sparkle_pulse_scale"
-        )
-        animatedScale
-    } else {
-        1f
     }
 
     val shimmerBrush = if (infiniteTransition != null) {
@@ -232,15 +225,12 @@ private fun ActiveThinkingRow(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 36.dp)
         ) {
-            AgentSparkleGlyph(
-                modifier = Modifier
-                    .size(16.dp)
-                    .graphicsLayer {
-                        scaleX = sparkleScale
-                        scaleY = sparkleScale
-                    }
-                    .testTag("agent_thinking_sparkle"),
-                color = AgentColors.Muted
+            AgentThinkingIcon(
+                kind = activeKind,
+                color = AgentColors.Muted,
+                accent = AgentColors.Text,
+                reducedMotion = reducedMotion,
+                modifier = Modifier.testTag("agent_thinking_sparkle")
             )
 
             AnimatedContent(
@@ -325,55 +315,79 @@ private fun ActiveThinkingRow(
     }
 }
 
-/** Ordered thinking steps: a title and, when the server provided one, a short explanation underneath. */
+/**
+ * Ordered thinking steps as a connected timeline: a rail links the steps, the live step is bright with its
+ * explanation underneath, and finished steps are dimmed with a check.
+ */
 @Composable
 private fun ThinkingStepList(
     steps: List<String>,
     inProgressLast: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val railColor = AgentColors.Surface2
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("agent_expanded_steps_list"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .testTag("agent_expanded_steps_list")
     ) {
         steps.forEachIndexed { index, step ->
             val (title, detail) = AgentActivityFormatter.splitStep(step)
             val isLiveStep = inProgressLast && index == steps.lastIndex
+            val isLast = index == steps.lastIndex
             Row(
-                verticalAlignment = Alignment.Top,
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (isLiveStep) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 6.dp, start = 4.dp)
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(AgentColors.Muted)
-                    )
-                } else {
-                    AgentStrokeGlyph(
-                        type = AgentGlyphType.CHECK,
-                        modifier = Modifier.padding(top = 2.dp).size(14.dp),
-                        color = AgentColors.Positive,
-                        strokeWidthDp = 2.2.dp
-                    )
+                Box(
+                    modifier = Modifier
+                        .width(18.dp)
+                        .fillMaxHeight()
+                        .drawBehind {
+                            if (!isLast) {
+                                drawLine(
+                                    color = railColor,
+                                    start = Offset(size.width / 2f, 16.dp.toPx()),
+                                    end = Offset(size.width / 2f, size.height),
+                                    strokeWidth = 1.5.dp.toPx()
+                                )
+                            }
+                        },
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    if (isLiveStep) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(AgentColors.Text)
+                        )
+                    } else {
+                        AgentStrokeGlyph(
+                            type = AgentGlyphType.CHECK,
+                            modifier = Modifier.padding(top = 3.dp).size(14.dp),
+                            color = AgentColors.Positive,
+                            strokeWidthDp = 2.2.dp
+                        )
+                    }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(
+                    modifier = Modifier.padding(bottom = if (isLast) 0.dp else 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
                     Text(
                         text = title,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AgentColors.SubtleText
+                        color = if (isLiveStep) AgentColors.Text else AgentColors.Muted
                     )
                     if (!detail.isNullOrBlank()) {
                         Text(
                             text = detail,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            color = AgentColors.Muted
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = if (isLiveStep) AgentColors.SubtleText else AgentColors.Muted.copy(alpha = 0.75f)
                         )
                     }
                 }

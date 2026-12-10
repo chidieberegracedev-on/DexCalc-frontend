@@ -794,6 +794,8 @@ data class AgentUiBlock(
     @Json(name = "fileName") val fileName: String? = null,
     // Stage 1 Citation / Source fields
     @Json(name = "citation") val citation: AgentCitationData? = null,
+    @Json(name = "illustration") val illustration: AgentSvgIllustrationData? = null,
+    @Json(name = "htmlCard") val htmlCard: AgentHtmlCardData? = null,
     @Json(name = "sources") val sources: List<AgentCitationSource> = emptyList(),
     // Stage 1 & V2 Diagram / Canvas / Flow fields
     @Json(name = "diagram") val diagram: AgentDiagramData? = null,
@@ -1662,7 +1664,27 @@ data class AgentCitationSource(
     @Json(name = "id") val id: String = "src_${System.nanoTime()}",
     @Json(name = "title") val title: String = "",
     @Json(name = "url") val url: String? = null,
-    @Json(name = "domain") val domain: String? = null
+    @Json(name = "domain") val domain: String? = null,
+    @Json(name = "faviconUrl") val faviconUrl: String? = null
+)
+
+/** `svg_illustration`: a sanitized SVG drawn by the model, rendered theme-aware inside the chat. */
+@JsonClass(generateAdapter = true)
+data class AgentSvgIllustrationData(
+    @Json(name = "svg") val svg: String = "",
+    @Json(name = "altText") val altText: String = "",
+    @Json(name = "caption") val caption: String? = null,
+    @Json(name = "aspectRatio") val aspectRatio: Double = 1.5
+)
+
+/** `html_card`: sanitized HTML + CSS shown as a static design card (no scripts, links do nothing). */
+@JsonClass(generateAdapter = true)
+data class AgentHtmlCardData(
+    @Json(name = "html") val html: String = "",
+    @Json(name = "css") val css: String? = null,
+    @Json(name = "altText") val altText: String = "",
+    @Json(name = "caption") val caption: String? = null,
+    @Json(name = "heightDp") val heightDp: Int = 280
 )
 
 /**

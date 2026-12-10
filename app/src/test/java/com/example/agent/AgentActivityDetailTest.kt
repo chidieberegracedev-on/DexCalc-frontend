@@ -41,3 +41,22 @@ class AgentActivityDetailTest {
         assertEquals("Writing index.html.", AgentActivityFormatter.formatActiveDetail(listOf(routeEvent, second)))
     }
 }
+
+class AgentThinkingKindTest {
+    private fun event(type: String, detail: String? = null) = com.example.agent.model.AgentEvent(id = "e", type = type, detail = detail)
+
+    @org.junit.Test
+    fun iconFollowsWhatTheAgentIsDoing() {
+        val k = com.example.agent.ui.AgentThinkingKind.values()
+        fun kind(vararg e: com.example.agent.model.AgentEvent) = com.example.agent.ui.thinkingKindFor(e.toList())
+        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.REASONING, kind())
+        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.REASONING, kind(event("route_selected")))
+        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.SEARCH, kind(event("server_tool_started", "Checking which specialist skill fits this request.")))
+        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.READ, kind(event("server_tool_started", "Loading the instructions for that specialist skill.")))
+        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.WRITE, kind(event("build_file_started", "Writing index.html.")))
+        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.BUILD, kind(event("build_plan_started")))
+        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.CALCULATE, kind(event("tool_started")))
+        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.VERIFY, kind(event("block.completed")))
+        org.junit.Assert.assertEquals(7, k.size)
+    }
+}

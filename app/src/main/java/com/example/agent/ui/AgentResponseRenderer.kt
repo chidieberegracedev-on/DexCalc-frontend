@@ -642,6 +642,8 @@ internal fun shouldRenderVisibleSummaryText(response: AgentStructuredResponse): 
                 resolved.data.inputsSummary,
                 resolved.data.primaryLabel
             )
+            is ResolvedAgentUiBlock.SvgIllustration -> listOfNotNull(resolved.block.title, resolved.data.altText)
+            is ResolvedAgentUiBlock.HtmlCard -> listOfNotNull(resolved.block.title, resolved.data.altText)
             is ResolvedAgentUiBlock.Website -> listOfNotNull(
                 resolved.data.title,
                 resolved.data.description
@@ -1135,6 +1137,14 @@ fun AgentUiBlockView(
                 calculatorData = resolved.data,
                 fallbackText = block.effectiveFallbackText
             )
+        }
+
+        is ResolvedAgentUiBlock.SvgIllustration -> {
+            AgentSvgIllustrationBlock(blockId = block.id, title = block.effectiveTitle, data = resolved.data)
+        }
+
+        is ResolvedAgentUiBlock.HtmlCard -> {
+            AgentHtmlCardBlock(blockId = block.id, title = block.effectiveTitle, data = resolved.data)
         }
 
         // V2: 2. website -> AgentWebsiteArtifactCard
@@ -5428,7 +5438,20 @@ fun DexCalcAgentScreen(
                 )
             ) {
                 AgentChatsHistoryScreen(
+                    onLoadArtifacts = artifactRepository?.let { repo -> suspend { loadAllArtifacts(repo) } },
+                    onOpenArtifact = { item ->
+                        activeArtifactViewerTarget = AgentArtifactViewerTarget(
+                            artifactId = item.effectiveArtifactId,
+                            title = item.effectiveTitle,
+                            fileName = item.fileName,
+                            mimeType = item.mimeType,
+                            format = item.format ?: item.artifactType,
+                            threadId = item.threadId,
+                            sizeBytes = item.byteSize
+                        )
+                    },
                     threads = state.conversationHistory,
+                    isDarkTheme = isDarkTheme,
                     pinnedThreads = state.pinnedConversationHistory,
                     archivedThreads = state.archivedConversationHistory,
                     archivedCount = state.archivedThreadsCount,

@@ -1,0 +1,393 @@
+From af7d682e02b4b07cfc3d914d86e6f794ca3a791f Mon Sep 17 00:00:00 2001
+From: dev <dev@x>
+Date: Wed, 9 Dec 2026 11:22:31 +0000
+Subject: [PATCH] Thinking UI: animated per-activity icon and connected step
+ timeline
+
+---
+ .../example/agent/ui/AgentProgressTimeline.kt | 112 ++++++------
+ .../example/agent/ui/AgentThinkingIcons.kt    | 160 ++++++++++++++++++
+ .../example/agent/AgentActivityDetailTest.kt  |  19 +++
+ 3 files changed, 242 insertions(+), 49 deletions(-)
+ create mode 100644 app/src/main/java/com/example/agent/ui/AgentThinkingIcons.kt
+
+diff --git a/app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt b/app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt
+index 7f17157..0f25cca 100644
+--- a/app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt
++++ b/app/src/main/java/com/example/agent/ui/AgentProgressTimeline.kt
+@@ -24,6 +24,11 @@ import androidx.compose.animation.slideInHorizontally
+ import androidx.compose.animation.slideOutHorizontally
+ import androidx.compose.animation.togetherWith
+ import androidx.compose.foundation.clickable
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.IntrinsicSize
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.background
+@@ -110,8 +115,10 @@ fun AgentProgressTimeline(
+                 )
+             }
+             val activeDetail = remember(events, status) { AgentActivityFormatter.formatActiveDetail(events) }
++            val activeKind = remember(events) { thinkingKindFor(events) }
+             ActiveThinkingRow(
+                 activeLabel = activeLabel,
++                activeKind = activeKind,
+                 activeDetail = activeDetail,
+                 liveSteps = stepTitles,
+                 reducedMotion = reducedMotion,
+@@ -152,6 +159,7 @@ fun AgentProgressTimeline(
+ @Composable
+ private fun ActiveThinkingRow(
+     activeLabel: String,
++    activeKind: AgentThinkingKind = AgentThinkingKind.REASONING,
+     activeDetail: String? = null,
+     liveSteps: List<String> = emptyList(),
+     reducedMotion: Boolean,
+@@ -166,21 +174,6 @@ private fun ActiveThinkingRow(
+         null
+     }
+ 
+-    val sparkleScale = if (infiniteTransition != null) {
+-        val animatedScale by infiniteTransition.animateFloat(
+-            initialValue = 0.86f,
+-            targetValue = 1.12f,
+-            animationSpec = infiniteRepeatable(
+-                animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+-                repeatMode = RepeatMode.Reverse
+-            ),
+-            label = "sparkle_pulse_scale"
+-        )
+-        animatedScale
+-    } else {
+-        1f
+-    }
+-
+     val shimmerBrush = if (infiniteTransition != null) {
+         val progress by infiniteTransition.animateFloat(
+             initialValue = 0f,
+@@ -232,15 +225,12 @@ private fun ActiveThinkingRow(
+                 .fillMaxWidth()
+                 .defaultMinSize(minHeight = 36.dp)
+         ) {
+-            AgentSparkleGlyph(
+-                modifier = Modifier
+-                    .size(16.dp)
+-                    .graphicsLayer {
+-                        scaleX = sparkleScale
+-                        scaleY = sparkleScale
+-                    }
+-                    .testTag("agent_thinking_sparkle"),
+-                color = AgentColors.Muted
++            AgentThinkingIcon(
++                kind = activeKind,
++                color = AgentColors.Muted,
++                accent = AgentColors.Text,
++                reducedMotion = reducedMotion,
++                modifier = Modifier.testTag("agent_thinking_sparkle")
+             )
+ 
+             AnimatedContent(
+@@ -325,55 +315,79 @@ private fun ActiveThinkingRow(
+     }
+ }
+ 
+-/** Ordered thinking steps: a title and, when the server provided one, a short explanation underneath. */
++/**
++ * Ordered thinking steps as a connected timeline: a rail links the steps, the live step is bright with its
++ * explanation underneath, and finished steps are dimmed with a check.
++ */
+ @Composable
+ private fun ThinkingStepList(
+     steps: List<String>,
+     inProgressLast: Boolean,
+     modifier: Modifier = Modifier
+ ) {
++    val railColor = AgentColors.Surface2
+     Column(
+         modifier = modifier
+             .fillMaxWidth()
+-            .testTag("agent_expanded_steps_list"),
+-        verticalArrangement = Arrangement.spacedBy(10.dp)
++            .testTag("agent_expanded_steps_list")
+     ) {
+         steps.forEachIndexed { index, step ->
+             val (title, detail) = AgentActivityFormatter.splitStep(step)
+             val isLiveStep = inProgressLast && index == steps.lastIndex
++            val isLast = index == steps.lastIndex
+             Row(
+-                verticalAlignment = Alignment.Top,
++                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                 horizontalArrangement = Arrangement.spacedBy(10.dp)
+             ) {
+-                if (isLiveStep) {
+-                    Box(
+-                        modifier = Modifier
+-                            .padding(top = 6.dp, start = 4.dp)
+-                            .size(6.dp)
+-                            .clip(CircleShape)
+-                            .background(AgentColors.Muted)
+-                    )
+-                } else {
+-                    AgentStrokeGlyph(
+-                        type = AgentGlyphType.CHECK,
+-                        modifier = Modifier.padding(top = 2.dp).size(14.dp),
+-                        color = AgentColors.Positive,
+-                        strokeWidthDp = 2.2.dp
+-                    )
++                Box(
++                    modifier = Modifier
++                        .width(18.dp)
++                        .fillMaxHeight()
++                        .drawBehind {
++                            if (!isLast) {
++                                drawLine(
++                                    color = railColor,
++                                    start = Offset(size.width / 2f, 16.dp.toPx()),
++                                    end = Offset(size.width / 2f, size.height),
++                                    strokeWidth = 1.5.dp.toPx()
++                                )
++                            }
++                        },
++                    contentAlignment = Alignment.TopCenter
++                ) {
++                    if (isLiveStep) {
++                        Box(
++                            modifier = Modifier
++                                .padding(top = 6.dp)
++                                .size(8.dp)
++                                .clip(CircleShape)
++                                .background(AgentColors.Text)
++                        )
++                    } else {
++                        AgentStrokeGlyph(
++                            type = AgentGlyphType.CHECK,
++                            modifier = Modifier.padding(top = 3.dp).size(14.dp),
++                            color = AgentColors.Positive,
++                            strokeWidthDp = 2.2.dp
++                        )
++                    }
+                 }
+-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
++                Column(
++                    modifier = Modifier.padding(bottom = if (isLast) 0.dp else 14.dp),
++                    verticalArrangement = Arrangement.spacedBy(3.dp)
++                ) {
+                     Text(
+                         text = title,
+-                        fontSize = 13.sp,
++                        fontSize = 14.sp,
+                         fontWeight = FontWeight.Medium,
+-                        color = AgentColors.SubtleText
++                        color = if (isLiveStep) AgentColors.Text else AgentColors.Muted
+                     )
+                     if (!detail.isNullOrBlank()) {
+                         Text(
+                             text = detail,
+-                            fontSize = 12.sp,
+-                            lineHeight = 17.sp,
+-                            color = AgentColors.Muted
++                            fontSize = 13.sp,
++                            lineHeight = 18.sp,
++                            color = if (isLiveStep) AgentColors.SubtleText else AgentColors.Muted.copy(alpha = 0.75f)
+                         )
+                     }
+                 }
+diff --git a/app/src/main/java/com/example/agent/ui/AgentThinkingIcons.kt b/app/src/main/java/com/example/agent/ui/AgentThinkingIcons.kt
+new file mode 100644
+index 0000000..9e9612b
+--- /dev/null
++++ b/app/src/main/java/com/example/agent/ui/AgentThinkingIcons.kt
+@@ -0,0 +1,160 @@
++package com.example.agent.ui
++
++import androidx.compose.animation.Crossfade
++import androidx.compose.animation.core.LinearEasing
++import androidx.compose.animation.core.RepeatMode
++import androidx.compose.animation.core.animateFloat
++import androidx.compose.animation.core.infiniteRepeatable
++import androidx.compose.animation.core.rememberInfiniteTransition
++import androidx.compose.animation.core.tween
++import androidx.compose.foundation.Canvas
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.foundation.layout.size
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.unit.dp
++import com.example.agent.model.AgentEvent
++import com.example.agent.model.AgentEventType
++import kotlin.math.PI
++import kotlin.math.cos
++import kotlin.math.sin
++
++/** What the agent is doing right now. Drives which animated icon replaces the generic sparkle. */
++enum class AgentThinkingKind { REASONING, SEARCH, READ, WRITE, BUILD, CALCULATE, VERIFY }
++
++/** Pure mapping from the newest meaningful progress event to an icon kind (unit-tested). */
++fun thinkingKindFor(events: List<AgentEvent>): AgentThinkingKind {
++    val latest = events.lastOrNull {
++        it.parsedType != AgentEventType.UNKNOWN &&
++            it.parsedType != AgentEventType.FAILED &&
++            it.parsedType != AgentEventType.CANCELLED
++    } ?: return AgentThinkingKind.REASONING
++    val detail = latest.detail?.lowercase().orEmpty()
++    return when (latest.parsedType) {
++        AgentEventType.BUILD_FILE_STARTED, AgentEventType.BUILD_FILE_COMPLETED -> AgentThinkingKind.WRITE
++        AgentEventType.BUILD_PLAN_STARTED, AgentEventType.BUILD_PLAN_COMPLETED -> AgentThinkingKind.BUILD
++        AgentEventType.TOOL_STARTED, AgentEventType.TOOL_COMPLETED -> AgentThinkingKind.CALCULATE
++        AgentEventType.SERVER_TOOL_STARTED, AgentEventType.SERVER_TOOL_COMPLETED,
++        AgentEventType.SKILL_ACTIVATED, AgentEventType.SKILL_LOADED -> when {
++            detail.contains("search") || detail.contains("checking which") -> AgentThinkingKind.SEARCH
++            else -> AgentThinkingKind.READ
++        }
++        AgentEventType.BLOCK_COMPLETED, AgentEventType.COMPLETED -> AgentThinkingKind.VERIFY
++        else -> AgentThinkingKind.REASONING
++    }
++}
++
++/**
++ * A small, tasteful animated mark for the live "thinking" row. Each kind has its own motion so the user can
++ * see *what* is happening (searching, reading, writing, building, calculating, checking) at a glance.
++ */
++@Composable
++fun AgentThinkingIcon(
++    kind: AgentThinkingKind,
++    color: Color,
++    accent: Color,
++    reducedMotion: Boolean,
++    modifier: Modifier = Modifier
++) {
++    val transition = if (reducedMotion) null else rememberInfiniteTransition(label = "thinking_icon")
++    val phase = if (transition != null) {
++        val animated by transition.animateFloat(
++            initialValue = 0f,
++            targetValue = 1f,
++            animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart),
++            label = "thinking_icon_phase"
++        )
++        animated
++    } else {
++        0.35f
++    }
++    Crossfade(targetState = kind, label = "thinking_icon_kind", modifier = modifier) { current ->
++        Canvas(modifier = Modifier.size20()) {
++            val s = size.minDimension
++            val stroke = Stroke(width = s * 0.1f, cap = StrokeCap.Round)
++            val angle = (phase * 2f * PI).toFloat()
++            when (current) {
++                AgentThinkingKind.REASONING -> {
++                    // Two translucent orbs circling each other.
++                    val r = s * 0.3f
++                    val orbit = s * 0.16f
++                    val c = Offset(s / 2f, s / 2f)
++                    drawCircle(color.copy(alpha = 0.55f), r, c + Offset(cos(angle) * orbit, sin(angle) * orbit))
++                    drawCircle(accent.copy(alpha = 0.55f), r, c - Offset(cos(angle) * orbit, sin(angle) * orbit))
++                }
++                AgentThinkingKind.SEARCH -> {
++                    // A lens sweeping in a small circle, with its handle.
++                    val lens = s * 0.26f
++                    val centre = Offset(s * 0.46f + cos(angle) * s * 0.08f, s * 0.46f + sin(angle) * s * 0.08f)
++                    drawCircle(color, lens, centre, style = stroke)
++                    val h = Offset(centre.x + lens * 0.72f, centre.y + lens * 0.72f)
++                    drawLine(accent, h, Offset(s * 0.9f, s * 0.9f), strokeWidth = s * 0.12f, cap = StrokeCap.Round)
++                }
++                AgentThinkingKind.READ -> {
++                    // Text lines with a highlight sweeping down.
++                    val ys = listOf(0.26f, 0.5f, 0.74f)
++                    ys.forEachIndexed { i, y ->
++                        val active = ((phase * 3f).toInt() % 3) == i
++                        drawLine(
++                            if (active) accent else color.copy(alpha = 0.6f),
++                            Offset(s * 0.16f, s * y), Offset(s * (if (i == 2) 0.6f else 0.84f), s * y),
++                            strokeWidth = s * 0.11f, cap = StrokeCap.Round
++                        )
++                    }
++                }
++                AgentThinkingKind.WRITE -> {
++                    // Lines typing out one after another.
++                    listOf(0.26f, 0.5f, 0.74f).forEachIndexed { i, y ->
++                        val local = ((phase * 3f) - i).coerceIn(0f, 1f)
++                        val length = 0.2f + 0.64f * local
++                        drawLine(
++                            if (local in 0.01f..0.99f) accent else color.copy(alpha = 0.7f),
++                            Offset(s * 0.16f, s * y), Offset(s * (0.16f + length * 0.84f), s * y),
++                            strokeWidth = s * 0.11f, cap = StrokeCap.Round
++                        )
++                    }
++                }
++                AgentThinkingKind.BUILD -> {
++                    // 2x2 blocks lighting up in turn.
++                    val cell = s * 0.34f
++                    val gap = s * 0.1f
++                    val lit = (phase * 4f).toInt() % 4
++                    for (i in 0 until 4) {
++                        val x = s * 0.1f + (i % 2) * (cell + gap)
++                        val y = s * 0.1f + (i / 2) * (cell + gap)
++                        drawRect(if (i == lit) accent else color.copy(alpha = 0.5f), Offset(x, y), Size(cell, cell))
++                    }
++                }
++                AgentThinkingKind.CALCULATE -> {
++                    // 3x3 dots with a diagonal wave.
++                    for (row in 0 until 3) for (col in 0 until 3) {
++                        val wave = ((phase * 5f) - (row + col)).let { v -> 1f - (kotlin.math.abs(v % 5f - 1f)).coerceIn(0f, 1f) }
++                        drawCircle(
++                            color.copy(alpha = 0.35f + 0.65f * wave),
++                            s * (0.07f + 0.03f * wave),
++                            Offset(s * (0.2f + col * 0.3f), s * (0.2f + row * 0.3f))
++                        )
++                    }
++                }
++                AgentThinkingKind.VERIFY -> {
++                    // A ring that fills while a tick appears.
++                    drawArc(
++                        color = color.copy(alpha = 0.4f), startAngle = 0f, sweepAngle = 360f, useCenter = false,
++                        topLeft = Offset(s * 0.1f, s * 0.1f), size = Size(s * 0.8f, s * 0.8f), style = stroke
++                    )
++                    drawArc(
++                        color = accent, startAngle = -90f, sweepAngle = 360f * phase, useCenter = false,
++                        topLeft = Offset(s * 0.1f, s * 0.1f), size = Size(s * 0.8f, s * 0.8f), style = stroke
++                    )
++                }
++            }
++        }
++    }
++}
++
++private fun Modifier.size20(): Modifier = this.then(Modifier.size(20.dp))
+diff --git a/app/src/test/java/com/example/agent/AgentActivityDetailTest.kt b/app/src/test/java/com/example/agent/AgentActivityDetailTest.kt
+index d933214..0c38ae6 100644
+--- a/app/src/test/java/com/example/agent/AgentActivityDetailTest.kt
++++ b/app/src/test/java/com/example/agent/AgentActivityDetailTest.kt
+@@ -41,3 +41,22 @@ class AgentActivityDetailTest {
+         assertEquals("Writing index.html.", AgentActivityFormatter.formatActiveDetail(listOf(routeEvent, second)))
+     }
+ }
++
++class AgentThinkingKindTest {
++    private fun event(type: String, detail: String? = null) = com.example.agent.model.AgentEvent(id = "e", type = type, detail = detail)
++
++    @org.junit.Test
++    fun iconFollowsWhatTheAgentIsDoing() {
++        val k = com.example.agent.ui.AgentThinkingKind.values()
++        fun kind(vararg e: com.example.agent.model.AgentEvent) = com.example.agent.ui.thinkingKindFor(e.toList())
++        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.REASONING, kind())
++        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.REASONING, kind(event("route_selected")))
++        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.SEARCH, kind(event("server_tool_started", "Checking which specialist skill fits this request.")))
++        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.READ, kind(event("server_tool_started", "Loading the instructions for that specialist skill.")))
++        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.WRITE, kind(event("build_file_started", "Writing index.html.")))
++        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.BUILD, kind(event("build_plan_started")))
++        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.CALCULATE, kind(event("tool_started")))
++        org.junit.Assert.assertEquals(com.example.agent.ui.AgentThinkingKind.VERIFY, kind(event("block.completed")))
++        org.junit.Assert.assertEquals(7, k.size)
++    }
++}
+-- 
+2.43.0
+

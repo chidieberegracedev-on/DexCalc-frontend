@@ -14,16 +14,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ThumbDown
-import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -31,6 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -363,6 +358,140 @@ fun rememberAgentTtsController(
 // Part B — 9. Six Real Actions Beneath Every Completed Assistant Reply
 // ============================================================================
 
+private fun buildSmoothStrokeIcon(
+    name: String,
+    strokePaths: List<String>,
+    filledPaths: List<String> = emptyList()
+): ImageVector {
+    val builder = ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    )
+    filledPaths.forEach { d ->
+        builder.addPath(
+            pathData = PathParser().parsePathString(d).toNodes(),
+            fill = SolidColor(Color.White),
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        )
+    }
+    strokePaths.forEach { d ->
+        builder.addPath(
+            pathData = PathParser().parsePathString(d).toNodes(),
+            fill = null,
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        )
+    }
+    return builder.build()
+}
+
+private val SmoothCopyVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothCopy",
+        strokePaths = listOf(
+            "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+            "M10.2 8h9.6A2.2 2.2 0 0 1 22 10.2v9.6a2.2 2.2 0 0 1-2.2 2.2h-9.6A2.2 2.2 0 0 1 8 19.8v-9.6A2.2 2.2 0 0 1 10.2 8Z"
+        )
+    )
+}
+
+private val SmoothShareVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothShare",
+        strokePaths = listOf(
+            "M21 5a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z",
+            "M9 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z",
+            "M21 19a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z",
+            "M8.59 13.51l6.83 3.98",
+            "M15.41 6.51l-6.82 3.98"
+        )
+    )
+}
+
+private val SmoothVolumeOutlinedVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothVolumeOutlined",
+        strokePaths = listOf(
+            "M11 4.7a0.7 0.7 0 0 0-1.2-0.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3.2A1.2 1.2 0 0 0 2 9.2v5.6A1.2 1.2 0 0 0 3.2 16h2.2a1.4 1.4 0 0 1 1 0.4l3.4 3.4A0.7 0.7 0 0 0 11 19.3Z",
+            "M15.6 9.2a4.6 4.6 0 0 1 0 5.6",
+            "M18.8 6.4a8.4 8.4 0 0 1 0 11.2"
+        )
+    )
+}
+
+private val SmoothVolumeFilledVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothVolumeFilled",
+        filledPaths = listOf(
+            "M11 4.7a0.7 0.7 0 0 0-1.2-0.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3.2A1.2 1.2 0 0 0 2 9.2v5.6A1.2 1.2 0 0 0 3.2 16h2.2a1.4 1.4 0 0 1 1 0.4l3.4 3.4A0.7 0.7 0 0 0 11 19.3Z"
+        ),
+        strokePaths = listOf(
+            "M15.6 9.2a4.6 4.6 0 0 1 0 5.6",
+            "M18.8 6.4a8.4 8.4 0 0 1 0 11.2"
+        )
+    )
+}
+
+private val SmoothThumbUpOutlinedVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothThumbUpOutlined",
+        strokePaths = listOf(
+            "M7 10v12",
+            "M15 5.88L14 10h5.5a2 2 0 0 1 1.95 2.45l-2.05 8A2 2 0 0 1 17.46 22H4.5A2.5 2.5 0 0 1 2 19.5v-7A2.5 2.5 0 0 1 4.5 10h2.26a2 2 0 0 0 1.79-1.11L12 2a3 3 0 0 1 3 3.88Z"
+        )
+    )
+}
+
+private val SmoothThumbUpFilledVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothThumbUpFilled",
+        filledPaths = listOf(
+            "M15 5.88L14 10h5.5a2 2 0 0 1 1.95 2.45l-2.05 8A2 2 0 0 1 17.46 22H4.5A2.5 2.5 0 0 1 2 19.5v-7A2.5 2.5 0 0 1 4.5 10h2.26a2 2 0 0 0 1.79-1.11L12 2a3 3 0 0 1 3 3.88Z"
+        ),
+        strokePaths = emptyList()
+    )
+}
+
+private val SmoothThumbDownOutlinedVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothThumbDownOutlined",
+        strokePaths = listOf(
+            "M17 14V2",
+            "M9 18.12L10 14H4.5a2 2 0 0 1-1.95-2.45l2.05-8A2 2 0 0 1 6.54 2H19.5A2.5 2.5 0 0 1 22 4.5v7A2.5 2.5 0 0 1 19.5 14h-2.26a2 2 0 0 0-1.79 1.11L12 22a3 3 0 0 1-3-3.88Z"
+        )
+    )
+}
+
+private val SmoothThumbDownFilledVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothThumbDownFilled",
+        filledPaths = listOf(
+            "M9 18.12L10 14H4.5a2 2 0 0 1-1.95-2.45l2.05-8A2 2 0 0 1 6.54 2H19.5A2.5 2.5 0 0 1 22 4.5v7A2.5 2.5 0 0 1 19.5 14h-2.26a2 2 0 0 0-1.79 1.11L12 22a3 3 0 0 1-3-3.88Z"
+        ),
+        strokePaths = emptyList()
+    )
+}
+
+private val SmoothRetryVector: ImageVector by lazy {
+    buildSmoothStrokeIcon(
+        name = "SmoothRetry",
+        strokePaths = listOf(
+            "M3.5 12a8.5 8.5 0 0 1 14.7-5.8L20.5 8.5",
+            "M20.5 3.8v4.7h-4.7",
+            "M20.5 12a8.5 8.5 0 0 1-14.7 5.8L3.5 15.5",
+            "M3.5 20.2v-4.7h4.7"
+        )
+    )
+}
+
 /**
  * Six muted icon buttons in exact Part B order beneath every completed assistant reply:
  * 1. Copy (reply text only -> Clipboard + "Copied" toast)
@@ -397,9 +526,9 @@ fun AgentAssistantActionRow(
     Row(
         modifier = modifier
             .wrapContentWidth(Alignment.Start)
-            .padding(top = 2.dp)
+            .padding(top = 4.dp)
             .testTag("agent_assistant_actions_${message.id}"),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 1. Copy
@@ -409,10 +538,10 @@ fun AgentAssistantActionRow(
             onClick = { onCopy(replyText) }
         ) {
             Icon(
-                imageVector = Icons.Rounded.ContentCopy,
+                imageVector = SmoothCopyVector,
                 contentDescription = null,
                 tint = AgentColors.Muted,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
 
@@ -423,10 +552,10 @@ fun AgentAssistantActionRow(
             onClick = { onShare(replyText) }
         ) {
             Icon(
-                imageVector = Icons.Outlined.Share,
+                imageVector = SmoothShareVector,
                 contentDescription = null,
                 tint = AgentColors.Muted,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
 
@@ -438,14 +567,10 @@ fun AgentAssistantActionRow(
             onClick = { onToggleReadAloud(replyText) }
         ) {
             Icon(
-                imageVector = if (isSpeaking) {
-                    Icons.AutoMirrored.Rounded.VolumeUp
-                } else {
-                    Icons.AutoMirrored.Outlined.VolumeUp
-                },
+                imageVector = if (isSpeaking) SmoothVolumeFilledVector else SmoothVolumeOutlinedVector,
                 contentDescription = null,
                 tint = if (isSpeaking) AgentColors.Positive else AgentColors.Muted,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
 
@@ -458,10 +583,10 @@ fun AgentAssistantActionRow(
             onClick = onGoodResponse
         ) {
             Icon(
-                imageVector = if (isGoodSelected) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                imageVector = if (isGoodSelected) SmoothThumbUpFilledVector else SmoothThumbUpOutlinedVector,
                 contentDescription = null,
                 tint = if (isGoodSelected) AgentColors.Positive else AgentColors.Muted,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
 
@@ -474,10 +599,10 @@ fun AgentAssistantActionRow(
             onClick = onBadResponse
         ) {
             Icon(
-                imageVector = if (isBadSelected) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+                imageVector = if (isBadSelected) SmoothThumbDownFilledVector else SmoothThumbDownOutlinedVector,
                 contentDescription = null,
                 tint = if (isBadSelected) AgentColors.Text else AgentColors.Muted,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
 
@@ -490,10 +615,10 @@ fun AgentAssistantActionRow(
                 onClick = onRetryMessage
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Refresh,
+                    imageVector = SmoothRetryVector,
                     contentDescription = null,
                     tint = AgentColors.Muted,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
@@ -511,8 +636,8 @@ private fun AssistantActionIconButton(
 ) {
     Box(
         modifier = Modifier
-            .width(22.dp)
-            .height(30.dp)
+            .width(26.dp)
+            .height(34.dp)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(testTag)

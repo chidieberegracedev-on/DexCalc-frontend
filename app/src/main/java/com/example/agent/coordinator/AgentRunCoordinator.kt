@@ -175,6 +175,7 @@ class AgentRunCoordinator(
         const val ERROR_CODE_STALE_RUN_CORRELATION = "STALE_RUN_CORRELATION"
         const val USE_PROGRESSIVE_POLL_SCHEDULE = -1L
         val DEFAULT_PROGRESSIVE_POLL_SCHEDULE_MS = listOf(1_000L, 2_000L, 3_000L, 5_000L)
+        const val STREAMING_POLL_DELAY_MS = 350L
         val DEFAULT_POLL_ERROR_BACKOFF_MS = listOf(2_000L, 4_000L, 8_000L, 15_000L, 30_000L)
     }
 
@@ -336,6 +337,8 @@ class AgentRunCoordinator(
 
     private fun computeActivePollDelayMs(pollAttemptZeroBased: Int): Long {
         if (pollIntervalMillis >= 0L) return pollIntervalMillis
+        // While the answer is being streamed, poll quickly so text appears as it is written.
+        if (_state.value.streamingAssistantText.isNotBlank()) return STREAMING_POLL_DELAY_MS
         if (pollScheduleMillis.isEmpty()) return 5_000L
         return pollScheduleMillis[pollAttemptZeroBased.coerceIn(0, pollScheduleMillis.lastIndex)]
     }
