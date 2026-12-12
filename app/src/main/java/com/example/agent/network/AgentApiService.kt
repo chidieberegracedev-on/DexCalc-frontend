@@ -311,15 +311,11 @@ interface AgentApiService {
         @Query("cursor") cursor: String? = null,
         @Query("refresh") refresh: Boolean? = null,
         @HeaderMap headers: Map<String, String> = emptyMap()
-    ): Response<ResponseBody> {
-        throw UnsupportedOperationException("getAgentMemory not implemented in fake")
-    }
+    ): Response<ResponseBody>
 
     @POST(AgentConfig.ENDPOINT_MEMORY)
     suspend fun postAgentMemory(
         @Body body: RequestBody,
         @HeaderMap headers: Map<String, String> = emptyMap()
-    ): Response<ResponseBody> {
-        throw UnsupportedOperationException("postAgentMemory not implemented in fake")
-    }
+    ): Response<ResponseBody>
 }

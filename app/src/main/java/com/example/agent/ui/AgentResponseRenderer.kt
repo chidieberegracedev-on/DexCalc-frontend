@@ -644,6 +644,7 @@ internal fun shouldRenderVisibleSummaryText(response: AgentStructuredResponse): 
             )
             is ResolvedAgentUiBlock.SvgIllustration -> listOfNotNull(resolved.block.title, resolved.data.altText)
             is ResolvedAgentUiBlock.HtmlCard -> listOfNotNull(resolved.block.title, resolved.data.altText)
+            is ResolvedAgentUiBlock.MediaList -> listOfNotNull(resolved.block.title)
             is ResolvedAgentUiBlock.Website -> listOfNotNull(
                 resolved.data.title,
                 resolved.data.description
@@ -1145,6 +1146,10 @@ fun AgentUiBlockView(
 
         is ResolvedAgentUiBlock.HtmlCard -> {
             AgentHtmlCardBlock(blockId = block.id, title = block.effectiveTitle, data = resolved.data)
+        }
+
+        is ResolvedAgentUiBlock.MediaList -> {
+            AgentMediaListBlock(blockId = block.id, title = block.effectiveTitle, data = resolved.data)
         }
 
         // V2: 2. website -> AgentWebsiteArtifactCard

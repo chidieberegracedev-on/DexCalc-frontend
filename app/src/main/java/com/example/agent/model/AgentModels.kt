@@ -796,6 +796,7 @@ data class AgentUiBlock(
     @Json(name = "citation") val citation: AgentCitationData? = null,
     @Json(name = "illustration") val illustration: AgentSvgIllustrationData? = null,
     @Json(name = "htmlCard") val htmlCard: AgentHtmlCardData? = null,
+    @Json(name = "mediaList") val mediaList: AgentMediaListData? = null,
     @Json(name = "sources") val sources: List<AgentCitationSource> = emptyList(),
     // Stage 1 & V2 Diagram / Canvas / Flow fields
     @Json(name = "diagram") val diagram: AgentDiagramData? = null,
@@ -1677,7 +1678,27 @@ data class AgentSvgIllustrationData(
     @Json(name = "aspectRatio") val aspectRatio: Double = 1.5
 )
 
-/** `html_card`: sanitized HTML + CSS shown as a static design card (no scripts, links do nothing). */
+/** `media_list`: points with a picture beside (or above) each one, so images sit inside the explanation. */
+@JsonClass(generateAdapter = true)
+data class AgentMediaListData(
+    @Json(name = "layout") val layout: String = "thumbnails", // "thumbnails" | "feature"
+    @Json(name = "items") val items: List<AgentMediaListItem> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class AgentMediaListItem(
+    @Json(name = "id") val id: String = "",
+    @Json(name = "title") val title: String = "",
+    @Json(name = "text") val text: String = "",
+    @Json(name = "imageUrl") val imageUrl: String? = null,
+    @Json(name = "imageAlt") val imageAlt: String = "",
+    @Json(name = "sourceUrl") val sourceUrl: String? = null,
+    @Json(name = "sourceLabel") val sourceLabel: String? = null,
+    @Json(name = "badge") val badge: String? = null,
+    @Json(name = "size") val size: String = "small" // "small" | "medium" | "large"
+)
+
+/** `html_card`: sanitized HTML + CSS shown as a compact in-chat panel (no scripts; https links open in the browser on tap). */
 @JsonClass(generateAdapter = true)
 data class AgentHtmlCardData(
     @Json(name = "html") val html: String = "",

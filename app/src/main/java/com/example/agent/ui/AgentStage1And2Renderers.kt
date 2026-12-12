@@ -97,6 +97,7 @@ sealed class ResolvedAgentUiBlock(val block: AgentUiBlock) {
     class Diagram(block: AgentUiBlock, val data: AgentDiagramData) : ResolvedAgentUiBlock(block)
     class SvgIllustration(block: AgentUiBlock, val data: AgentSvgIllustrationData) : ResolvedAgentUiBlock(block)
     class HtmlCard(block: AgentUiBlock, val data: AgentHtmlCardData) : ResolvedAgentUiBlock(block)
+    class MediaList(block: AgentUiBlock, val data: AgentMediaListData) : ResolvedAgentUiBlock(block)
 
     // Stage 2 Interactive & Rich Native Cards
     class Options(block: AgentUiBlock, val data: AgentOptionsCardData) : ResolvedAgentUiBlock(block)
@@ -160,6 +161,11 @@ object AgentBlockRendererRegistry {
             "svg_illustration", "svg", "illustration" -> {
                 val data = block.illustration
                 if (data != null && data.svg.isNotBlank()) ResolvedAgentUiBlock.SvgIllustration(block, data)
+                else fallbackOrIgnore(block)
+            }
+            "media_list", "image_list" -> {
+                val data = block.mediaList
+                if (data != null && data.items.any { it.title.isNotBlank() || it.text.isNotBlank() }) ResolvedAgentUiBlock.MediaList(block, data)
                 else fallbackOrIgnore(block)
             }
             "html_card", "ui_card" -> {
@@ -396,6 +402,9 @@ fun AgentCodeBlock(
 // Stage 1: Citation / Source Line Renderer
 // ============================================================================
 
+/** Sources live in the footer chip + bottom sheet; the inline strip stays available behind this switch. */
+private const val SHOW_INLINE_SOURCE_STRIP = false
+
 /**
  * 6. `citation` / `cite` -> [AgentCitationBlock]
  * Preserves source title/label and opens only validated `https://` URLs.
@@ -405,6 +414,7 @@ fun AgentCitationBlock(
     blockId: String,
     citation: AgentCitationData
 ) {
+    if (!SHOW_INLINE_SOURCE_STRIP && citation.text.isBlank()) return
     val context = LocalContext.current
     var urlNotice by remember(blockId) { mutableStateOf<String?>(null) }
     var activeSourcePreview by remember(blockId) { mutableStateOf<AgentSourceLinkPreview?>(null) }
@@ -425,7 +435,8 @@ fun AgentCitationBlock(
             )
         }
 
-        if (citation.sources.isNotEmpty()) {
+        // Sources are shown once, in the compact "N sources" chip beneath the reply (AgentSourcesChip).
+        if (SHOW_INLINE_SOURCE_STRIP && citation.sources.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

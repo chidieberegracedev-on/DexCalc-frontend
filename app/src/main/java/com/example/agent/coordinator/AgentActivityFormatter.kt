@@ -65,10 +65,16 @@ object AgentActivityFormatter {
     /** Separates a step title from its explanation inside one persisted step string (keeps Room schema unchanged). */
     const val STEP_DETAIL_SEPARATOR = "\u001F"
 
+    /** Prefix on a step string whose underlying tool call did not complete (shown with a cross instead of a check). */
+    const val FAILED_STEP_MARKER = "\u001E"
+
+    fun isFailedStep(step: String): Boolean = step.startsWith(FAILED_STEP_MARKER)
+
     fun splitStep(step: String): Pair<String, String?> {
-        val index = step.indexOf(STEP_DETAIL_SEPARATOR)
-        if (index < 0) return step to null
-        return step.substring(0, index) to step.substring(index + 1).trim().takeIf { it.isNotBlank() }
+        val clean = step.removePrefix(FAILED_STEP_MARKER)
+        val index = clean.indexOf(STEP_DETAIL_SEPARATOR)
+        if (index < 0) return clean to null
+        return clean.substring(0, index) to clean.substring(index + 1).trim().takeIf { it.isNotBlank() }
     }
 
     /** The explanation of the newest step that has a visible label, for the live thinking row. */
@@ -211,9 +217,12 @@ object AgentActivityFormatter {
             if (isGenericThinkingOrPlaceholder(label)) continue
 
             val detail = cleanDetail(event.detail)
-            val dedupeKey = label.lowercase(Locale.US) + "|" + (detail?.lowercase(Locale.US) ?: "")
+            // A finished server tool that reported an error code is shown honestly as not completed.
+            val didNotComplete = type == AgentEventType.SERVER_TOOL_COMPLETED && !event.errorCode.isNullOrBlank()
+            val dedupeKey = (if (didNotComplete) "x|" else "") + label.lowercase(Locale.US) + "|" + (detail?.lowercase(Locale.US) ?: "")
             if (seenKeys.add(dedupeKey)) {
-                steps.add(if (detail != null) label + STEP_DETAIL_SEPARATOR + detail else label)
+                val text = if (detail != null) label + STEP_DETAIL_SEPARATOR + detail else label
+                steps.add(if (didNotComplete) FAILED_STEP_MARKER + text else text)
             }
         }
         return steps

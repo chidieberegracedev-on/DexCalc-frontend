@@ -333,7 +333,8 @@ private fun ThinkingStepList(
     ) {
         steps.forEachIndexed { index, step ->
             val (title, detail) = AgentActivityFormatter.splitStep(step)
-            val isLiveStep = inProgressLast && index == steps.lastIndex
+            val isFailedStep = AgentActivityFormatter.isFailedStep(step)
+            val isLiveStep = inProgressLast && index == steps.lastIndex && !isFailedStep
             val isLast = index == steps.lastIndex
             Row(
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -362,6 +363,13 @@ private fun ThinkingStepList(
                                 .size(8.dp)
                                 .clip(CircleShape)
                                 .background(AgentColors.Text)
+                        )
+                    } else if (isFailedStep) {
+                        AgentStrokeGlyph(
+                            type = AgentGlyphType.CLOSE,
+                            modifier = Modifier.padding(top = 4.dp).size(12.dp),
+                            color = AgentColors.Error,
+                            strokeWidthDp = 2.2.dp
                         )
                     } else {
                         AgentStrokeGlyph(

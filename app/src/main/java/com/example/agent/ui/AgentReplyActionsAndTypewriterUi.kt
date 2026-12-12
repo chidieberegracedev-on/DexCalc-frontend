@@ -519,6 +519,8 @@ fun AgentAssistantActionRow(
     val replyText = remember(message.id, message.content, message.structuredResponse) {
         extractPlainReplyText(message)
     }
+    val sources = remember(message.id, message.structuredResponse) { collectReplySources(message) }
+    var showSources by remember(message.id) { mutableStateOf(false) }
     val rating = message.effectiveFeedbackRating
     val isGoodSelected = rating == "up"
     val isBadSelected = rating == "down"
@@ -622,6 +624,15 @@ fun AgentAssistantActionRow(
                 )
             }
         }
+
+        // 7. Sources used for this reply (only when real research produced verified sources)
+        if (sources.isNotEmpty()) {
+            AgentSourcesChip(messageId = message.id, sources = sources, onClick = { showSources = true })
+        }
+    }
+
+    if (showSources) {
+        AgentSourcesSheet(sources = sources, onDismiss = { showSources = false })
     }
 }
 

@@ -606,14 +606,14 @@ class AccountPersonalizationIntegrationTest {
 
         // CRITICAL: Opening Data Controls when memory is already enabled must preserve ON state and never call set_enabled automatically
         assertEquals(0, setEnabledCallCount)
-        composeTestRule.onNodeWithText("Enabled").assertIsDisplayed()
+        composeTestRule.onNodeWithText("On. DexCalc remembers useful facts. Turn off anytime").assertIsDisplayed()
         composeTestRule.onNodeWithTag("data_controls_memory_toggle").assertIsOn()
 
         // Pausing memory sends enabled = false without deleting memories
         composeTestRule.onNodeWithTag("data_controls_memory_toggle").performClick()
         assertEquals(1, setEnabledCallCount)
         assertEquals(false, lastSetEnabledValue)
-        composeTestRule.onNodeWithText("Paused").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Paused. Your saved memories are kept").assertIsDisplayed()
         composeTestRule.onNodeWithTag("data_controls_memory_toggle").assertIsOff()
 
         // Simulate unconsented user enabling memory for the first time -> must show Consent sheet first

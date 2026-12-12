@@ -18,8 +18,8 @@ android {
     applicationId = "com.aistudio.dexcalc.financial"
     minSdk = 24
     targetSdk = 36
-    versionCode = 26
-    versionName = "26.0"
+    versionCode = 27
+    versionName = "27.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -680,8 +680,10 @@ suspend fun readAndValidateAvatarUri(
             else -> context.contentResolver.openInputStream(uri)
         } ?: throw IllegalStateException("Unable to read the selected photo.")
 
+        // Phone photos are often 4-12 MB. Read up to 30 MB, then shrink to a profile-sized JPEG below the 5 MB limit.
         val maxBytes = AgentAvatarUploadReservation.MAX_AVATAR_BYTES
-        val bytes = stream.use { input ->
+        val maxReadBytes = 30L * 1024 * 1024
+        val original = stream.use { input ->
             val out = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
             var total = 0L
@@ -689,22 +691,81 @@ suspend fun readAndValidateAvatarUri(
                 val read = input.read(buffer)
                 if (read <= 0) break
                 total += read
-                if (total > maxBytes) {
-                    throw IllegalArgumentException("Profile photo must be 5 MB or smaller.")
+                if (total > maxReadBytes) {
+                    throw IllegalArgumentException("That photo is too large. Try a smaller one.")
                 }
                 out.write(buffer, 0, read)
             }
             out.toByteArray()
         }
 
-        if (bytes.isEmpty()) {
+        if (original.isEmpty()) {
             throw IllegalArgumentException("Selected photo is empty.")
+        }
+
+        val shrunk = shrinkAvatarImage(original)
+        val bytes = shrunk ?: original
+        val finalMime = if (shrunk != null) "image/jpeg" else resolvedMime
+        if (bytes.size > maxBytes) {
+            throw IllegalArgumentException("Profile photo must be 5 MB or smaller.")
         }
 
         PreparedAvatarPayload(
             bytes = bytes,
-            contentType = resolvedMime,
+            contentType = finalMime,
             fileName = displayName
         )
     }
 }
+
+
+private const val AVATAR_MAX_EDGE_PX = 1024
+private const val AVATAR_JPEG_QUALITY = 88
+
+/**
+ * Decodes the picked photo at a safe size, applies its EXIF rotation, and re-encodes it as a JPEG no larger than
+ * [AVATAR_MAX_EDGE_PX] on its longest side (typically 100-400 KB). Returns null if the image cannot be decoded, in which
+ * case the caller keeps the original bytes.
+ */
+internal fun shrinkAvatarImage(original: ByteArray): ByteArray? = runCatching {
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= AVATAR_MAX_EDGE_PX && bounds.outHeight / (sample * 2) >= AVATAR_MAX_EDGE_PX) sample *= 2
+    val decoded = android.graphics.BitmapFactory.decodeByteArray(
+        original, 0, original.size,
+        android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    ) ?: return@runCatching null
+
+    val rotation = runCatching {
+        when (android.media.ExifInterface(java.io.ByteArrayInputStream(original))
+            .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+    }.getOrDefault(0f)
+
+    val longest = maxOf(decoded.width, decoded.height)
+    val scale = if (longest > AVATAR_MAX_EDGE_PX) AVATAR_MAX_EDGE_PX.toFloat() / longest else 1f
+    val matrix = android.graphics.Matrix().apply {
+        if (scale != 1f) postScale(scale, scale)
+        if (rotation != 0f) postRotate(rotation)
+    }
+    val finalBitmap = if (scale != 1f || rotation != 0f) {
+        android.graphics.Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+    } else decoded
+
+    // JPEG has no transparency; flatten onto white so a transparent PNG does not turn black.
+    val flat = android.graphics.Bitmap.createBitmap(finalBitmap.width, finalBitmap.height, android.graphics.Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(flat).apply {
+        drawColor(android.graphics.Color.WHITE)
+        drawBitmap(finalBitmap, 0f, 0f, null)
+    }
+    val out = java.io.ByteArrayOutputStream()
+    flat.compress(android.graphics.Bitmap.CompressFormat.JPEG, AVATAR_JPEG_QUALITY, out)
+    out.toByteArray().takeIf { it.isNotEmpty() }
+}.getOrNull()

@@ -148,9 +148,9 @@ fun SettingsScreen(
     val appVersion = remember {
         try {
             val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            pInfo.versionName ?: "26.0"
+            pInfo.versionName ?: "27.0"
         } catch (_: Exception) {
-            "26.0"
+            "27.0"
         }
     }
 

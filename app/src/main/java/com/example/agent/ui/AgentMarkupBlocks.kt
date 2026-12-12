@@ -1,6 +1,12 @@
 package com.example.agent.ui
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import android.graphics.Color as AndroidColor
 import android.view.View
 import android.webkit.WebResourceRequest
@@ -89,7 +95,14 @@ internal fun buildCardDocument(card: AgentHtmlCardData): String =
 /** A locked-down WebView: no JavaScript, no file access, no navigation. Content is already sanitized server-side. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun MarkupWebView(document: String, allowScroll: Boolean, blockImages: Boolean, modifier: Modifier = Modifier) {
+private fun MarkupWebView(
+    document: String,
+    allowScroll: Boolean,
+    blockImages: Boolean,
+    modifier: Modifier = Modifier,
+    onLinkTapped: ((String) -> Unit)? = null
+) {
+    val linkHandler = androidx.compose.runtime.rememberUpdatedState(onLinkTapped)
     AndroidView(
         modifier = modifier,
         factory = { context ->
@@ -107,7 +120,12 @@ private fun MarkupWebView(document: String, allowScroll: Boolean, blockImages: B
                 overScrollMode = View.OVER_SCROLL_NEVER
                 isLongClickable = false
                 webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+                    // The page never navigates. A deliberate tap on an https link is handed to the app, which opens the browser.
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                        val url = request?.url?.toString()
+                        if (request?.hasGesture() == true && url != null && isTrustedHttpsUrl(url)) linkHandler.value?.invoke(url)
+                        return true
+                    }
                 }
             }
         },
@@ -128,6 +146,7 @@ private fun MarkupFrame(
     title: String?,
     caption: String?,
     altText: String,
+    actions: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     Column(
@@ -160,6 +179,7 @@ private fun MarkupFrame(
                 color = AgentColors.Muted
             )
         }
+        actions?.invoke()
     }
 }
 
@@ -168,7 +188,28 @@ private fun MarkupFrame(
 fun AgentSvgIllustrationBlock(blockId: String, title: String?, data: AgentSvgIllustrationData) {
     val document = remember(data.svg, AgentColors.IsDark) { buildSvgDocument(data.svg) }
     var expanded by remember(blockId) { mutableStateOf(false) }
-    MarkupFrame(blockId, "agent_block_svg", title, data.caption, data.altText) {
+    val context = LocalContext.current
+    val fileName = remember(title, data.altText) { svgFileName(title ?: data.altText) }
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/svg+xml")) { uri: Uri? ->
+        if (uri != null) {
+            val saved = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(buildStandaloneSvg(data.svg).toByteArray(Charsets.UTF_8)) } != null
+            }.getOrDefault(false)
+            Toast.makeText(context, if (saved) "SVG saved" else "Could not save the SVG", Toast.LENGTH_SHORT).show()
+        }
+    }
+    MarkupFrame(
+        blockId, "agent_block_svg", title, data.caption, data.altText,
+        actions = {
+            Box(
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(AgentColors.Surface2)
+                    .clickable { saveLauncher.launch(fileName) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .semantics { contentDescription = "Download SVG file" }
+                    .testTag("agent_svg_download_$blockId")
+            ) { Text("Download SVG", fontFamily = AgentInterFontFamily, fontSize = 13.sp, color = AgentColors.Text) }
+        }
+    ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val ratio = data.aspectRatio.coerceIn(0.5, 2.5).toFloat()
             val height = (maxWidth - 24.dp) / ratio + 24.dp
@@ -194,22 +235,63 @@ fun AgentSvgIllustrationBlock(blockId: String, title: String?, data: AgentSvgIll
 fun AgentHtmlCardBlock(blockId: String, title: String?, data: AgentHtmlCardData) {
     val document = remember(data.html, data.css, AgentColors.IsDark) { buildCardDocument(data) }
     var expanded by remember(blockId) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val openLink: (String) -> Unit = { url ->
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    // A card that contains links must receive the taps itself, so the "tap to enlarge" overlay is only added to link-free cards.
+    val hasLinks = remember(data.html) { data.html.contains("href=", ignoreCase = true) }
     MarkupFrame(blockId, "agent_block_html_card", title, data.caption, data.altText) {
         val height = data.heightDp.coerceIn(120, 640).dp
         MarkupWebView(
             document = document, allowScroll = false, blockImages = false,
-            modifier = Modifier.fillMaxWidth().height(height).padding(12.dp)
+            modifier = Modifier.fillMaxWidth().height(height).padding(12.dp),
+            onLinkTapped = openLink
         )
-        Box(
-            modifier = Modifier.fillMaxWidth().height(height)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = true }
-        )
+        if (!hasLinks) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(height)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = true }
+            )
+        }
     }
     if (expanded) {
         MarkupDialog(title = title, onClose = { expanded = false }) {
-            MarkupWebView(document = document, allowScroll = true, blockImages = false, modifier = Modifier.fillMaxSize().padding(16.dp))
+            MarkupWebView(document = document, allowScroll = true, blockImages = false, modifier = Modifier.fillMaxSize().padding(16.dp), onLinkTapped = openLink)
         }
     }
+}
+
+private fun hex(color: Color): String = String.format("#%06X", 0xFFFFFF and color.toArgb())
+
+/** A readable file name for the downloaded picture, e.g. "Compound growth" -> "compound-growth.svg". */
+internal fun svgFileName(label: String?): String {
+    val slug = (label ?: "").lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(48)
+    return (if (slug.isBlank()) "dexcalc-illustration" else slug) + ".svg"
+}
+
+/**
+ * A genuine, self-contained .svg file for download. The in-chat version uses the app's theme variables, which other
+ * programs cannot resolve, so they are replaced with the exact colours currently on screen and a background is added.
+ */
+internal fun buildStandaloneSvg(svg: String): String {
+    val palette = mapOf(
+        "fg" to hex(AgentColors.Text), "muted" to hex(AgentColors.Muted), "card" to hex(AgentColors.Surface2),
+        "border" to hex(AgentColors.Surface3), "accent" to hex(AgentColors.Positive),
+        "accent-fg" to if (AgentColors.IsDark) "#0B0B0F" else "#FFFFFF"
+    )
+    var out = Regex("""var\(\s*--(fg|muted|card|border|accent-fg|accent)\s*(?:,[^)]*)?\)""").replace(svg.trim()) { palette[it.groupValues[1]] ?: "#888888" }
+    val open = Regex("""<svg\b[^>]*>""", RegexOption.IGNORE_CASE).find(out) ?: return out
+    var tag = open.value
+    if (!tag.contains("xmlns=")) tag = tag.replaceFirst("<svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"")
+    if (!Regex("""\scolor=""").containsMatchIn(tag)) tag = tag.replaceFirst("<svg", "<svg color=\"${palette["fg"]}\"")
+    val viewBox = Regex("""viewBox\s*=\s*"\s*[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)\s*"""").find(tag)
+    if (viewBox != null && !Regex("""\swidth=""").containsMatchIn(tag)) {
+        tag = tag.replaceFirst("<svg", "<svg width=\"${viewBox.groupValues[1]}\" height=\"${viewBox.groupValues[2]}\"")
+    }
+    val background = "<rect width=\"100%\" height=\"100%\" fill=\"${hex(AgentColors.Surface1)}\"/>"
+    out = out.replaceRange(open.range, tag + background)
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n$out\n"
 }
 
 private fun Modifier.matchParentSizeCompat(height: androidx.compose.ui.unit.Dp): Modifier = this.fillMaxWidth().height(height)

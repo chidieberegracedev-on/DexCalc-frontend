@@ -273,4 +273,20 @@ open class BaseFakeAgentApiService : AgentApiService {
         headers: Map<String, String>
     ): Response<AgentArtifactDeleteResponse> =
         throw UnsupportedOperationException("deleteArtifact not stubbed in test")
+
+    override suspend fun getAgentMemory(
+        mode: String,
+        query: String?,
+        limit: Int?,
+        cursor: String?,
+        refresh: Boolean?,
+        headers: Map<String, String>
+    ): Response<ResponseBody> =
+        throw UnsupportedOperationException("getAgentMemory not stubbed in test")
+
+    override suspend fun postAgentMemory(
+        body: RequestBody,
+        headers: Map<String, String>
+    ): Response<ResponseBody> =
+        throw UnsupportedOperationException("postAgentMemory not stubbed in test")
 }

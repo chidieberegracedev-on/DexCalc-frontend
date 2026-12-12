@@ -577,7 +577,7 @@ fun AccountProfileScreen(
                         subtitle = if (effectivePreferredName.isBlank() && suggestedPreferredName.isNotBlank()) {
                             "From your sign-up · tap to change"
                         } else {
-                            "Preferred name used by DexCalc AI"
+                            "Used when DexCalc talks to you"
                         },
                         icon = HtmlIconName.USER,
                         trailingValue = shownPreferredName.ifBlank { "Add name" },
@@ -592,7 +592,7 @@ fun AccountProfileScreen(
                     )
                     HtmlCardRow(
                         title = "What DexCalc knows about you",
-                        subtitle = "AI summary of your saved context",
+                        subtitle = "A short summary from your memories",
                         icon = HtmlIconName.BULB,
                         showChevron = true,
                         showTopDivider = true,
@@ -604,7 +604,7 @@ fun AccountProfileScreen(
                     )
                     HtmlCardRow(
                         title = "Saved memories",
-                        subtitle = "View, search, add, edit or delete memories",
+                        subtitle = "Search, add, edit or delete facts",
                         icon = HtmlIconName.BOOKMARK,
                         showChevron = true,
                         showTopDivider = true,
@@ -616,7 +616,7 @@ fun AccountProfileScreen(
                     )
                     HtmlCardRow(
                         title = "Data controls",
-                        subtitle = "Memory status, consent, export and deletion",
+                        subtitle = "Pause, export or erase memory",
                         icon = HtmlIconName.DB,
                         showChevron = true,
                         showTopDivider = true,
@@ -855,7 +855,7 @@ fun AccountProfileScreen(
                 is AccountSheetType.EditPreferredName -> {
                     HtmlSheetHeader(
                         title = "What should DexCalc call you?",
-                        subtitle = "DexCalc AI will use this preferred name when addressing you in conversations.",
+                        subtitle = "DexCalc will use this name when it talks to you.",
                         palette = palette
                     )
                     AccountSheetTextInput(
@@ -919,7 +919,7 @@ fun AccountProfileScreen(
                     )
                     HtmlSheetOptionRow(
                         title = if (hasCustomAvatar) "Replace photo from library" else "Choose from library",
-                        subtitle = "JPEG, PNG or WebP · Max 5 MB",
+                        subtitle = "JPEG, PNG or WebP. Large photos are resized for you.",
                         palette = palette,
                         testTag = "avatar_sheet_choose_photo",
                         onClick = {

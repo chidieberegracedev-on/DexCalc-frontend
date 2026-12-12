@@ -1,0 +1,701 @@
+diff --git a/app/src/main/java/com/example/agent/network/AgentApiService.kt b/app/src/main/java/com/example/agent/network/AgentApiService.kt
+index fedd96f..23e8589 100644
+--- a/app/src/main/java/com/example/agent/network/AgentApiService.kt
++++ b/app/src/main/java/com/example/agent/network/AgentApiService.kt
+@@ -311,15 +311,11 @@ interface AgentApiService {
+         @Query("cursor") cursor: String? = null,
+         @Query("refresh") refresh: Boolean? = null,
+         @HeaderMap headers: Map<String, String> = emptyMap()
+-    ): Response<ResponseBody> {
+-        throw UnsupportedOperationException("getAgentMemory not implemented in fake")
+-    }
++    ): Response<ResponseBody>
+ 
+     @POST(AgentConfig.ENDPOINT_MEMORY)
+     suspend fun postAgentMemory(
+         @Body body: RequestBody,
+         @HeaderMap headers: Map<String, String> = emptyMap()
+-    ): Response<ResponseBody> {
+-        throw UnsupportedOperationException("postAgentMemory not implemented in fake")
+-    }
++    ): Response<ResponseBody>
+ }
+diff --git a/app/src/main/java/com/example/agent/repository/AgentAccountMemoryRepository.kt b/app/src/main/java/com/example/agent/repository/AgentAccountMemoryRepository.kt
+index a9b6f8f..b4667e1 100644
+--- a/app/src/main/java/com/example/agent/repository/AgentAccountMemoryRepository.kt
++++ b/app/src/main/java/com/example/agent/repository/AgentAccountMemoryRepository.kt
+@@ -680,8 +680,10 @@ suspend fun readAndValidateAvatarUri(
+             else -> context.contentResolver.openInputStream(uri)
+         } ?: throw IllegalStateException("Unable to read the selected photo.")
+ 
++        // Phone photos are often 4-12 MB. Read up to 30 MB, then shrink to a profile-sized JPEG below the 5 MB limit.
+         val maxBytes = AgentAvatarUploadReservation.MAX_AVATAR_BYTES
+-        val bytes = stream.use { input ->
++        val maxReadBytes = 30L * 1024 * 1024
++        val original = stream.use { input ->
+             val out = java.io.ByteArrayOutputStream()
+             val buffer = ByteArray(16 * 1024)
+             var total = 0L
+@@ -689,22 +691,81 @@ suspend fun readAndValidateAvatarUri(
+                 val read = input.read(buffer)
+                 if (read <= 0) break
+                 total += read
+-                if (total > maxBytes) {
+-                    throw IllegalArgumentException("Profile photo must be 5 MB or smaller.")
++                if (total > maxReadBytes) {
++                    throw IllegalArgumentException("That photo is too large. Try a smaller one.")
+                 }
+                 out.write(buffer, 0, read)
+             }
+             out.toByteArray()
+         }
+ 
+-        if (bytes.isEmpty()) {
++        if (original.isEmpty()) {
+             throw IllegalArgumentException("Selected photo is empty.")
+         }
+ 
++        val shrunk = shrinkAvatarImage(original)
++        val bytes = shrunk ?: original
++        val finalMime = if (shrunk != null) "image/jpeg" else resolvedMime
++        if (bytes.size > maxBytes) {
++            throw IllegalArgumentException("Profile photo must be 5 MB or smaller.")
++        }
++
+         PreparedAvatarPayload(
+             bytes = bytes,
+-            contentType = resolvedMime,
++            contentType = finalMime,
+             fileName = displayName
+         )
+     }
+ }
++
++
++private const val AVATAR_MAX_EDGE_PX = 1024
++private const val AVATAR_JPEG_QUALITY = 88
++
++/**
++ * Decodes the picked photo at a safe size, applies its EXIF rotation, and re-encodes it as a JPEG no larger than
++ * [AVATAR_MAX_EDGE_PX] on its longest side (typically 100-400 KB). Returns null if the image cannot be decoded, in which
++ * case the caller keeps the original bytes.
++ */
++internal fun shrinkAvatarImage(original: ByteArray): ByteArray? = runCatching {
++    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
++    android.graphics.BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
++    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
++
++    var sample = 1
++    while (bounds.outWidth / (sample * 2) >= AVATAR_MAX_EDGE_PX && bounds.outHeight / (sample * 2) >= AVATAR_MAX_EDGE_PX) sample *= 2
++    val decoded = android.graphics.BitmapFactory.decodeByteArray(
++        original, 0, original.size,
++        android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
++    ) ?: return@runCatching null
++
++    val rotation = runCatching {
++        when (android.media.ExifInterface(java.io.ByteArrayInputStream(original))
++            .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)) {
++            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
++            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
++            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
++            else -> 0f
++        }
++    }.getOrDefault(0f)
++
++    val longest = maxOf(decoded.width, decoded.height)
++    val scale = if (longest > AVATAR_MAX_EDGE_PX) AVATAR_MAX_EDGE_PX.toFloat() / longest else 1f
++    val matrix = android.graphics.Matrix().apply {
++        if (scale != 1f) postScale(scale, scale)
++        if (rotation != 0f) postRotate(rotation)
++    }
++    val finalBitmap = if (scale != 1f || rotation != 0f) {
++        android.graphics.Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
++    } else decoded
++
++    // JPEG has no transparency; flatten onto white so a transparent PNG does not turn black.
++    val flat = android.graphics.Bitmap.createBitmap(finalBitmap.width, finalBitmap.height, android.graphics.Bitmap.Config.ARGB_8888)
++    android.graphics.Canvas(flat).apply {
++        drawColor(android.graphics.Color.WHITE)
++        drawBitmap(finalBitmap, 0f, 0f, null)
++    }
++    val out = java.io.ByteArrayOutputStream()
++    flat.compress(android.graphics.Bitmap.CompressFormat.JPEG, AVATAR_JPEG_QUALITY, out)
++    out.toByteArray().takeIf { it.isNotEmpty() }
++}.getOrNull()
+diff --git a/app/src/main/java/com/example/agent/viewmodel/AccountErrorMessages.kt b/app/src/main/java/com/example/agent/viewmodel/AccountErrorMessages.kt
+new file mode 100644
+index 0000000..d26888b
+--- /dev/null
++++ b/app/src/main/java/com/example/agent/viewmodel/AccountErrorMessages.kt
+@@ -0,0 +1,32 @@
++package com.example.agent.viewmodel
++
++/**
++ * Turns technical failures into one short, calm sentence for the Account > DexCalc AI screens.
++ * Raw exception text (class names, "not implemented", HTTP dumps) is never shown to people.
++ */
++internal fun friendlyAccountMessage(raw: String?): String {
++    val text = raw?.trim().orEmpty()
++    val lower = text.lowercase()
++    return when {
++        text.isEmpty() -> GENERIC
++        "unable to resolve host" in lower || "failed to connect" in lower || "timeout" in lower || "timed out" in lower ||
++            "network" in lower || "offline" in lower || "connection" in lower ->
++            "You appear to be offline. Check your connection and try again."
++        "session expired" in lower || "unauthorized" in lower || "auth_required" in lower || "sign in" in lower ->
++            "Your session has expired. Please sign in again."
++        "memory_feature_disabled" in lower || "not enabled on this backend" in lower ->
++            "DexCalc memory isn’t available on your account yet."
++        "memory_consent_required" in lower ->
++            "Please confirm the memory notice to turn memory on."
++        "avatar_type_not_allowed" in lower || "unsupported image format" in lower ->
++            "That photo format isn’t supported. Choose a JPEG, PNG or WebP image."
++        "avatar_size" in lower || "5 mb" in lower || "too large" in lower ->
++            "That photo is too large. Try a smaller one."
++        // Technical or unreadable text: never surface it.
++        "exception" in lower || "not implemented" in lower || "not stubbed" in lower || "retrofit" in lower ||
++            "java." in lower || "kotlin" in lower || "http " in lower || text.length > 140 || text.contains('{') -> GENERIC
++        else -> text
++    }
++}
++
++private const val GENERIC = "Something went wrong on our side. Please try again."
+diff --git a/app/src/main/java/com/example/agent/viewmodel/AgentViewModel.kt b/app/src/main/java/com/example/agent/viewmodel/AgentViewModel.kt
+index 727a649..a1940e1 100644
+--- a/app/src/main/java/com/example/agent/viewmodel/AgentViewModel.kt
++++ b/app/src/main/java/com/example/agent/viewmodel/AgentViewModel.kt
+@@ -910,9 +910,9 @@ class AgentViewModel(
+                     }
+                     onResult(Result.success(res.data))
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -931,9 +931,9 @@ class AgentViewModel(
+                     _accountProfile.value = res.data
+                     onResult(Result.success(res.data))
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -956,9 +956,9 @@ class AgentViewModel(
+                         _accountProfile.value = res.data
+                         onResult(Result.success(res.data))
+                     }
+-                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                 }
+             } finally {
+                 _isUploadingAvatar.value = false
+@@ -978,9 +978,9 @@ class AgentViewModel(
+                         _accountProfile.value = res.data
+                         onResult(Result.success(res.data))
+                     }
+-                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                 }
+             } finally {
+                 _isUploadingAvatar.value = false
+@@ -998,13 +998,13 @@ class AgentViewModel(
+                         _memorySettings.value = res.data
+                     }
+                     is AgentApiResult.HttpError -> {
+-                        _memorySettingsError.value = res.message
++                        _memorySettingsError.value = friendlyAccountMessage(res.message)
+                     }
+                     is AgentApiResult.UnauthorizedSessionExpired -> {
+-                        _memorySettingsError.value = res.message
++                        _memorySettingsError.value = friendlyAccountMessage(res.message)
+                     }
+                     is AgentApiResult.NetworkError -> {
+-                        _memorySettingsError.value = res.message
++                        _memorySettingsError.value = friendlyAccountMessage(res.message)
+                     }
+                 }
+             } finally {
+@@ -1029,9 +1029,9 @@ class AgentViewModel(
+                         _memorySettings.value = refreshed.data
+                     }
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -1047,9 +1047,9 @@ class AgentViewModel(
+                     coordinator.setIncognitoMode(incognito)
+                     onResult(Result.success(res.data))
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -1064,13 +1064,13 @@ class AgentViewModel(
+                         _memorySummary.value = res.data
+                     }
+                     is AgentApiResult.HttpError -> {
+-                        _memorySummaryError.value = res.message
++                        _memorySummaryError.value = friendlyAccountMessage(res.message)
+                     }
+                     is AgentApiResult.UnauthorizedSessionExpired -> {
+-                        _memorySummaryError.value = res.message
++                        _memorySummaryError.value = friendlyAccountMessage(res.message)
+                     }
+                     is AgentApiResult.NetworkError -> {
+-                        _memorySummaryError.value = res.message
++                        _memorySummaryError.value = friendlyAccountMessage(res.message)
+                     }
+                 }
+             } finally {
+@@ -1089,13 +1089,13 @@ class AgentViewModel(
+                         _savedMemories.value = res.data.items
+                     }
+                     is AgentApiResult.HttpError -> {
+-                        _savedMemoriesError.value = res.message
++                        _savedMemoriesError.value = friendlyAccountMessage(res.message)
+                     }
+                     is AgentApiResult.UnauthorizedSessionExpired -> {
+-                        _savedMemoriesError.value = res.message
++                        _savedMemoriesError.value = friendlyAccountMessage(res.message)
+                     }
+                     is AgentApiResult.NetworkError -> {
+-                        _savedMemoriesError.value = res.message
++                        _savedMemoriesError.value = friendlyAccountMessage(res.message)
+                     }
+                 }
+             } finally {
+@@ -1115,9 +1115,9 @@ class AgentViewModel(
+                     _savedMemories.value = listOf(res.data) + _savedMemories.value.filterNot { it.id == res.data.id }
+                     onResult(Result.success(res.data))
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -1136,9 +1136,9 @@ class AgentViewModel(
+                     }
+                     onResult(Result.success(res.data))
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -1153,9 +1153,9 @@ class AgentViewModel(
+                     _savedMemories.value = _savedMemories.value.filterNot { it.id == memoryId }
+                     onResult(Result.success(true))
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -1171,9 +1171,9 @@ class AgentViewModel(
+                     _memorySettings.value = _memorySettings.value?.copy(memoryCount = 0)
+                     onResult(Result.success(true))
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -1184,9 +1184,9 @@ class AgentViewModel(
+         viewModelScope.launch {
+             when (val res = repository.exportMemories()) {
+                 is AgentApiResult.Success -> onResult(Result.success(res.data))
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+@@ -1203,9 +1203,9 @@ class AgentViewModel(
+                     tokenProvider.clearSession()
+                     onResult(Result.success(true))
+                 }
+-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
+-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
++                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
++                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+             }
+         }
+     }
+diff --git a/app/src/main/java/com/example/ui/screens/AccountAiMemorySubscreens.kt b/app/src/main/java/com/example/ui/screens/AccountAiMemorySubscreens.kt
+index 45a275d..f348f85 100644
+--- a/app/src/main/java/com/example/ui/screens/AccountAiMemorySubscreens.kt
++++ b/app/src/main/java/com/example/ui/screens/AccountAiMemorySubscreens.kt
+@@ -107,7 +107,7 @@ fun AccountAiSummarySubscreen(
+             ) {
+                 HtmlPageHeading(
+                     title = "What DexCalc knows about you",
+-                    subtitle = "Your AI context summary built from saved memories and preferences.",
++                    subtitle = "A short summary of what DexCalc has learned from your memories.",
+                     palette = palette
+                 )
+ 
+@@ -131,7 +131,7 @@ fun AccountAiSummarySubscreen(
+                     )
+                     HtmlCardRow(
+                         title = if (isLoading) "Refreshing summary…" else "Refresh summary",
+-                        subtitle = "Fetch the latest summary from DexCalc AI",
++                        subtitle = "Update it from your latest memories",
+                         icon = HtmlIconName.SYNC,
+                         showChevron = true,
+                         showTopDivider = true,
+@@ -225,7 +225,7 @@ fun AccountAiSummarySubscreen(
+                                 )
+                             )
+                             Text(
+-                                text = "DexCalc doesn’t have a summary for you yet. As you save memories or share preferences in DexCalc AI, an organized summary of what DexCalc knows will appear here.",
++                                text = "Nothing to summarise yet. As you chat and save memories, a short summary will appear here.",
+                                 style = TextStyle(
+                                     fontFamily = MoreSettingsInterFont,
+                                     fontSize = 14.sp,
+@@ -282,7 +282,7 @@ fun AccountAiSummarySubscreen(
+                 HtmlGroupedCard(palette = palette) {
+                     HtmlCardRow(
+                         title = "Saved memories",
+-                        subtitle = "Review, edit or remove individual facts",
++                        subtitle = "Review, edit or remove facts",
+                         icon = HtmlIconName.BOOKMARK,
+                         showChevron = true,
+                         palette = palette,
+@@ -291,7 +291,7 @@ fun AccountAiSummarySubscreen(
+                     )
+                     HtmlCardRow(
+                         title = "Data controls",
+-                        subtitle = "Memory status, export and deletion",
++                        subtitle = "Pause, export or erase memory",
+                         icon = HtmlIconName.DB,
+                         showChevron = true,
+                         showTopDivider = true,
+@@ -400,7 +400,7 @@ fun AccountSavedMemoriesSubscreen(
+             ) {
+                 HtmlPageHeading(
+                     title = "Saved memories",
+-                    subtitle = "Facts and preferences DexCalc AI remembers across conversations.",
++                    subtitle = "What DexCalc remembers across your chats.",
+                     palette = palette
+                 )
+ 
+@@ -559,7 +559,7 @@ fun AccountSavedMemoriesSubscreen(
+                                 text = if (searchQuery.isNotBlank()) {
+                                     "Try a different search term or add a new memory."
+                                 } else {
+-                                    "Add a memory manually or ask DexCalc AI to remember important financial context, tax preferences, or business details."
++                                    "DexCalc saves useful facts as you chat. You can also add one yourself, like your business type or tax country."
+                                 },
+                                 style = TextStyle(
+                                     fontFamily = MoreSettingsInterFont,
+@@ -875,7 +875,7 @@ fun AccountDataControlsSubscreen(
+             ) {
+                 HtmlPageHeading(
+                     title = "Data controls",
+-                    subtitle = "Manage DexCalc AI memory, consent, export and deletion.",
++                    subtitle = "Pause, export or erase what DexCalc remembers.",
+                     palette = palette
+                 )
+ 
+@@ -945,33 +945,16 @@ fun AccountDataControlsSubscreen(
+                     }
+                 } else {
+                     HtmlGroupedCard(palette = palette) {
+-                        HtmlCardRow(
+-                            title = "Current status",
+-                            subtitle = if (memorySettings.enabled) {
+-                                "DexCalc AI can remember helpful context across chats"
+-                            } else {
+-                                "Memory is paused. Existing memories are preserved"
+-                            },
+-                            icon = HtmlIconName.SPARK,
+-                            palette = palette,
+-                            testTag = "data_controls_status_row",
+-                            trailingContent = {
+-                                HtmlActiveIndicator(
+-                                    text = memorySettings.statusDisplayLabel,
+-                                    dotColor = if (memorySettings.enabled) palette.green else palette.amber
+-                                )
+-                            }
+-                        )
+                         HtmlCardRow(
+                             title = "Personalized memory",
+                             subtitle = if (memorySettings.enabled) {
+-                                "Tap to pause without deleting saved memories"
++                                "On. DexCalc remembers useful facts. Turn off anytime"
+                             } else {
+-                                "Allow DexCalc AI to save and recall your preferences"
++                                "Paused. Your saved memories are kept"
+                             },
+                             icon = HtmlIconName.DB,
+                             switchState = memorySettings.enabled,
+-                            showTopDivider = true,
++                            showTopDivider = false,
+                             palette = palette,
+                             testTag = "data_controls_memory_toggle",
+                             onClick = {
+@@ -1007,7 +990,7 @@ fun AccountDataControlsSubscreen(
+                         )
+                         HtmlCardRow(
+                             title = "Incognito by default",
+-                            subtitle = "Start chats without reading or saving memories",
++                            subtitle = "New chats won’t use or save memories",
+                             icon = HtmlIconName.EYE,
+                             switchState = memorySettings.incognito,
+                             showTopDivider = true,
+@@ -1034,7 +1017,7 @@ fun AccountDataControlsSubscreen(
+                 HtmlGroupedCard(palette = palette) {
+                     HtmlCardRow(
+                         title = "Saved memories",
+-                        subtitle = "View, search, add, edit or delete individual items",
++                        subtitle = "Search, add, edit or delete facts",
+                         icon = HtmlIconName.BOOKMARK,
+                         showChevron = true,
+                         palette = palette,
+@@ -1043,7 +1026,7 @@ fun AccountDataControlsSubscreen(
+                     )
+                     HtmlCardRow(
+                         title = "What DexCalc knows about you",
+-                        subtitle = "View your organized AI context summary",
++                        subtitle = "See what DexCalc has learned",
+                         icon = HtmlIconName.BULB,
+                         showChevron = true,
+                         showTopDivider = true,
+@@ -1053,7 +1036,7 @@ fun AccountDataControlsSubscreen(
+                     )
+                     HtmlCardRow(
+                         title = "Export memory data",
+-                        subtitle = "Download or share your saved memories as JSON",
++                        subtitle = "Download your memories as a file",
+                         icon = HtmlIconName.UP,
+                         showChevron = true,
+                         showTopDivider = true,
+@@ -1075,7 +1058,7 @@ fun AccountDataControlsSubscreen(
+                     )
+                     HtmlCardRow(
+                         title = "Delete all memories",
+-                        subtitle = "Permanently erase all saved memories and summary",
++                        subtitle = "Permanently erase everything saved",
+                         icon = HtmlIconName.TRASH,
+                         isDanger = true,
+                         showChevron = true,
+@@ -1088,7 +1071,7 @@ fun AccountDataControlsSubscreen(
+                     )
+                 }
+ 
+-                HtmlSectionLabel(text = "How memory & privacy work", palette = palette)
++                HtmlSectionLabel(text = "Privacy", palette = palette)
+                 HtmlGroupedCard(palette = palette) {
+                     Column(
+                         modifier = Modifier
+@@ -1098,7 +1081,7 @@ fun AccountDataControlsSubscreen(
+                         verticalArrangement = Arrangement.spacedBy(10.dp)
+                     ) {
+                         Text(
+-                            text = "You control what DexCalc AI remembers",
++                            text = "You’re in control",
+                             style = TextStyle(
+                                 fontFamily = MoreSettingsInterFont,
+                                 fontSize = 15.sp,
+@@ -1107,10 +1090,9 @@ fun AccountDataControlsSubscreen(
+                             )
+                         )
+                         Text(
+-                            text = "• When memory is enabled, DexCalc AI can remember helpful details you share (such as your preferred name, default currency, tax jurisdiction, or financial goals) to give more relevant answers.\n" +
+-                                "• Pausing memory stops DexCalc AI from saving new memories while keeping your existing saved memories intact.\n" +
+-                                "• In Incognito mode, chats do not save new memories or reference your saved memory profile.\n" +
+-                                "• You can edit or delete any individual memory, export a copy of your data, or delete all memories at any time.",
++                            text = "Memory is on by default and helps DexCalc give more relevant answers. " +
++                                "Pause it anytime, edit or delete any memory, or use Incognito for a private chat. " +
++                                "Passwords, account numbers and ID numbers are never saved.",
+                             style = TextStyle(
+                                 fontFamily = MoreSettingsInterFont,
+                                 fontSize = 13.5.sp,
+diff --git a/app/src/main/java/com/example/ui/screens/AccountProfileScreen.kt b/app/src/main/java/com/example/ui/screens/AccountProfileScreen.kt
+index f95948d..093b553 100644
+--- a/app/src/main/java/com/example/ui/screens/AccountProfileScreen.kt
++++ b/app/src/main/java/com/example/ui/screens/AccountProfileScreen.kt
+@@ -577,7 +577,7 @@ fun AccountProfileScreen(
+                         subtitle = if (effectivePreferredName.isBlank() && suggestedPreferredName.isNotBlank()) {
+                             "From your sign-up · tap to change"
+                         } else {
+-                            "Preferred name used by DexCalc AI"
++                            "Used when DexCalc talks to you"
+                         },
+                         icon = HtmlIconName.USER,
+                         trailingValue = shownPreferredName.ifBlank { "Add name" },
+@@ -592,7 +592,7 @@ fun AccountProfileScreen(
+                     )
+                     HtmlCardRow(
+                         title = "What DexCalc knows about you",
+-                        subtitle = "AI summary of your saved context",
++                        subtitle = "A short summary from your memories",
+                         icon = HtmlIconName.BULB,
+                         showChevron = true,
+                         showTopDivider = true,
+@@ -604,7 +604,7 @@ fun AccountProfileScreen(
+                     )
+                     HtmlCardRow(
+                         title = "Saved memories",
+-                        subtitle = "View, search, add, edit or delete memories",
++                        subtitle = "Search, add, edit or delete facts",
+                         icon = HtmlIconName.BOOKMARK,
+                         showChevron = true,
+                         showTopDivider = true,
+@@ -616,7 +616,7 @@ fun AccountProfileScreen(
+                     )
+                     HtmlCardRow(
+                         title = "Data controls",
+-                        subtitle = "Memory status, consent, export and deletion",
++                        subtitle = "Pause, export or erase memory",
+                         icon = HtmlIconName.DB,
+                         showChevron = true,
+                         showTopDivider = true,
+@@ -855,7 +855,7 @@ fun AccountProfileScreen(
+                 is AccountSheetType.EditPreferredName -> {
+                     HtmlSheetHeader(
+                         title = "What should DexCalc call you?",
+-                        subtitle = "DexCalc AI will use this preferred name when addressing you in conversations.",
++                        subtitle = "DexCalc will use this name when it talks to you.",
+                         palette = palette
+                     )
+                     AccountSheetTextInput(
+@@ -919,7 +919,7 @@ fun AccountProfileScreen(
+                     )
+                     HtmlSheetOptionRow(
+                         title = if (hasCustomAvatar) "Replace photo from library" else "Choose from library",
+-                        subtitle = "JPEG, PNG or WebP · Max 5 MB",
++                        subtitle = "JPEG, PNG or WebP. Large photos are resized for you.",
+                         palette = palette,
+                         testTag = "avatar_sheet_choose_photo",
+                         onClick = {
+diff --git a/app/src/test/java/com/example/agent/AccountMemoryWiringTest.kt b/app/src/test/java/com/example/agent/AccountMemoryWiringTest.kt
+new file mode 100644
+index 0000000..2302388
+--- /dev/null
++++ b/app/src/test/java/com/example/agent/AccountMemoryWiringTest.kt
+@@ -0,0 +1,49 @@
++package com.example.agent
++
++import com.example.agent.network.AgentApiService
++import com.example.agent.viewmodel.friendlyAccountMessage
++import java.lang.reflect.Modifier
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Test
++
++class AccountMemoryWiringTest {
++
++    /**
++     * Regression guard: these two methods once had throwing bodies ("not implemented in fake"). Retrofit executes a
++     * default method's body instead of making the HTTP call, so every memory, profile-name and avatar screen failed.
++     * Every Retrofit method on the production interface must stay abstract.
++     */
++    @Test
++    fun memoryAndProfileEndpointsAreAbstractRetrofitMethods() {
++        val concrete = AgentApiService::class.java.methods
++            .filter { !Modifier.isAbstract(it.modifiers) && !Modifier.isStatic(it.modifiers) }
++            .map { it.name }
++        assertFalse("getAgentMemory must not have a body", "getAgentMemory" in concrete)
++        assertFalse("postAgentMemory must not have a body", "postAgentMemory" in concrete)
++    }
++
++    @Test
++    fun technicalFailuresNeverReachThePerson() {
++        val generic = "Something went wrong on our side. Please try again."
++        assertEquals(generic, friendlyAccountMessage("getAgentMemory not implemented in fake"))
++        assertEquals(generic, friendlyAccountMessage("java.lang.IllegalStateException: boom"))
++        assertEquals(generic, friendlyAccountMessage("{\"ok\":false}"))
++        assertEquals(generic, friendlyAccountMessage(null))
++        assertEquals(generic, friendlyAccountMessage("x".repeat(300)))
++    }
++
++    @Test
++    fun knownFailuresGetPlainLanguage() {
++        assertEquals("You appear to be offline. Check your connection and try again.", friendlyAccountMessage("Unable to resolve host \"api\""))
++        assertEquals("Your session has expired. Please sign in again.", friendlyAccountMessage("Authentication session expired or unauthorized"))
++        assertEquals("DexCalc memory isn’t available on your account yet.", friendlyAccountMessage("AGENT_MEMORY_FEATURE_DISABLED"))
++        assertEquals("That photo is too large. Try a smaller one.", friendlyAccountMessage("Profile photo must be 5 MB or smaller."))
++    }
++
++    @Test
++    fun alreadyReadableMessagesPassThrough() {
++        assertEquals("Memory enabled", friendlyAccountMessage("Memory enabled"))
++        assertEquals("Please enter a name.", friendlyAccountMessage("Please enter a name."))
++    }
++}
+diff --git a/app/src/test/java/com/example/agent/BaseFakeAgentApiService.kt b/app/src/test/java/com/example/agent/BaseFakeAgentApiService.kt
+index 0f626bd..bfa9008 100644
+--- a/app/src/test/java/com/example/agent/BaseFakeAgentApiService.kt
++++ b/app/src/test/java/com/example/agent/BaseFakeAgentApiService.kt
+@@ -273,4 +273,20 @@ open class BaseFakeAgentApiService : AgentApiService {
+         headers: Map<String, String>
+     ): Response<AgentArtifactDeleteResponse> =
+         throw UnsupportedOperationException("deleteArtifact not stubbed in test")
++
++    override suspend fun getAgentMemory(
++        mode: String,
++        query: String?,
++        limit: Int?,
++        cursor: String?,
++        refresh: Boolean?,
++        headers: Map<String, String>
++    ): Response<ResponseBody> =
++        throw UnsupportedOperationException("getAgentMemory not stubbed in test")
++
++    override suspend fun postAgentMemory(
++        body: RequestBody,
++        headers: Map<String, String>
++    ): Response<ResponseBody> =
++        throw UnsupportedOperationException("postAgentMemory not stubbed in test")
+ }

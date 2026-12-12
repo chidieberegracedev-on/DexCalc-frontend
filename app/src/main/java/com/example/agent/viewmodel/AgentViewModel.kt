@@ -910,9 +910,9 @@ class AgentViewModel(
                     }
                     onResult(Result.success(res.data))
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -931,9 +931,9 @@ class AgentViewModel(
                     _accountProfile.value = res.data
                     onResult(Result.success(res.data))
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -956,9 +956,9 @@ class AgentViewModel(
                         _accountProfile.value = res.data
                         onResult(Result.success(res.data))
                     }
-                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
                 }
             } finally {
                 _isUploadingAvatar.value = false
@@ -978,9 +978,9 @@ class AgentViewModel(
                         _accountProfile.value = res.data
                         onResult(Result.success(res.data))
                     }
-                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                    is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                    is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                    is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
                 }
             } finally {
                 _isUploadingAvatar.value = false
@@ -998,13 +998,13 @@ class AgentViewModel(
                         _memorySettings.value = res.data
                     }
                     is AgentApiResult.HttpError -> {
-                        _memorySettingsError.value = res.message
+                        _memorySettingsError.value = friendlyAccountMessage(res.message)
                     }
                     is AgentApiResult.UnauthorizedSessionExpired -> {
-                        _memorySettingsError.value = res.message
+                        _memorySettingsError.value = friendlyAccountMessage(res.message)
                     }
                     is AgentApiResult.NetworkError -> {
-                        _memorySettingsError.value = res.message
+                        _memorySettingsError.value = friendlyAccountMessage(res.message)
                     }
                 }
             } finally {
@@ -1029,9 +1029,9 @@ class AgentViewModel(
                         _memorySettings.value = refreshed.data
                     }
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -1047,9 +1047,9 @@ class AgentViewModel(
                     coordinator.setIncognitoMode(incognito)
                     onResult(Result.success(res.data))
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -1064,13 +1064,13 @@ class AgentViewModel(
                         _memorySummary.value = res.data
                     }
                     is AgentApiResult.HttpError -> {
-                        _memorySummaryError.value = res.message
+                        _memorySummaryError.value = friendlyAccountMessage(res.message)
                     }
                     is AgentApiResult.UnauthorizedSessionExpired -> {
-                        _memorySummaryError.value = res.message
+                        _memorySummaryError.value = friendlyAccountMessage(res.message)
                     }
                     is AgentApiResult.NetworkError -> {
-                        _memorySummaryError.value = res.message
+                        _memorySummaryError.value = friendlyAccountMessage(res.message)
                     }
                 }
             } finally {
@@ -1089,13 +1089,13 @@ class AgentViewModel(
                         _savedMemories.value = res.data.items
                     }
                     is AgentApiResult.HttpError -> {
-                        _savedMemoriesError.value = res.message
+                        _savedMemoriesError.value = friendlyAccountMessage(res.message)
                     }
                     is AgentApiResult.UnauthorizedSessionExpired -> {
-                        _savedMemoriesError.value = res.message
+                        _savedMemoriesError.value = friendlyAccountMessage(res.message)
                     }
                     is AgentApiResult.NetworkError -> {
-                        _savedMemoriesError.value = res.message
+                        _savedMemoriesError.value = friendlyAccountMessage(res.message)
                     }
                 }
             } finally {
@@ -1115,9 +1115,9 @@ class AgentViewModel(
                     _savedMemories.value = listOf(res.data) + _savedMemories.value.filterNot { it.id == res.data.id }
                     onResult(Result.success(res.data))
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -1136,9 +1136,9 @@ class AgentViewModel(
                     }
                     onResult(Result.success(res.data))
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -1153,9 +1153,9 @@ class AgentViewModel(
                     _savedMemories.value = _savedMemories.value.filterNot { it.id == memoryId }
                     onResult(Result.success(true))
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -1171,9 +1171,9 @@ class AgentViewModel(
                     _memorySettings.value = _memorySettings.value?.copy(memoryCount = 0)
                     onResult(Result.success(true))
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -1184,9 +1184,9 @@ class AgentViewModel(
         viewModelScope.launch {
             when (val res = repository.exportMemories()) {
                 is AgentApiResult.Success -> onResult(Result.success(res.data))
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }
@@ -1203,9 +1203,9 @@ class AgentViewModel(
                     tokenProvider.clearSession()
                     onResult(Result.success(true))
                 }
-                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(res.message)))
-                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(res.message)))
+                is AgentApiResult.HttpError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.UnauthorizedSessionExpired -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
+                is AgentApiResult.NetworkError -> onResult(Result.failure(IllegalStateException(friendlyAccountMessage(res.message))))
             }
         }
     }

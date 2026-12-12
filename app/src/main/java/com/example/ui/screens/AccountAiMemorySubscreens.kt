@@ -107,7 +107,7 @@ fun AccountAiSummarySubscreen(
             ) {
                 HtmlPageHeading(
                     title = "What DexCalc knows about you",
-                    subtitle = "Your AI context summary built from saved memories and preferences.",
+                    subtitle = "A short summary of what DexCalc has learned from your memories.",
                     palette = palette
                 )
 
@@ -131,7 +131,7 @@ fun AccountAiSummarySubscreen(
                     )
                     HtmlCardRow(
                         title = if (isLoading) "Refreshing summary…" else "Refresh summary",
-                        subtitle = "Fetch the latest summary from DexCalc AI",
+                        subtitle = "Update it from your latest memories",
                         icon = HtmlIconName.SYNC,
                         showChevron = true,
                         showTopDivider = true,
@@ -225,7 +225,7 @@ fun AccountAiSummarySubscreen(
                                 )
                             )
                             Text(
-                                text = "DexCalc doesn’t have a summary for you yet. As you save memories or share preferences in DexCalc AI, an organized summary of what DexCalc knows will appear here.",
+                                text = "Nothing to summarise yet. As you chat and save memories, a short summary will appear here.",
                                 style = TextStyle(
                                     fontFamily = MoreSettingsInterFont,
                                     fontSize = 14.sp,
@@ -282,7 +282,7 @@ fun AccountAiSummarySubscreen(
                 HtmlGroupedCard(palette = palette) {
                     HtmlCardRow(
                         title = "Saved memories",
-                        subtitle = "Review, edit or remove individual facts",
+                        subtitle = "Review, edit or remove facts",
                         icon = HtmlIconName.BOOKMARK,
                         showChevron = true,
                         palette = palette,
@@ -291,7 +291,7 @@ fun AccountAiSummarySubscreen(
                     )
                     HtmlCardRow(
                         title = "Data controls",
-                        subtitle = "Memory status, export and deletion",
+                        subtitle = "Pause, export or erase memory",
                         icon = HtmlIconName.DB,
                         showChevron = true,
                         showTopDivider = true,
@@ -400,7 +400,7 @@ fun AccountSavedMemoriesSubscreen(
             ) {
                 HtmlPageHeading(
                     title = "Saved memories",
-                    subtitle = "Facts and preferences DexCalc AI remembers across conversations.",
+                    subtitle = "What DexCalc remembers across your chats.",
                     palette = palette
                 )
 
@@ -559,7 +559,7 @@ fun AccountSavedMemoriesSubscreen(
                                 text = if (searchQuery.isNotBlank()) {
                                     "Try a different search term or add a new memory."
                                 } else {
-                                    "Add a memory manually or ask DexCalc AI to remember important financial context, tax preferences, or business details."
+                                    "DexCalc saves useful facts as you chat. You can also add one yourself, like your business type or tax country."
                                 },
                                 style = TextStyle(
                                     fontFamily = MoreSettingsInterFont,
@@ -875,7 +875,7 @@ fun AccountDataControlsSubscreen(
             ) {
                 HtmlPageHeading(
                     title = "Data controls",
-                    subtitle = "Manage DexCalc AI memory, consent, export and deletion.",
+                    subtitle = "Pause, export or erase what DexCalc remembers.",
                     palette = palette
                 )
 
@@ -946,32 +946,15 @@ fun AccountDataControlsSubscreen(
                 } else {
                     HtmlGroupedCard(palette = palette) {
                         HtmlCardRow(
-                            title = "Current status",
-                            subtitle = if (memorySettings.enabled) {
-                                "DexCalc AI can remember helpful context across chats"
-                            } else {
-                                "Memory is paused. Existing memories are preserved"
-                            },
-                            icon = HtmlIconName.SPARK,
-                            palette = palette,
-                            testTag = "data_controls_status_row",
-                            trailingContent = {
-                                HtmlActiveIndicator(
-                                    text = memorySettings.statusDisplayLabel,
-                                    dotColor = if (memorySettings.enabled) palette.green else palette.amber
-                                )
-                            }
-                        )
-                        HtmlCardRow(
                             title = "Personalized memory",
                             subtitle = if (memorySettings.enabled) {
-                                "Tap to pause without deleting saved memories"
+                                "On. DexCalc remembers useful facts. Turn off anytime"
                             } else {
-                                "Allow DexCalc AI to save and recall your preferences"
+                                "Paused. Your saved memories are kept"
                             },
                             icon = HtmlIconName.DB,
                             switchState = memorySettings.enabled,
-                            showTopDivider = true,
+                            showTopDivider = false,
                             palette = palette,
                             testTag = "data_controls_memory_toggle",
                             onClick = {
@@ -1007,7 +990,7 @@ fun AccountDataControlsSubscreen(
                         )
                         HtmlCardRow(
                             title = "Incognito by default",
-                            subtitle = "Start chats without reading or saving memories",
+                            subtitle = "New chats won’t use or save memories",
                             icon = HtmlIconName.EYE,
                             switchState = memorySettings.incognito,
                             showTopDivider = true,
@@ -1034,7 +1017,7 @@ fun AccountDataControlsSubscreen(
                 HtmlGroupedCard(palette = palette) {
                     HtmlCardRow(
                         title = "Saved memories",
-                        subtitle = "View, search, add, edit or delete individual items",
+                        subtitle = "Search, add, edit or delete facts",
                         icon = HtmlIconName.BOOKMARK,
                         showChevron = true,
                         palette = palette,
@@ -1043,7 +1026,7 @@ fun AccountDataControlsSubscreen(
                     )
                     HtmlCardRow(
                         title = "What DexCalc knows about you",
-                        subtitle = "View your organized AI context summary",
+                        subtitle = "See what DexCalc has learned",
                         icon = HtmlIconName.BULB,
                         showChevron = true,
                         showTopDivider = true,
@@ -1053,7 +1036,7 @@ fun AccountDataControlsSubscreen(
                     )
                     HtmlCardRow(
                         title = "Export memory data",
-                        subtitle = "Download or share your saved memories as JSON",
+                        subtitle = "Download your memories as a file",
                         icon = HtmlIconName.UP,
                         showChevron = true,
                         showTopDivider = true,
@@ -1075,7 +1058,7 @@ fun AccountDataControlsSubscreen(
                     )
                     HtmlCardRow(
                         title = "Delete all memories",
-                        subtitle = "Permanently erase all saved memories and summary",
+                        subtitle = "Permanently erase everything saved",
                         icon = HtmlIconName.TRASH,
                         isDanger = true,
                         showChevron = true,
@@ -1088,7 +1071,7 @@ fun AccountDataControlsSubscreen(
                     )
                 }
 
-                HtmlSectionLabel(text = "How memory & privacy work", palette = palette)
+                HtmlSectionLabel(text = "Privacy", palette = palette)
                 HtmlGroupedCard(palette = palette) {
                     Column(
                         modifier = Modifier
@@ -1098,7 +1081,7 @@ fun AccountDataControlsSubscreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "You control what DexCalc AI remembers",
+                            text = "You’re in control",
                             style = TextStyle(
                                 fontFamily = MoreSettingsInterFont,
                                 fontSize = 15.sp,
@@ -1107,10 +1090,9 @@ fun AccountDataControlsSubscreen(
                             )
                         )
                         Text(
-                            text = "• When memory is enabled, DexCalc AI can remember helpful details you share (such as your preferred name, default currency, tax jurisdiction, or financial goals) to give more relevant answers.\n" +
-                                "• Pausing memory stops DexCalc AI from saving new memories while keeping your existing saved memories intact.\n" +
-                                "• In Incognito mode, chats do not save new memories or reference your saved memory profile.\n" +
-                                "• You can edit or delete any individual memory, export a copy of your data, or delete all memories at any time.",
+                            text = "Memory is on by default and helps DexCalc give more relevant answers. " +
+                                "Pause it anytime, edit or delete any memory, or use Incognito for a private chat. " +
+                                "Passwords, account numbers and ID numbers are never saved.",
                             style = TextStyle(
                                 fontFamily = MoreSettingsInterFont,
                                 fontSize = 13.5.sp,
