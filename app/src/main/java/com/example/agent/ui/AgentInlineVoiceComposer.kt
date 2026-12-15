@@ -2,6 +2,7 @@ package com.example.agent.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -19,9 +20,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.TransferableContent
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -29,8 +37,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MicNone
@@ -49,11 +58,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -597,6 +608,21 @@ private val ComposerControlVisualSize = 42.dp
 private val ComposerControlGap = 4.dp
 private val ComposerMaxInputHeight = 156.dp
 
+data class RichContentImageCandidate(
+    val uri: Uri,
+    val mimeType: String? = null,
+    val label: String? = null
+)
+
+private val UNSUPPORTED_RASTER_IMAGE_MIMES = setOf("image/svg+xml")
+
+private fun isSupportedRichImageMime(mimeType: String?): Boolean {
+    val clean = mimeType?.substringBefore(';')?.trim()?.lowercase(Locale.US).orEmpty()
+    if (!clean.startsWith("image/")) return false
+    return clean !in UNSUPPORTED_RASTER_IMAGE_MIMES
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AgentInlineComposer(
     promptFieldValue: TextFieldValue,
@@ -617,11 +643,121 @@ fun AgentInlineComposer(
     onDismissVoiceError: () -> Unit,
     onPreviewAttachment: ((AgentAttachment) -> Unit)? = null,
     onResolveFreshUpload: (suspend (String) -> com.example.agent.model.AgentLibraryUploadItem?)? = null,
+    onReceiveRichImages: ((List<RichContentImageCandidate>) -> Boolean)? = null,
+    onRichContentRejected: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isListening = voiceState.isListening
     val effectiveText = if (isListening) voiceState.fullLiveTranscript else promptFieldValue.text
     val hasSendableInput = effectiveText.trim().isNotEmpty() || selectedAttachments.isNotEmpty()
+
+    val textFieldState = remember {
+        TextFieldState(
+            initialText = promptFieldValue.text,
+            initialSelection = promptFieldValue.selection
+        )
+    }
+    val latestPromptFieldValue by rememberUpdatedState(promptFieldValue)
+    val latestOnPromptFieldValueChange by rememberUpdatedState(onPromptFieldValueChange)
+    val latestIsRunActive by rememberUpdatedState(isRunActive)
+    val latestOnReceiveRichImages by rememberUpdatedState(onReceiveRichImages)
+    val latestOnRichContentRejected by rememberUpdatedState(onRichContentRejected)
+
+    // Keep TextFieldState synchronized with external prompt changes (draft restore, suggestions, voice, send clear)
+    LaunchedEffect(promptFieldValue) {
+        val currentText = textFieldState.text.toString()
+        val currentSelection = textFieldState.selection
+        val targetLen = promptFieldValue.text.length
+        val clampedSelection = TextRange(
+            start = promptFieldValue.selection.start.coerceIn(0, targetLen),
+            end = promptFieldValue.selection.end.coerceIn(0, targetLen)
+        )
+        if (currentText != promptFieldValue.text || currentSelection != clampedSelection) {
+            textFieldState.edit {
+                replace(0, length, promptFieldValue.text)
+                selection = clampedSelection
+            }
+        }
+    }
+
+    // Propagate user / IME text edits back to the hoisted TextFieldValue state
+    LaunchedEffect(textFieldState) {
+        snapshotFlow {
+            textFieldState.text.toString() to textFieldState.selection
+        }.collect { (editedText, editedSelection) ->
+            val currentExternal = latestPromptFieldValue
+            if (editedText != currentExternal.text || editedSelection != currentExternal.selection) {
+                latestOnPromptFieldValueChange(
+                    TextFieldValue(
+                        text = editedText,
+                        selection = editedSelection
+                    )
+                )
+            }
+        }
+    }
+
+    // Receive rich content from Google Gboard (InputConnection.commitContent) and clipboard/drag image drops
+    val receiveContentListener = remember(context) {
+        ReceiveContentListener { transferableContent ->
+            val clipData = transferableContent.clipEntry.clipData
+            val clipDesc = transferableContent.clipMetadata.clipDescription
+            val clipLabel = clipDesc.label?.toString()
+            val clipImageMime = (0 until clipDesc.mimeTypeCount)
+                .asSequence()
+                .mapNotNull { idx -> clipDesc.getMimeType(idx) }
+                .firstOrNull { it.startsWith("image/", ignoreCase = true) }
+
+            val imageCandidates = mutableListOf<RichContentImageCandidate>()
+            var hasUnsupportedUri = false
+
+            for (i in 0 until clipData.itemCount) {
+                val uri = clipData.getItemAt(i).uri ?: continue
+                val resolverMime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+                val effectiveMime = when {
+                    resolverMime?.startsWith("image/", ignoreCase = true) == true -> resolverMime
+                    clipImageMime != null -> clipImageMime
+                    transferableContent.hasMediaType(MediaType.Image) -> resolverMime ?: clipImageMime
+                    else -> resolverMime
+                }
+                if (isSupportedRichImageMime(effectiveMime) ||
+                    (effectiveMime == null && transferableContent.hasMediaType(MediaType.Image))
+                ) {
+                    imageCandidates.add(
+                        RichContentImageCandidate(
+                            uri = uri,
+                            mimeType = effectiveMime,
+                            label = clipLabel
+                        )
+                    )
+                } else {
+                    hasUnsupportedUri = true
+                }
+            }
+
+            when {
+                imageCandidates.isNotEmpty() -> {
+                    if (latestIsRunActive) {
+                        latestOnRichContentRejected?.invoke("Wait for the current response to finish before attaching images.")
+                    } else {
+                        latestOnReceiveRichImages?.invoke(imageCandidates)
+                    }
+                    transferableContent.consume { item -> item.uri != null }
+                }
+                hasUnsupportedUri -> {
+                    latestOnRichContentRejected?.invoke("Only images and screenshots can be inserted from the keyboard.")
+                    transferableContent.consume { item -> item.uri != null }
+                }
+                transferableContent.source == TransferableContent.Source.Keyboard &&
+                    !transferableContent.hasMediaType(MediaType.Text) -> {
+                    latestOnRichContentRejected?.invoke("Only images and screenshots can be inserted from the keyboard.")
+                    null
+                }
+                else -> transferableContent
+            }
+        }
+    }
 
     val inputTextStyle = remember(AgentColors.Text) {
         TextStyle(
@@ -1029,7 +1165,7 @@ fun AgentInlineComposer(
                                         ),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
-                                    if (promptFieldValue.text.isEmpty()) {
+                                    if (textFieldState.text.isEmpty() && promptFieldValue.text.isEmpty()) {
                                         Text(
                                             text = "Ask DexCalc AI",
                                             fontFamily = AgentInterFontFamily,
@@ -1041,26 +1177,18 @@ fun AgentInlineComposer(
                                         )
                                     }
                                     BasicTextField(
-                                        value = promptFieldValue,
-                                        onValueChange = onPromptFieldValueChange,
+                                        state = textFieldState,
                                         textStyle = inputTextStyle,
                                         cursorBrush = SolidColor(AgentColors.Text),
-                                        singleLine = false,
-                                        maxLines = 8,
+                                        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 8),
                                         keyboardOptions = KeyboardOptions(
                                             capitalization = KeyboardCapitalization.Sentences,
                                             imeAction = ImeAction.Default
                                         ),
-                                        keyboardActions = KeyboardActions(
-                                            onSend = {
-                                                if (hasSendableInput && !isRunActive) {
-                                                    onSendClick()
-                                                }
-                                            }
-                                        ),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .focusRequester(composerFocusRequester)
+                                            .contentReceiver(receiveContentListener)
                                             .testTag("agent_prompt_input")
                                     )
                                 }

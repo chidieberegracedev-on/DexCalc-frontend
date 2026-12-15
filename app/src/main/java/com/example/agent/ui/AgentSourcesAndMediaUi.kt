@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,6 +89,7 @@ internal fun collectReplySources(message: AgentMessage): List<DisplaySource> {
                 url = url,
                 domain = domain,
                 faviconUrl = source.faviconUrl?.takeIf { isTrustedHttpsUrl(it) }
+                    ?: "https://www.google.com/s2/favicons?domain=$domain&sz=64"
             )
         }
     }
@@ -325,6 +327,37 @@ private fun MediaItemText(item: AgentMediaListItem, openSource: (() -> Unit)?) {
             Text(
                 text = item.sourceLabel, fontFamily = AgentInterFontFamily, fontSize = 12.sp, color = AgentColors.Muted,
                 modifier = Modifier.clickable(onClick = openSource).padding(top = 2.dp)
+            )
+        }
+    }
+}
+
+
+/** Minimal "loading your chat" cue: three softly pulsing dots, shown while a reopened chat catches up with the server. */
+@Composable
+fun AgentHistorySyncIndicator(modifier: Modifier = Modifier) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "history_sync_pulse")
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("agent_history_sync_indicator")
+            .semantics { contentDescription = "Loading conversation" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(3) { index ->
+            val alpha by transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    animation = androidx.compose.animation.core.tween(600, delayMillis = index * 150),
+                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                ),
+                label = "history_sync_dot_$index"
+            )
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(AgentColors.Muted.copy(alpha = alpha))
             )
         }
     }

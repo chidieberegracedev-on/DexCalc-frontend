@@ -281,7 +281,7 @@ internal fun AgentSparkleGlyph(
 
 internal enum class AgentGlyphType {
     BACK, CHEVRON_RIGHT, HISTORY, NEW_CHAT, PLUS, MIC, SEND_UP, ARROW_DOWN, STOP_SQUARE, CHECK,
-    TREND, TARGET, DOCUMENT, COPY, REFRESH, SHIELD, ALERT, PHOTO, CAMERA, FILE, CLOSE
+    TREND, TARGET, DOCUMENT, COPY, REFRESH, SHIELD, ALERT, PHOTO, CAMERA, FILE, FOLDER, CLOSE
 }
 
 @Composable
@@ -325,8 +325,33 @@ internal fun AgentStrokeGlyph(
                 drawPath(p, color, style = stroke)
             }
             AgentGlyphType.HISTORY -> {
-                drawSvg("M3 12a9 9 0 1 0 3-6.7L3 8")
-                drawSvg("M3 3v5h5M12 7v5l3.5 2")
+                // Overlapping rounded speech bubbles matching conversation-list icon style
+                val frontBubble = Path().apply {
+                    moveTo(sx(7.6f), sy(3.4f))
+                    lineTo(sx(11.4f), sy(3.4f))
+                    cubicTo(sx(14.5f), sy(3.4f), sx(16.2f), sy(5.3f), sx(16.2f), sy(8.4f))
+                    lineTo(sx(16.2f), sy(10.0f))
+                    cubicTo(sx(16.2f), sy(13.1f), sx(14.5f), sy(15.0f), sx(11.4f), sy(15.0f))
+                    lineTo(sx(6.6f), sy(15.0f))
+                    quadraticTo(sx(5.3f), sy(16.6f), sx(3.5f), sy(17.5f))
+                    cubicTo(sx(3.1f), sy(17.7f), sx(2.9f), sy(17.4f), sx(3.1f), sy(17.0f))
+                    quadraticTo(sx(3.7f), sy(15.4f), sx(3.3f), sy(13.4f))
+                    cubicTo(sx(2.8f), sy(12.2f), sx(2.6f), sy(10.8f), sx(2.6f), sy(8.8f))
+                    cubicTo(sx(2.6f), sy(5.4f), sx(4.4f), sy(3.4f), sx(7.6f), sy(3.4f))
+                    close()
+                }
+                drawPath(frontBubble, color, style = stroke)
+                val backBubble = Path().apply {
+                    moveTo(sx(16.0f), sy(8.2f))
+                    cubicTo(sx(19.2f), sy(8.2f), sx(21.4f), sy(10.1f), sx(21.4f), sy(13.4f))
+                    cubicTo(sx(21.4f), sy(15.2f), sx(20.9f), sy(16.5f), sx(20.2f), sy(17.3f))
+                    quadraticTo(sx(20.0f), sy(19.0f), sx(20.8f), sy(20.3f))
+                    cubicTo(sx(21.0f), sy(20.7f), sx(20.7f), sy(21.0f), sx(20.3f), sy(20.8f))
+                    quadraticTo(sx(18.6f), sy(20.0f), sx(17.1f), sy(19.1f))
+                    lineTo(sx(13.8f), sy(19.1f))
+                    cubicTo(sx(11.1f), sy(19.1f), sx(9.5f), sy(17.6f), sx(9.3f), sy(15.0f))
+                }
+                drawPath(backBubble, color, style = stroke)
             }
             AgentGlyphType.NEW_CHAT -> {
                 drawSvg("M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5")
@@ -389,44 +414,73 @@ internal fun AgentStrokeGlyph(
             }
             AgentGlyphType.TREND -> {
                 val p = Path().apply {
-                    moveTo(sx(4f), sy(16f))
-                    lineTo(sx(10f), sy(10f))
-                    lineTo(sx(14f), sy(14f))
-                    lineTo(sx(20f), sy(7f))
+                    moveTo(sx(3.8f), sy(16.5f))
+                    lineTo(sx(8.7f), sy(11.6f))
+                    quadraticTo(sx(9.6f), sy(10.7f), sx(10.5f), sy(11.6f))
+                    lineTo(sx(12.6f), sy(13.7f))
+                    quadraticTo(sx(13.5f), sy(14.6f), sx(14.4f), sy(13.6f))
+                    lineTo(sx(19.8f), sy(7.4f))
                 }
                 drawPath(p, color, style = stroke)
                 val head = Path().apply {
-                    moveTo(sx(15f), sy(7f))
-                    lineTo(sx(20f), sy(7f))
-                    lineTo(sx(20f), sy(12f))
+                    moveTo(sx(15.4f), sy(7.4f))
+                    lineTo(sx(19.4f), sy(7.4f))
+                    quadraticTo(sx(20.0f), sy(7.4f), sx(20.0f), sy(8.0f))
+                    lineTo(sx(20.0f), sy(12.0f))
                 }
                 drawPath(head, color, style = stroke)
             }
             AgentGlyphType.TARGET -> {
-                drawCircle(color, radius = sx(8f), center = Offset(sx(12f), sy(12f)), style = stroke)
-                drawCircle(color, radius = sx(4f), center = Offset(sx(12f), sy(12f)), style = stroke)
-                drawCircle(color, radius = sx(1.5f), center = Offset(sx(12f), sy(12f)))
+                drawCircle(color, radius = sx(8.4f), center = Offset(sx(12f), sy(12f)), style = stroke)
+                drawCircle(color, radius = sx(4.9f), center = Offset(sx(12f), sy(12f)), style = stroke)
+                drawCircle(color, radius = sx(1.6f), center = Offset(sx(12f), sy(12f)), style = stroke)
             }
             AgentGlyphType.DOCUMENT, AgentGlyphType.FILE -> {
                 val doc = Path().apply {
-                    moveTo(sx(7f), sy(4f))
-                    lineTo(sx(14f), sy(4f))
-                    lineTo(sx(19f), sy(9f))
-                    lineTo(sx(19f), sy(19f))
-                    cubicTo(sx(19f), sy(19.6f), sx(18.6f), sy(20f), sx(18f), sy(20f))
-                    lineTo(sx(7f), sy(20f))
-                    cubicTo(sx(6.4f), sy(20f), sx(6f), sy(19.6f), sx(6f), sy(19f))
-                    lineTo(sx(6f), sy(5f))
-                    cubicTo(sx(6f), sy(4.4f), sx(6.4f), sy(4f), sx(7f), sy(4f))
+                    moveTo(sx(7.6f), sy(3.6f))
+                    lineTo(sx(13.4f), sy(3.6f))
+                    quadraticTo(sx(14.1f), sy(3.6f), sx(14.6f), sy(4.1f))
+                    lineTo(sx(18.0f), sy(7.5f))
+                    quadraticTo(sx(18.5f), sy(8.0f), sx(18.5f), sy(8.7f))
+                    lineTo(sx(18.5f), sy(18.4f))
+                    cubicTo(sx(18.5f), sy(19.6f), sx(17.6f), sy(20.4f), sx(16.4f), sy(20.4f))
+                    lineTo(sx(7.6f), sy(20.4f))
+                    cubicTo(sx(6.4f), sy(20.4f), sx(5.5f), sy(19.6f), sx(5.5f), sy(18.4f))
+                    lineTo(sx(5.5f), sy(5.6f))
+                    cubicTo(sx(5.5f), sy(4.4f), sx(6.4f), sy(3.6f), sx(7.6f), sy(3.6f))
                     close()
                 }
                 drawPath(doc, color, style = stroke)
                 val fold = Path().apply {
-                    moveTo(sx(14f), sy(4f))
-                    lineTo(sx(14f), sy(9f))
-                    lineTo(sx(19f), sy(9f))
+                    moveTo(sx(13.8f), sy(3.8f))
+                    lineTo(sx(13.8f), sy(7.2f))
+                    quadraticTo(sx(13.8f), sy(8.2f), sx(14.8f), sy(8.2f))
+                    lineTo(sx(18.3f), sy(8.2f))
                 }
                 drawPath(fold, color, style = stroke)
+                if (type == AgentGlyphType.DOCUMENT) {
+                    drawLine(color, Offset(sx(8.8f), sy(12.6f)), Offset(sx(15.2f), sy(12.6f)), strokeWidth = sw, cap = StrokeCap.Round)
+                    drawLine(color, Offset(sx(8.8f), sy(16.0f)), Offset(sx(13.2f), sy(16.0f)), strokeWidth = sw, cap = StrokeCap.Round)
+                }
+            }
+            AgentGlyphType.FOLDER -> {
+                val folder = Path().apply {
+                    moveTo(sx(5.6f), sy(4.8f))
+                    lineTo(sx(9.1f), sy(4.8f))
+                    quadraticTo(sx(10.0f), sy(4.8f), sx(10.6f), sy(5.5f))
+                    lineTo(sx(11.6f), sy(6.7f))
+                    quadraticTo(sx(12.1f), sy(7.3f), sx(13.0f), sy(7.3f))
+                    lineTo(sx(18.4f), sy(7.3f))
+                    cubicTo(sx(19.7f), sy(7.3f), sx(20.6f), sy(8.2f), sx(20.6f), sy(9.5f))
+                    lineTo(sx(20.6f), sy(17.0f))
+                    cubicTo(sx(20.6f), sy(18.3f), sx(19.7f), sy(19.2f), sx(18.4f), sy(19.2f))
+                    lineTo(sx(5.6f), sy(19.2f))
+                    cubicTo(sx(4.3f), sy(19.2f), sx(3.4f), sy(18.3f), sx(3.4f), sy(17.0f))
+                    lineTo(sx(3.4f), sy(7.0f))
+                    cubicTo(sx(3.4f), sy(5.7f), sx(4.3f), sy(4.8f), sx(5.6f), sy(4.8f))
+                    close()
+                }
+                drawPath(folder, color, style = stroke)
             }
             AgentGlyphType.COPY -> {
                 drawRoundRect(
@@ -496,35 +550,45 @@ internal fun AgentStrokeGlyph(
             AgentGlyphType.PHOTO -> {
                 drawRoundRect(
                     color = color,
-                    topLeft = Offset(sx(4f), sy(5f)),
-                    size = Size(sx(16f), sy(14f)),
-                    cornerRadius = CornerRadius(sx(3f), sy(3f)),
+                    topLeft = Offset(sx(3.8f), sy(4.2f)),
+                    size = Size(sx(16.4f), sy(15.6f)),
+                    cornerRadius = CornerRadius(sx(3.4f), sy(3.4f)),
                     style = stroke
                 )
-                drawCircle(color, radius = sx(1.6f), center = Offset(sx(9f), sy(10f)))
-                val mtn = Path().apply {
-                    moveTo(sx(5f), sy(17f))
-                    lineTo(sx(10.5f), sy(12f))
-                    lineTo(sx(14f), sy(15f))
-                    lineTo(sx(16.5f), sy(13f))
-                    lineTo(sx(19f), sy(16f))
+                drawCircle(
+                    color = color,
+                    radius = sx(1.65f),
+                    center = Offset(sx(8.7f), sy(9.2f)),
+                    style = stroke
+                )
+                val horizon = Path().apply {
+                    moveTo(sx(4.1f), sy(16.4f))
+                    cubicTo(sx(7.2f), sy(12.8f), sx(9.2f), sy(12.8f), sx(11.4f), sy(14.9f))
+                    cubicTo(sx(13.2f), sy(16.5f), sx(14.5f), sy(11.3f), sx(16.4f), sy(11.7f))
+                    cubicTo(sx(17.7f), sy(12.0f), sx(18.8f), sy(13.6f), sx(19.9f), sy(15.5f))
                 }
-                drawPath(mtn, color, style = stroke)
+                drawPath(horizon, color, style = stroke)
             }
             AgentGlyphType.CAMERA -> {
                 val body = Path().apply {
-                    moveTo(sx(4f), sy(8f))
-                    lineTo(sx(7.5f), sy(8f))
-                    lineTo(sx(9.2f), sy(5.5f))
-                    lineTo(sx(14.8f), sy(5.5f))
-                    lineTo(sx(16.5f), sy(8f))
-                    lineTo(sx(20f), sy(8f))
-                    lineTo(sx(20f), sy(18f))
-                    lineTo(sx(4f), sy(18f))
+                    moveTo(sx(8.2f), sy(7.4f))
+                    lineTo(sx(9.1f), sy(5.6f))
+                    cubicTo(sx(9.4f), sy(5.0f), sx(10.0f), sy(4.7f), sx(10.7f), sy(4.7f))
+                    lineTo(sx(13.3f), sy(4.7f))
+                    cubicTo(sx(14.0f), sy(4.7f), sx(14.6f), sy(5.0f), sx(14.9f), sy(5.6f))
+                    lineTo(sx(15.8f), sy(7.4f))
+                    lineTo(sx(18.4f), sy(7.4f))
+                    cubicTo(sx(19.7f), sy(7.4f), sx(20.6f), sy(8.3f), sx(20.6f), sy(9.6f))
+                    lineTo(sx(20.6f), sy(16.7f))
+                    cubicTo(sx(20.6f), sy(18.0f), sx(19.7f), sy(18.9f), sx(18.4f), sy(18.9f))
+                    lineTo(sx(5.6f), sy(18.9f))
+                    cubicTo(sx(4.3f), sy(18.9f), sx(3.4f), sy(18.0f), sx(3.4f), sy(16.7f))
+                    lineTo(sx(3.4f), sy(9.6f))
+                    cubicTo(sx(3.4f), sy(8.3f), sx(4.3f), sy(7.4f), sx(5.6f), sy(7.4f))
                     close()
                 }
                 drawPath(body, color, style = stroke)
-                drawCircle(color, radius = sx(3.2f), center = Offset(sx(12f), sy(13f)), style = stroke)
+                drawCircle(color, radius = sx(3.2f), center = Offset(sx(12f), sy(13.0f)), style = stroke)
             }
             AgentGlyphType.CLOSE -> {
                 drawLine(color, Offset(sx(7f), sy(7f)), Offset(sx(17f), sy(17f)), strokeWidth = sw, cap = StrokeCap.Round)
@@ -4027,6 +4091,14 @@ fun DexCalcAgentScreen(
             )
         )
     }
+    // A saved draft is restored after the screen first appears (app reopened, phone restarted, chat re-entered).
+    // Typing already pushes every edit into the state, so a difference here means the text was restored from disk.
+    LaunchedEffect(state.draftPromptText) {
+        val restored = state.draftPromptText
+        if (restored.isNotEmpty() && restored != promptFieldValue.text) {
+            promptFieldValue = TextFieldValue(text = restored, selection = TextRange(restored.length))
+        }
+    }
     var localAttachments by remember { mutableStateOf(state.draftAttachments) }
     val selectedAttachments = if (onAddDraftAttachment != null || state.draftAttachments.isNotEmpty()) {
         state.draftAttachments
@@ -4906,7 +4978,12 @@ fun DexCalcAgentScreen(
                         }
                     }
 
-                    // Live activity line while an agent run is actively executing (guarded against duplicate rendering)
+                    // Reopened chat: a small pulse where the newest reply will appear while the server history is being fetched.
+                    if (state.isSyncingHistory && !isRunActive) {
+                        item(key = "history_sync_indicator") { AgentHistorySyncIndicator() }
+                    }
+
+    // Live activity line while an agent run is actively executing (guarded against duplicate rendering)
                     if (isRunActive && state.status != AgentRunStatus.AWAITING_APPROVAL) {
                         item(key = "live_thinking_row") {
                             Column(
@@ -5094,7 +5171,8 @@ fun DexCalcAgentScreen(
                                 AgentStrokeGlyph(
                                     type = AgentGlyphType.BACK,
                                     modifier = Modifier.size(20.dp),
-                                    color = AgentColors.Text
+                                    color = AgentColors.Text,
+                                    strokeWidthDp = 1.75.dp
                                 )
                             }
 
@@ -5117,9 +5195,9 @@ fun DexCalcAgentScreen(
                                 ) {
                                     AgentStrokeGlyph(
                                         type = AgentGlyphType.HISTORY,
-                                        modifier = Modifier.size(21.dp),
+                                        modifier = Modifier.size(22.dp),
                                         color = AgentColors.Text,
-                                        strokeWidthDp = 1.85.dp
+                                        strokeWidthDp = 1.75.dp
                                     )
                                 }
 
@@ -5151,7 +5229,7 @@ fun DexCalcAgentScreen(
                                         type = AgentGlyphType.NEW_CHAT,
                                         modifier = Modifier.size(21.dp),
                                         color = AgentColors.Text,
-                                        strokeWidthDp = 1.85.dp
+                                        strokeWidthDp = 1.75.dp
                                     )
                                 }
                             }
@@ -5314,6 +5392,87 @@ fun DexCalcAgentScreen(
                                 onDismissVoiceError = { voiceController.dismissError() },
                                 onPreviewAttachment = handlePreviewAttachment,
                                 onResolveFreshUpload = onResolveFreshLibraryUpload,
+                                onReceiveRichImages = { candidates ->
+                                    if (candidates.isEmpty()) {
+                                        false
+                                    } else {
+                                        var insertedCount = 0
+                                        var remainingSlots = (AgentRepository.MAX_ATTACHMENTS_PER_SEND - selectedAttachments.size)
+                                            .coerceAtLeast(0)
+                                        if (remainingSlots <= 0) {
+                                            showClipboardFeedback(
+                                                "You can attach up to ${AgentRepository.MAX_ATTACHMENTS_PER_SEND} files per message."
+                                            )
+                                            true
+                                        } else {
+                                            for (candidate in candidates) {
+                                                if (remainingSlots <= 0) {
+                                                    showClipboardFeedback(
+                                                        "Attachment limit reached (${AgentRepository.MAX_ATTACHMENTS_PER_SEND} max)."
+                                                    )
+                                                    break
+                                                }
+                                                val fallbackExt = extensionForImageMimeType(candidate.mimeType) ?: "jpg"
+                                                val sanitizedLabel = candidate.label
+                                                    ?.trim()
+                                                    ?.takeIf { it.isNotBlank() }
+                                                    ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                                    ?.take(32)
+                                                    ?: "Screenshot_${System.currentTimeMillis()}"
+                                                val fallbackName = if (sanitizedLabel.contains('.')) {
+                                                    sanitizedLabel
+                                                } else {
+                                                    "$sanitizedLabel.$fallbackExt"
+                                                }
+                                                val prepared = resolveUriAttachment(
+                                                    context = context,
+                                                    uri = candidate.uri,
+                                                    kind = "photo",
+                                                    fallbackName = fallbackName,
+                                                    takePersistablePermission = false
+                                                )
+                                                val candidateMime = candidate.mimeType
+                                                    ?.substringBefore(';')
+                                                    ?.trim()
+                                                    ?.lowercase(Locale.US)
+                                                val normalizedAttachment = if (
+                                                    !candidateMime.isNullOrBlank() &&
+                                                    candidateMime.startsWith("image/") &&
+                                                    prepared.mimeType == "image/jpeg" &&
+                                                    !candidateMime.contains("jpeg") &&
+                                                    !candidateMime.contains("jpg")
+                                                ) {
+                                                    prepared.copy(mimeType = candidateMime)
+                                                } else {
+                                                    prepared
+                                                }
+                                                val cachedFile = normalizedAttachment.localTempFilePath?.let(::File)
+                                                val hasReadableBytes = cachedFile != null &&
+                                                    cachedFile.exists() &&
+                                                    cachedFile.length() > 0L
+                                                if (normalizedAttachment.parsedUploadStatus == AgentAttachmentUploadStatus.FAILED ||
+                                                    !hasReadableBytes
+                                                ) {
+                                                    runCatching { cachedFile?.delete() }
+                                                    val message = normalizedAttachment.errorMessage
+                                                        ?.takeIf { it.isNotBlank() }
+                                                        ?: "Couldn't insert image from keyboard."
+                                                    showClipboardFeedback(message)
+                                                } else {
+                                                    showAttachMenu = false
+                                                    isSubmissionLocked = false
+                                                    addAttachmentToDraft(normalizedAttachment)
+                                                    insertedCount++
+                                                    remainingSlots--
+                                                }
+                                            }
+                                            insertedCount > 0
+                                        }
+                                    }
+                                },
+                                onRichContentRejected = { message ->
+                                    showClipboardFeedback(message)
+                                },
                                 modifier = Modifier
                                     .padding(horizontal = 14.dp)
                                     .padding(top = 4.dp, bottom = 8.dp)
@@ -5648,7 +5807,8 @@ private fun AgentSuggestionRow(
         AgentStrokeGlyph(
             type = glyphType,
             modifier = Modifier.size(20.dp),
-            color = AgentColors.Muted
+            color = AgentColors.Muted,
+            strokeWidthDp = 1.75.dp
         )
         Text(
             text = label,
@@ -5706,6 +5866,21 @@ private fun resolveUriAttachment(
         fallbackName = fallbackName,
         takePersistablePermission = takePersistablePermission
     )
+}
+
+private fun extensionForImageMimeType(mimeType: String?): String? {
+    return when (mimeType?.substringBefore(';')?.trim()?.lowercase(Locale.US)) {
+        "image/png" -> "png"
+        "image/jpeg", "image/jpg" -> "jpg"
+        "image/webp" -> "webp"
+        "image/gif" -> "gif"
+        "image/heic" -> "heic"
+        "image/heif" -> "heif"
+        "image/bmp" -> "bmp"
+        "image/avif" -> "avif"
+        "image/tiff" -> "tiff"
+        else -> null
+    }
 }
 
 private fun extractMonthAndDay(startAtMillis: Long?, formattedDateTime: String): Pair<String, String> {

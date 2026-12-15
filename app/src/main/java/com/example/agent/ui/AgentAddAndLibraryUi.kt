@@ -202,7 +202,7 @@ fun AgentAddToChatBottomSheet(
                     modifier = Modifier.weight(1f)
                 )
                 AddToChatTile(
-                    glyphType = AgentGlyphType.FILE,
+                    glyphType = AgentGlyphType.FOLDER,
                     label = "Files",
                     testTag = "agent_attach_files",
                     onClick = onFilesClick,
@@ -236,7 +236,8 @@ fun AgentAddToChatBottomSheet(
                 ) {
                     AgentLibraryGridGlyph(
                         modifier = Modifier.size(20.dp),
-                        color = AgentColors.Text
+                        color = AgentColors.Text,
+                        strokeWidthDp = 1.75.dp
                     )
                 }
                 Column(
@@ -262,7 +263,8 @@ fun AgentAddToChatBottomSheet(
                 AgentStrokeGlyph(
                     type = AgentGlyphType.CHEVRON_RIGHT,
                     modifier = Modifier.size(18.dp),
-                    color = AgentColors.Muted
+                    color = AgentColors.Muted,
+                    strokeWidthDp = 1.75.dp
                 )
             }
         }
@@ -299,7 +301,8 @@ private fun AddToChatTile(
             AgentStrokeGlyph(
                 type = glyphType,
                 modifier = Modifier.size(20.dp),
-                color = AgentColors.Text
+                color = AgentColors.Text,
+                strokeWidthDp = 1.75.dp
             )
         }
         Text(
@@ -318,7 +321,7 @@ private fun AddToChatTile(
 internal fun AgentLibraryGridGlyph(
     modifier: Modifier = Modifier.size(20.dp),
     color: Color = AgentColors.Text,
-    strokeWidthDp: Dp = 1.9.dp
+    strokeWidthDp: Dp = 1.75.dp
 ) {
     Canvas(modifier = modifier) {
         val sw = strokeWidthDp.toPx()
@@ -327,12 +330,12 @@ internal fun AgentLibraryGridGlyph(
         val h = size.height
         fun sx(v: Float) = w * (v / 24f)
         fun sy(v: Float) = h * (v / 24f)
-        val r = CornerRadius(sx(2f), sy(2f))
-        val boxSize = Size(sx(8f), sy(8f))
-        drawRoundRect(color, Offset(sx(3f), sy(3f)), boxSize, r, style = stroke)
-        drawRoundRect(color, Offset(sx(13f), sy(3f)), boxSize, r, style = stroke)
-        drawRoundRect(color, Offset(sx(3f), sy(13f)), boxSize, r, style = stroke)
-        drawRoundRect(color, Offset(sx(13f), sy(13f)), boxSize, r, style = stroke)
+        val r = CornerRadius(sx(2.4f), sy(2.4f))
+        val boxSize = Size(sx(7.4f), sy(7.4f))
+        drawRoundRect(color, Offset(sx(3.8f), sy(3.8f)), boxSize, r, style = stroke)
+        drawRoundRect(color, Offset(sx(12.8f), sy(3.8f)), boxSize, r, style = stroke)
+        drawRoundRect(color, Offset(sx(3.8f), sy(12.8f)), boxSize, r, style = stroke)
+        drawRoundRect(color, Offset(sx(12.8f), sy(12.8f)), boxSize, r, style = stroke)
     }
 }
 

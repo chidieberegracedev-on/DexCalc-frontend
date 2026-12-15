@@ -371,6 +371,26 @@ class AgentRunCoordinator(
      */
     fun updateDraftPromptText(text: String) {
         _state.value = _state.value.copy(draftPromptText = text)
+        persistComposerDraft()
+    }
+
+    /** Writes the current message box (text + attachments) to disk for the visible chat. */
+    private fun persistComposerDraft() {
+        val st = _state.value
+        if (st.isIncognito) return
+        repository.saveComposerDraft(st.conversationId, st.draftPromptText, st.draftAttachments)
+    }
+
+    /** Puts a chat's saved draft back into the message box (no-op when there is none or the box is already filled). */
+    private fun restoreComposerDraft(threadId: String?) {
+        val st = _state.value
+        if (st.isIncognito) return
+        if (st.draftPromptText.isNotBlank() || st.draftAttachments.isNotEmpty()) return
+        val draft = repository.loadComposerDraft(threadId) ?: return
+        _state.value = st.copy(
+            draftPromptText = draft.text,
+            draftAttachments = draft.attachments.take(AgentRepository.MAX_ATTACHMENTS_PER_SEND)
+        )
     }
 
     /**
@@ -384,6 +404,7 @@ class AgentRunCoordinator(
             return
         }
         _state.value = _state.value.copy(draftAttachments = current + attachment)
+        persistComposerDraft()
     }
 
     /**
@@ -402,6 +423,7 @@ class AgentRunCoordinator(
             draftAttachments = remaining,
             isUploadingAttachments = anyStillUploading
         )
+        persistComposerDraft()
     }
 
     /**
@@ -411,6 +433,7 @@ class AgentRunCoordinator(
         _state.value = _state.value.copy(
             draftAttachments = attachments.take(AgentRepository.MAX_ATTACHMENTS_PER_SEND)
         )
+        persistComposerDraft()
     }
 
     /**
@@ -445,6 +468,8 @@ class AgentRunCoordinator(
             val canonicalThreadId = AgentRepository.sanitizeServerConversationId(outcome.resolvedThreadId)
             if (canonicalThreadId != null && _state.value.conversationId.isNullOrBlank()) {
                 _state.value = _state.value.copy(conversationId = canonicalThreadId)
+                repository.clearComposerDraft(null)
+                persistComposerDraft()
             }
             return outcome
         } finally {
@@ -470,8 +495,11 @@ class AgentRunCoordinator(
         val idx = currentList.indexOfFirst { it.id == updated.id }
         if (idx >= 0) {
             val mutable = currentList.toMutableList()
+            val statusChanged = currentList[idx].uploadStatus != updated.uploadStatus
             mutable[idx] = updated
             _state.value = _state.value.copy(draftAttachments = mutable)
+            // Progress ticks are frequent; only touch the disk when the upload state actually changes.
+            if (statusChanged) persistComposerDraft()
         }
     }
 
@@ -753,6 +781,9 @@ class AgentRunCoordinator(
             )
 
             // Clear draft composer attachments & text once the user message bubble is committed
+            // The message is being sent, so the saved draft for this chat is no longer a draft.
+            repository.clearComposerDraft(_state.value.conversationId)
+            repository.clearComposerDraft(null)
             _state.value = _state.value.copy(
                 activeRunId = null,
                 activeClientMessageId = canonicalClientUuid,
@@ -1151,6 +1182,7 @@ class AgentRunCoordinator(
             nextAccountThreadsCursor = prev.nextAccountThreadsCursor
         )
         attachRoomObserverForThread(resolvedConvId)
+        restoreComposerDraft(resolvedConvId)
     }
 
     /**
@@ -1173,6 +1205,7 @@ class AgentRunCoordinator(
             projects = projects,
             pinCount = pinned.size
         )
+        if (_state.value.conversationId.isNullOrBlank()) restoreComposerDraft(null)
     }
 
     /**
@@ -1418,13 +1451,18 @@ class AgentRunCoordinator(
         )
 
         attachRoomObserverForThread(resolvedOpenId)
+        restoreComposerDraft(resolvedOpenId)
 
         if (canonicalThreadId == null) {
             return
         }
 
         // Initial open MUST pass explicit `afterSeq = 0`; incremental sync passes highest confirmed `seq`.
-        val initialAfterSeq = repository.getMaxConfirmedSeqFromRoom(canonicalThreadId).coerceAtLeast(0L)
+        // If the newest message is the person's own and nothing answers it locally (app closed or killed mid-answer),
+        // do not trust the incremental cursor: refetch the whole thread so the finished reply is restored.
+        val lastLocalIsUnanswered = initialMessages.lastOrNull()?.role.equals("user", ignoreCase = true)
+        val initialAfterSeq = if (lastLocalIsUnanswered) 0L
+        else repository.getMaxConfirmedSeqFromRoom(canonicalThreadId).coerceAtLeast(0L)
         val syncRes = repository.withThreadSyncLock(canonicalThreadId) {
             var currentAfterSeq = initialAfterSeq
             var pageCount = 0
@@ -1720,7 +1758,8 @@ class AgentRunCoordinator(
         val myThreadToken = activeThreadSessionToken.get()
         _state.value = _state.value.copy(isSyncingHistory = true)
 
-        val maxConfirmedSeq = repository.getMaxConfirmedSeqFromRoom(canonicalThreadId).coerceAtLeast(0L)
+        val unansweredTail = current.messages.lastOrNull()?.role.equals("user", ignoreCase = true)
+        val maxConfirmedSeq = if (unansweredTail) 0L else repository.getMaxConfirmedSeqFromRoom(canonicalThreadId).coerceAtLeast(0L)
         val syncRes = repository.withThreadSyncLock(canonicalThreadId) {
             repository.fetchThreadHistoryStatus(
                 threadId = canonicalThreadId,

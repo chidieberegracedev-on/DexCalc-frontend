@@ -513,10 +513,30 @@ class AgentRepository(
 
             runCatching {
                 val uploadDir = File(context.cacheDir, "agent_uploads").apply { mkdirs() }
-                val safeExt = displayName.substringAfterLast('.', "")
+                val rawExt = displayName.substringAfterLast('.', "")
                     .lowercase(Locale.US)
                     .filter { it.isLetterOrDigit() }
                     .take(8)
+                val inferredImageExt = if (rawExt.isBlank()) {
+                    when (resolvedMime.substringBefore(';').trim().lowercase(Locale.US)) {
+                        "image/png" -> "png"
+                        "image/jpeg", "image/jpg" -> "jpg"
+                        "image/webp" -> "webp"
+                        "image/gif" -> "gif"
+                        "image/heic" -> "heic"
+                        "image/heif" -> "heif"
+                        "image/bmp" -> "bmp"
+                        "image/avif" -> "avif"
+                        "image/tiff" -> "tiff"
+                        else -> ""
+                    }
+                } else {
+                    ""
+                }
+                if (rawExt.isBlank() && inferredImageExt.isNotBlank() && !displayName.contains('.')) {
+                    displayName = "$displayName.$inferredImageExt"
+                }
+                val safeExt = rawExt.ifBlank { inferredImageExt }
                 val tempFile = File(
                     uploadDir,
                     if (safeExt.isNotBlank()) "$localId.$safeExt" else "$localId.bin"
@@ -917,6 +937,52 @@ class AgentRepository(
 
     private fun accountPrefKey(baseKey: String, accountUserId: String = currentAccountUserId()): String =
         "${baseKey}__acct_${accountUserId}"
+
+    // ---- Composer drafts: text + attachments survive the app being closed or the phone powering off ----
+
+    /** What the person had typed and attached in one chat's message box. */
+    data class ComposerDraft(val text: String, val attachments: List<AgentAttachment>)
+
+    private fun composerDraftKey(threadId: String?): String =
+        accountPrefKey("composer_draft_" + (threadId?.trim()?.takeIf { it.isNotEmpty() } ?: "new"))
+
+    /** Saves (or clears, when both are empty) the draft for a chat. `threadId = null` is the unsent new chat. */
+    fun saveComposerDraft(threadId: String?, text: String, attachments: List<AgentAttachment>) {
+        val prefs = snapshotPrefs ?: return
+        val key = composerDraftKey(threadId)
+        if (text.isBlank() && attachments.isEmpty()) {
+            prefs.edit().remove(key).apply()
+            return
+        }
+        val attachmentsJson = if (attachments.isEmpty()) "[]" else runCatching { apiClient.toAttachmentsJson(attachments) }.getOrDefault("[]")
+        val payload = org.json.JSONObject()
+            .put("text", text)
+            .put("attachments", attachmentsJson)
+            .put("savedAt", clockMillis())
+        prefs.edit().putString(key, payload.toString()).apply()
+    }
+
+    /**
+     * Restores a chat's draft. An upload that was still running when the app died cannot continue, so it comes back
+     * as a failed upload the person can retry or remove; finished uploads come back ready to send.
+     */
+    fun loadComposerDraft(threadId: String?): ComposerDraft? {
+        val raw = snapshotPrefs?.getString(composerDraftKey(threadId), null) ?: return null
+        return runCatching {
+            val obj = org.json.JSONObject(raw)
+            val text = obj.optString("text", "")
+            val attachments = apiClient.parseAttachmentsJson(obj.optString("attachments", "[]")).map { attachment ->
+                if (attachment.parsedUploadStatus.isInProgress) {
+                    attachment.copy(uploadStatus = AgentAttachmentUploadStatus.FAILED.wireValue, uploadProgress = 0f)
+                } else attachment
+            }
+            if (text.isBlank() && attachments.isEmpty()) null else ComposerDraft(text, attachments)
+        }.getOrNull()
+    }
+
+    fun clearComposerDraft(threadId: String?) {
+        snapshotPrefs?.edit()?.remove(composerDraftKey(threadId))?.apply()
+    }
 
     /**
      * Executes [block] serialized per `(accountUserId, threadId)` so overlapping foreground,

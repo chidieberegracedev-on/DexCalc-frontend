@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -166,7 +173,7 @@ private fun ActiveThinkingRow(
     modifier: Modifier = Modifier
 ) {
     var textWidthPx by remember { mutableFloatStateOf(240f) }
-    var stepsExpanded by remember { mutableStateOf(false) }
+    var showActivitySheet by remember { mutableStateOf(false) }
 
     val infiniteTransition = if (!reducedMotion) {
         rememberInfiniteTransition(label = "agent_activity_transition")
@@ -209,11 +216,16 @@ private fun ActiveThinkingRow(
             .fillMaxWidth()
             .heightIn(min = 40.dp)
             .padding(vertical = 2.dp)
-            .clickable(
-                enabled = liveSteps.isNotEmpty(),
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { stepsExpanded = !stepsExpanded }
+            .then(
+                if (liveSteps.isNotEmpty()) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { showActivitySheet = true }
+                } else {
+                    Modifier
+                }
+            )
             .testTag("agent_live_thinking_toggle"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
@@ -280,15 +292,14 @@ private fun ActiveThinkingRow(
                 AgentStrokeGlyph(
                     type = AgentGlyphType.CHEVRON_RIGHT,
                     modifier = Modifier
-                        .size(14.dp)
-                        .rotate(if (stepsExpanded) 90f else 0f),
+                        .size(14.dp),
                     color = AgentColors.Muted,
                     strokeWidthDp = 2.dp
                 )
             }
         }
     }
-    if (!activeDetail.isNullOrBlank() && !stepsExpanded) {
+    if (!activeDetail.isNullOrBlank()) {
         Text(
             text = activeDetail,
             fontSize = 13.sp,
@@ -301,17 +312,76 @@ private fun ActiveThinkingRow(
                 .testTag("agent_active_activity_detail")
         )
     }
-    AnimatedVisibility(
-        visible = stepsExpanded && liveSteps.isNotEmpty(),
-        enter = if (reducedMotion) EnterTransition.None else expandVertically() + fadeIn(),
-        exit = if (reducedMotion) ExitTransition.None else shrinkVertically() + fadeOut()
-    ) {
-        ThinkingStepList(
-            steps = liveSteps,
-            inProgressLast = true,
-            modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 10.dp)
-        )
+    if (showActivitySheet && liveSteps.isNotEmpty()) {
+        AgentActivitySheet(steps = liveSteps, inProgressLast = true, onDismiss = { showActivitySheet = false })
     }
+    }
+}
+
+/**
+ * Slide-up "Summary" panel: the real, chronological activities of this task (what was searched, read or checked),
+ * not model commentary. Live while a task runs, a record afterwards.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AgentActivitySheet(
+    steps: List<String>,
+    inProgressLast: Boolean,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = AgentColors.Surface1,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .testTag("agent_activity_sheet")
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss)
+                        .semantics { contentDescription = "Close summary" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    AgentStrokeGlyph(
+                        type = AgentGlyphType.CLOSE,
+                        modifier = Modifier.size(16.dp),
+                        color = AgentColors.Text,
+                        strokeWidthDp = 2.2.dp
+                    )
+                }
+                Text(
+                    text = "Summary",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AgentColors.Text,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(40.dp))
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 12.dp)
+            ) {
+                ThinkingStepList(steps = steps, inProgressLast = inProgressLast)
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
     }
 }
 
@@ -412,12 +482,7 @@ private fun CompletedThoughtSummaryRow(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember(summaryKey) { mutableStateOf(false) }
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 90f else 0f,
-        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180, easing = FastOutSlowInEasing),
-        label = "thought_chevron"
-    )
+    var showActivitySheet by remember(summaryKey) { mutableStateOf(false) }
     val seconds = (elapsedSeconds ?: 1).coerceAtLeast(1)
     val hasExpandableSteps = stepTitles.isNotEmpty()
 
@@ -435,16 +500,12 @@ private fun CompletedThoughtSummaryRow(
                         Modifier
                             .testTag("agent_thought_summary_toggle")
                             .semantics(mergeDescendants = true) {
-                                contentDescription = if (expanded) {
-                                    "Thought for $seconds seconds, collapse activity steps"
-                                } else {
-                                    "Thought for $seconds seconds, expand activity steps"
-                                }
+                                contentDescription = "Thought for $seconds seconds, open activity summary"
                             }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
-                            ) { expanded = !expanded }
+                            ) { showActivitySheet = true }
                     } else {
                         Modifier
                     }
@@ -464,24 +525,15 @@ private fun CompletedThoughtSummaryRow(
                 AgentStrokeGlyph(
                     type = AgentGlyphType.CHEVRON_RIGHT,
                     modifier = Modifier
-                        .size(14.dp)
-                        .rotate(chevronRotation),
+                        .size(14.dp),
                     color = AgentColors.Muted,
                     strokeWidthDp = 2.dp
                 )
             }
         }
 
-        AnimatedVisibility(
-            visible = expanded && hasExpandableSteps,
-            enter = if (reducedMotion) EnterTransition.None else expandVertically() + fadeIn(),
-            exit = if (reducedMotion) ExitTransition.None else shrinkVertically() + fadeOut()
-        ) {
-            ThinkingStepList(
-                steps = stepTitles,
-                inProgressLast = false,
-                modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
-            )
+        if (showActivitySheet && hasExpandableSteps) {
+            AgentActivitySheet(steps = stepTitles, inProgressLast = false, onDismiss = { showActivitySheet = false })
         }
     }
 }

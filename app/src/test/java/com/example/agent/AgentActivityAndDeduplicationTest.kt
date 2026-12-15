@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -557,7 +558,7 @@ class AgentActivityAndDeduplicationTest {
         composeTestRule.onNodeWithText("Thought for 5s").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Reading your latest Salary result").assertCountEquals(0)
 
-        // Tap to expand -> all 4 concise steps become visible
+        // Tap to open the slide-up Summary panel -> all 4 concise steps become visible
         composeTestRule.onNodeWithTag("agent_thought_summary_toggle").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Reading your latest Salary result").assertIsDisplayed()
@@ -565,8 +566,8 @@ class AgentActivityAndDeduplicationTest {
         composeTestRule.onNodeWithText("Running 120 monthly periods").assertIsDisplayed()
         composeTestRule.onNodeWithText("Building the projection").assertIsDisplayed()
 
-        // Tap again to collapse
-        composeTestRule.onNodeWithTag("agent_thought_summary_toggle").performClick()
+        // Close the panel -> the steps are no longer shown
+        composeTestRule.onNodeWithContentDescription("Close summary").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithTag("agent_expanded_steps_list").assertCountEquals(0)
     }
