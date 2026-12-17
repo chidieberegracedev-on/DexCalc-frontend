@@ -757,6 +757,8 @@ class AgentActivityAndDeduplicationTest {
         }
 
         // Tapping preset suggestion populates the composer draft without auto-submitting
+        composeTestRule.onNodeWithTag("agent_home_cards_stack").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("agent_suggestion_break_down_doc").performClick()
         composeTestRule.waitForIdle()
         assertEquals(0, coordinator.state.value.diagnostics.totalStartRequestsSent)

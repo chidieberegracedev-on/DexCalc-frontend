@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -78,13 +80,16 @@ fun HomeScreen(
     onUpdateScheduleReminder: (Long, Int?) -> Unit = { _, _ -> },
     onToggleHistoryFavorite: (Long, Boolean) -> Unit = { _, _ -> },
     onDeleteHistoryItem: (Long) -> Unit = {},
-    onOpenAiAssistant: (() -> Unit)? = null
+    onOpenAiAssistant: (() -> Unit)? = null,
+    hasMoneyActionableBadge: Boolean = false,
+    onOpenMoneyManager: (Offset) -> Unit = { onNavigateTo(NavRoutes.MONEY_MANAGER) }
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val palette = homeRedesignPalette(LocalDexColors.current.isDark)
 
     var reminderTargetItem by remember { mutableStateOf<CalendarItem?>(null) }
+    var walletCenterInRoot by remember { mutableStateOf(Offset.Zero) }
 
     val orderedShortcuts = remember(favoriteKeys, calculatorUsageCounts) {
         CalculatorRegistry.allCalculators
@@ -134,6 +139,47 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .onGloballyPositioned { coords ->
+                                walletCenterInRoot = coords.boundsInRoot().center
+                            }
+                            .testTag("home_wallet_button")
+                            .clickable(
+                                role = Role.Button,
+                                onClick = { onOpenMoneyManager(walletCenterInRoot) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(palette.surface),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AccountBalanceWallet,
+                                contentDescription = stringResource(R.string.wallet_button_desc),
+                                tint = palette.primaryText,
+                                modifier = Modifier.size(21.dp)
+                            )
+                            if (hasMoneyActionableBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 10.dp, end = 10.dp)
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.positiveAccent)
+                                        .testTag("home_wallet_badge_dot")
+                                )
+                            }
+                        }
+                    }
+
                     Box(
                         modifier = Modifier
                             .size(48.dp)

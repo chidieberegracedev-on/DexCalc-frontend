@@ -148,6 +148,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 fun DexCalcApp(
     mainViewModel: MainViewModel = viewModel(),
     agentViewModel: com.example.agent.viewmodel.AgentViewModel = viewModel(),
+    moneyViewModel: com.example.money.viewmodel.MoneyViewModel = viewModel(),
     activity: Activity? = null
 ) {
     val context = LocalContext.current
@@ -271,6 +272,12 @@ fun DexCalcApp(
 
     var showSearchSheet by remember { mutableStateOf(false) }
     var showNotificationInbox by remember { mutableStateOf(false) }
+    val hasMoneyActionableBadge by moneyViewModel.hasActionableBadge.collectAsStateWithLifecycle()
+    var moneyRevealOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+
+    LaunchedEffect(agentSessionState) {
+        moneyViewModel.onAuthSessionChanged(agentSessionState)
+    }
 
     // Screen view and diagnostic tracking
     LaunchedEffect(currentRoute) {
@@ -437,7 +444,12 @@ fun DexCalcApp(
                     onDeleteHistoryItem = { id ->
                         mainViewModel.deleteHistoryItem(id)
                     },
-                    onOpenAiAssistant = openAiAssistantCallback
+                    onOpenAiAssistant = openAiAssistantCallback,
+                    hasMoneyActionableBadge = hasMoneyActionableBadge,
+                    onOpenMoneyManager = { walletCenter ->
+                        moneyRevealOrigin = walletCenter
+                        navigateToRoute(NavRoutes.MONEY_MANAGER)
+                    }
                 )
             }
 
@@ -1381,7 +1393,13 @@ fun DexCalcApp(
                     agentViewModel.checkBackendHealth()
                     agentViewModel.onAppForegrounded()
                 }
+                val agentAccountProfile by agentViewModel.accountProfile.collectAsStateWithLifecycle()
                 com.example.agent.ui.DexCalcAgentScreen(
+                    userName = com.example.agent.ui.AgentHomeCopy.firstName(
+                        preferredName = agentAccountProfile?.preferredName,
+                        displayName = agentAccountProfile?.displayName?.takeIf { it.isNotBlank() }
+                            ?: (agentSessionState as? com.example.agent.auth.AgentAuthSessionState.AuthenticatedUser)?.displayName
+                    ),
                     state = agentState,
                     sessionState = agentSessionState,
                     backendHealth = agentBackendHealth,
@@ -1542,6 +1560,17 @@ fun DexCalcApp(
                     onAskAiToChangeArtifact = { docRef ->
                         agentViewModel.attachDocumentReferenceToComposer(docRef)
                     }
+                )
+            }
+
+            // Full-Screen Native Money Manager Module
+            composable(NavRoutes.MONEY_MANAGER) {
+                com.example.money.ui.MoneyManagerScreen(
+                    viewModel = moneyViewModel,
+                    revealOriginInRoot = moneyRevealOrigin,
+                    defaultAppCurrency = defaultCurrency,
+                    showSplashInitially = true,
+                    onBackToDexCalc = { navController.popBackStack() }
                 )
             }
         }

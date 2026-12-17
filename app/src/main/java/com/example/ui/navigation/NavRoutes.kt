@@ -66,6 +66,7 @@ object NavRoutes {
     const val HELP_CENTER = "help_center"
     const val HELP_ARTICLE = "help_article/{articleId}"
     const val AI_AGENT = "ai_agent"
+    const val MONEY_MANAGER = "money_manager"
 
     fun helpArticleRoute(articleId: String): String = "help_article/$articleId"
     fun savedCalculationDetailRoute(id: Long): String = "saved_calculation_detail/$id"

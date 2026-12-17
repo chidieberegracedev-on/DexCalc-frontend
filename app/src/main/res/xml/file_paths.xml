@@ -9,4 +9,7 @@
     <cache-path
         name="agent_uploads"
         path="agent_uploads/" />
+    <cache-path
+        name="money_exports"
+        path="money_exports/" />
 </paths>

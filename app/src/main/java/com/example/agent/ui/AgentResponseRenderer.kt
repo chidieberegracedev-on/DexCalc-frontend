@@ -62,6 +62,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -4019,6 +4020,7 @@ fun DexCalcAgentScreen(
     onLoadOlderMessages: (() -> Unit)? = null,
     onRefreshAccountThreads: (() -> Unit)? = null,
     onLoadMoreAccountThreads: (() -> Unit)? = null,
+    userName: String? = null,
     forceDarkTheme: Boolean? = null,
     speechDriverOverride: InlineSpeechSessionDriver? = null,
     hasRecordAudioPermissionOverride: Boolean? = null,
@@ -4503,6 +4505,15 @@ fun DexCalcAgentScreen(
         state.status == AgentRunStatus.IDLE &&
         state.errorMessage == null
 
+    // Reopening a chat: shimmer cards while it loads, and a clear retry card (never a blank screen) if it could not load.
+    var sawHistorySync by remember(state.conversationId) { mutableStateOf(false) }
+    LaunchedEffect(state.isSyncingHistory, state.conversationId) {
+        if (state.isSyncingHistory && state.messages.isEmpty()) sawHistorySync = true
+    }
+    val showChatSkeleton = isEmptyState && state.isSyncingHistory
+    val showChatLoadFailed = isEmptyState && !state.isSyncingHistory && sawHistorySync && !state.conversationId.isNullOrBlank()
+    var showChatMenu by remember(state.conversationId) { mutableStateOf(false) }
+
     val density = LocalDensity.current
     var conversationViewportHeightPx by remember { mutableIntStateOf(0) }
 
@@ -4644,75 +4655,34 @@ fun DexCalcAgentScreen(
                         }
                     }
             ) {
-                if (isEmptyState) {
+                if (showChatSkeleton || showChatLoadFailed) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 84.dp, bottom = composerOverlayHeightDp + 12.dp)
+                    ) {
+                        if (showChatSkeleton) {
+                            AgentChatSkeleton()
+                        } else {
+                            AgentChatLoadFailed(onRetry = { state.conversationId?.let(onSelectConversationThread) })
+                        }
+                    }
+                } else if (isEmptyState) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 24.dp)
                             .padding(top = 68.dp, bottom = composerOverlayHeightDp + 12.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(20.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(CircleShape)
-                                        .background(AgentColors.Surface1),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    AgentSparkleGlyph(
-                                        modifier = Modifier.size(28.dp),
-                                        color = AgentColors.Text
-                                    )
-                                }
-                                Text(
-                                    text = "What should we\nwork on?",
-                                    fontSize = 28.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.7).sp,
-                                    lineHeight = 32.sp,
-                                    color = AgentColors.Text,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-
-                            // 3 Unboxed Preset Suggestion Rows — populate composer without auto-submitting (Section 11)
-                            Column(
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                AgentSuggestionRow(
-                                    glyphType = AgentGlyphType.TREND,
-                                    label = "Project my savings",
-                                    testTag = "agent_suggestion_project_savings",
-                                    onClick = {
-                                        populateComposerDraft("Project my savings if I invest $600 a month at 8% for 10 years, with $12,000 starting.")
-                                    }
-                                )
-                                AgentSuggestionRow(
-                                    glyphType = AgentGlyphType.TARGET,
-                                    label = "Set up a savings goal",
-                                    testTag = "agent_suggestion_savings_goal",
-                                    onClick = {
-                                        populateComposerDraft("Create a savings plan for $15,000 in 12 months with a checklist and monthly progress reminders.")
-                                    }
-                                )
-                                AgentSuggestionRow(
-                                    glyphType = AgentGlyphType.DOCUMENT,
-                                    label = "Break down a document",
-                                    testTag = "agent_suggestion_break_down_doc",
-                                    onClick = {
-                                        populateComposerDraft("Break down a financial document or invoice into key figures, tax, and due dates.")
-                                    }
-                                )
-                            }
-                        }
+                        AgentHomeEmptyState(
+                            userName = userName,
+                            onPickPrompt = { populateComposerDraft(it) }
+                        )
+                    }
                     } else {
                         val visibleMessages = remember(state.messages) {
                             deduplicateVisibleChatMessages(state.messages)
@@ -5232,8 +5202,51 @@ fun DexCalcAgentScreen(
                                         strokeWidthDp = 1.75.dp
                                     )
                                 }
+
+                                if (!state.conversationId.isNullOrBlank() && state.messages.isNotEmpty() && !state.isIncognito) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(AgentColors.Surface1)
+                                            .semantics { contentDescription = "More options" }
+                                            .testTag("agent_more_button")
+                                            .clickable { showAttachMenu = false; showChatMenu = true },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = androidx.compose.material.icons.Icons.Outlined.MoreHoriz,
+                                            contentDescription = null,
+                                            tint = AgentColors.Text,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
+                    }
+
+                    if (showChatMenu && !state.conversationId.isNullOrBlank()) {
+                        val menuThread = (state.pinnedConversationHistory + state.conversationHistory + state.archivedConversationHistory)
+                            .firstOrNull { it.conversationId == state.conversationId }
+                        AgentChatMoreMenu(
+                            threadId = state.conversationId!!,
+                            thread = menuThread,
+                            projects = state.projects,
+                            actions = AgentChatMenuActions(
+                                onBuildShareText = onBuildShareText,
+                                onPin = onPinThread,
+                                onUnpin = onUnpinThread,
+                                onRename = onRenameThread,
+                                onArchive = onArchiveThreads,
+                                onUnarchive = onUnarchiveThreads,
+                                onMoveToProject = onMoveThreadsToProject,
+                                onCreateProject = onCreateProject,
+                                onDelete = onDeleteThread,
+                                onLeaveChat = { onStartNewConversation() }
+                            ),
+                            onDismiss = { showChatMenu = false }
+                        )
                     }
 
                     // Visual Clipboard Confirmation Pill

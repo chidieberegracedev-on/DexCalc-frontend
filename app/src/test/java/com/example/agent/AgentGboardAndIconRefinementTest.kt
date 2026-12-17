@@ -173,10 +173,11 @@ class AgentGboardAndIconRefinementTest {
         }
         composeTestRule.waitForIdle()
 
-        // Empty chat suggestions are displayed and clicking populates composer draft without auto-sending
+        // Home screen starts collapsed with greeting + card stack; tapping expands suggestion cards
+        composeTestRule.onNodeWithTag("agent_home_empty_state").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("agent_home_cards_stack").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("agent_suggestion_project_savings").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("agent_suggestion_savings_goal").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("agent_suggestion_break_down_doc").assertIsDisplayed()
         composeTestRule.onNodeWithTag("agent_suggestion_project_savings").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("agent_prompt_input").assertTextContains("Project my savings", substring = true)

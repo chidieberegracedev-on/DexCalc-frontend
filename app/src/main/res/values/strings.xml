@@ -872,4 +872,11 @@
     <string name="chip_breakeven">Break-Even</string>
     <string name="chip_discount">Discount</string>
     <string name="chip_percentage">Percentage</string>
+
+    <!-- Money Manager -->
+    <string name="wallet_button_desc">Money Manager</string>
+    <string name="money_manager_eyebrow">MONEY MANAGER</string>
+    <string name="money_back_to_dexcalc">Back to DexCalc</string>
+    <string name="money_settings_desc">Money Manager settings</string>
+    <string name="money_add_tx_desc">Add transaction</string>
 </resources>

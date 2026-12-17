@@ -7,6 +7,19 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+import com.example.money.data.db.MoneyAccountEntity
+import com.example.money.data.db.MoneyAgentActionEntity
+import com.example.money.data.db.MoneyCategoryEntity
+import com.example.money.data.db.MoneyCheckinEntity
+import com.example.money.data.db.MoneyDao
+import com.example.money.data.db.MoneyGoalContributionEntity
+import com.example.money.data.db.MoneyGoalEntity
+import com.example.money.data.db.MoneyInsightEntity
+import com.example.money.data.db.MoneyProfileEntity
+import com.example.money.data.db.MoneyScoreSnapshotEntity
+import com.example.money.data.db.MoneySubscriptionEntity
+import com.example.money.data.db.MoneyTransactionEntity
+
 @Database(
     entities = [
         CalculationHistory::class,
@@ -19,9 +32,20 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AgentProjectEntity::class,
         AgentMessageEntity::class,
         AgentArtifactEntity::class,
-        AgentActiveRunEntity::class
+        AgentActiveRunEntity::class,
+        MoneyProfileEntity::class,
+        MoneyAccountEntity::class,
+        MoneyCategoryEntity::class,
+        MoneyTransactionEntity::class,
+        MoneyGoalEntity::class,
+        MoneyGoalContributionEntity::class,
+        MoneySubscriptionEntity::class,
+        MoneyCheckinEntity::class,
+        MoneyScoreSnapshotEntity::class,
+        MoneyInsightEntity::class,
+        MoneyAgentActionEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class DexCalcDatabase : RoomDatabase() {
@@ -33,6 +57,7 @@ abstract class DexCalcDatabase : RoomDatabase() {
     abstract fun planChecklistItemDao(): PlanChecklistItemDao
     abstract fun scheduleDao(): ScheduleDao
     abstract fun agentChatDao(): AgentChatDao
+    abstract fun moneyDao(): MoneyDao
 
     companion object {
         val MIGRATION_4_5 = object : Migration(4, 5) {
@@ -347,6 +372,273 @@ abstract class DexCalcDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_profiles` (
+                        `user_id` TEXT NOT NULL,
+                        `currency_code` TEXT NOT NULL,
+                        `timezone` TEXT NOT NULL,
+                        `monthly_budget_cents` INTEGER,
+                        `onboarding_goals` TEXT NOT NULL,
+                        `tracking_method` TEXT,
+                        `onboarding_completed_at` TEXT,
+                        `tour_completed_at` TEXT,
+                        `ai_data_access` TEXT NOT NULL,
+                        `ai_access_decided_at` TEXT,
+                        `ai_proactive_enabled` INTEGER NOT NULL,
+                        `brief_local_hour` INTEGER NOT NULL,
+                        `created_at` TEXT NOT NULL,
+                        `updated_at` TEXT NOT NULL,
+                        `dirty` INTEGER NOT NULL,
+                        `synced_at` TEXT,
+                        PRIMARY KEY(`user_id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_accounts` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `icon` TEXT NOT NULL,
+                        `opening_balance_cents` INTEGER NOT NULL,
+                        `sort_order` INTEGER NOT NULL,
+                        `created_at` TEXT NOT NULL,
+                        `updated_at` TEXT NOT NULL,
+                        `deleted_at` TEXT,
+                        `dirty` INTEGER NOT NULL,
+                        `synced_at` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_accounts_user_id_updated_at` ON `money_accounts` (`user_id`, `updated_at`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_categories` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `icon` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `system_key` TEXT,
+                        `created_at` TEXT NOT NULL,
+                        `updated_at` TEXT NOT NULL,
+                        `deleted_at` TEXT,
+                        `dirty` INTEGER NOT NULL,
+                        `synced_at` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_categories_user_id_updated_at` ON `money_categories` (`user_id`, `updated_at`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_transactions` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `account_id` TEXT NOT NULL,
+                        `category_id` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `amount_cents` INTEGER NOT NULL,
+                        `occurred_on` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `subscription_id` TEXT,
+                        `created_at` TEXT NOT NULL,
+                        `updated_at` TEXT NOT NULL,
+                        `deleted_at` TEXT,
+                        `dirty` INTEGER NOT NULL,
+                        `synced_at` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_transactions_user_id_occurred_on` ON `money_transactions` (`user_id`, `occurred_on`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_transactions_user_id_category_id_occurred_on` ON `money_transactions` (`user_id`, `category_id`, `occurred_on`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_transactions_user_id_account_id` ON `money_transactions` (`user_id`, `account_id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_transactions_user_id_updated_at` ON `money_transactions` (`user_id`, `updated_at`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_goals` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `icon` TEXT NOT NULL,
+                        `target_amount_cents` INTEGER NOT NULL,
+                        `target_date` TEXT,
+                        `created_at` TEXT NOT NULL,
+                        `updated_at` TEXT NOT NULL,
+                        `deleted_at` TEXT,
+                        `dirty` INTEGER NOT NULL,
+                        `synced_at` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_goals_user_id_updated_at` ON `money_goals` (`user_id`, `updated_at`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_goal_contributions` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `goal_id` TEXT NOT NULL,
+                        `account_id` TEXT,
+                        `amount_cents` INTEGER NOT NULL,
+                        `occurred_on` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `created_at` TEXT NOT NULL,
+                        `updated_at` TEXT NOT NULL,
+                        `deleted_at` TEXT,
+                        `dirty` INTEGER NOT NULL,
+                        `synced_at` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_goal_contributions_goal_id` ON `money_goal_contributions` (`goal_id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_goal_contributions_user_id_updated_at` ON `money_goal_contributions` (`user_id`, `updated_at`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_subscriptions` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `amount_cents` INTEGER NOT NULL,
+                        `cycle` TEXT NOT NULL,
+                        `next_due_on` TEXT NOT NULL,
+                        `last_used_on` TEXT,
+                        `status` TEXT NOT NULL,
+                        `cancelled_on` TEXT,
+                        `category_id` TEXT,
+                        `account_id` TEXT,
+                        `created_at` TEXT NOT NULL,
+                        `updated_at` TEXT NOT NULL,
+                        `deleted_at` TEXT,
+                        `dirty` INTEGER NOT NULL,
+                        `synced_at` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_subscriptions_user_id_next_due_on` ON `money_subscriptions` (`user_id`, `next_due_on`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_subscriptions_user_id_updated_at` ON `money_subscriptions` (`user_id`, `updated_at`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_checkins` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `question_key` TEXT NOT NULL,
+                        `answer_key` TEXT NOT NULL,
+                        `subject_id` TEXT,
+                        `answered_at` TEXT NOT NULL,
+                        `created_at` TEXT NOT NULL,
+                        `updated_at` TEXT NOT NULL,
+                        `deleted_at` TEXT,
+                        `dirty` INTEGER NOT NULL,
+                        `synced_at` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_checkins_user_id_updated_at` ON `money_checkins` (`user_id`, `updated_at`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_score_snapshots` (
+                        `user_id` TEXT NOT NULL,
+                        `as_of` TEXT NOT NULL,
+                        `score` INTEGER NOT NULL,
+                        `confidence` TEXT NOT NULL,
+                        `components` TEXT NOT NULL,
+                        `ruleset_version` INTEGER NOT NULL,
+                        `created_at` TEXT NOT NULL,
+                        PRIMARY KEY(`user_id`, `as_of`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_insights` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `severity` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `body` TEXT NOT NULL,
+                        `data` TEXT NOT NULL,
+                        `impact_amount_cents` INTEGER,
+                        `proposed_action_id` TEXT,
+                        `dedupe_key` TEXT NOT NULL,
+                        `generated_for` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `seen_at` TEXT,
+                        `expires_at` TEXT,
+                        `created_at` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_insights_user_id_status_generated_for` ON `money_insights` (`user_id`, `status`, `generated_for`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_money_insights_user_id_dedupe_key` ON `money_insights` (`user_id`, `dedupe_key`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `money_agent_actions` (
+                        `id` TEXT NOT NULL,
+                        `user_id` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `rationale` TEXT NOT NULL,
+                        `payload` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `source_insight_id` TEXT,
+                        `created_at` TEXT NOT NULL,
+                        `decided_at` TEXT,
+                        `applied_at` TEXT,
+                        `expires_at` TEXT,
+                        `result` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_money_agent_actions_user_id_status_created_at` ON `money_agent_actions` (`user_id`, `status`, `created_at`)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: DexCalcDatabase? = null
 
@@ -363,7 +655,8 @@ abstract class DexCalcDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11
                     )
                     .fallbackToDestructiveMigration()
                     .build()

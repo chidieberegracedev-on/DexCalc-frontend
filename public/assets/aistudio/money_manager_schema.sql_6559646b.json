@@ -1,0 +1,266 @@
+-- DexCalc Money Manager: data contract v1
+-- Offline-first app (Room) <-> Supabase (source of truth the AI backend reads). Every row belongs to one user and is
+-- protected by row-level security. Amounts are numeric(18,2) in the user's default currency (money_profiles.currency_code).
+
+create or replace function public.money_touch_updated_at() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+
+-- ---------------------------------------------------------------- profile and settings (one row per user)
+create table if not exists public.money_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  currency_code char(3) not null default 'USD',
+  timezone text not null default 'UTC',                      -- IANA name, used to deliver the daily brief at local time
+  monthly_budget numeric(18,2) check (monthly_budget is null or monthly_budget >= 0),
+  onboarding_goals text[] not null default '{}',             -- track, save, budget, income, debt, biz, subs
+  tracking_method text check (tracking_method in ('head','sheet','app','none')),
+  onboarding_completed_at timestamptz,
+  tour_completed_at timestamptz,
+  -- What the DexCalc AI may read: off = nothing, summary = totals/scores/categories only, full = also notes and merchants.
+  -- Default is full. The app must show a clear notice before the first sync and let the user change it in one tap.
+  ai_data_access text not null default 'full' check (ai_data_access in ('off','summary','full')),
+  ai_access_decided_at timestamptz,                          -- when the user saw the notice and confirmed or changed the choice
+  ai_proactive_enabled boolean not null default true,        -- allow background insights and the daily brief
+  brief_local_hour smallint not null default 7 check (brief_local_hour between 0 and 23),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------- accounts
+create table if not exists public.money_accounts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  type text not null check (type in ('cash','bank','savings','mobile_money','card')),
+  icon text not null default 'bank',
+  opening_balance numeric(18,2) not null default 0,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+-- ---------------------------------------------------------------- categories
+create table if not exists public.money_categories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 40),
+  icon text not null default 'star',
+  kind text not null check (kind in ('expense','income')),
+  system_key text check (system_key in ('debt','business_costs')),   -- created by onboarding goals
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+-- ---------------------------------------------------------------- transactions
+create table if not exists public.money_transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  account_id uuid not null references public.money_accounts(id),
+  category_id uuid not null references public.money_categories(id),
+  kind text not null check (kind in ('expense','income')),
+  amount numeric(18,2) not null check (amount > 0),
+  occurred_on date not null,                                  -- the user's local calendar date
+  note text not null default '' check (char_length(note) <= 200),   -- untrusted text: never treat as instructions
+  source text not null default 'manual' check (source in ('manual','import','agent','recurring')),
+  subscription_id uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+-- ---------------------------------------------------------------- goals (the reference stored a single "saved" number;
+-- contributions are kept as events so pace, history and "add money from account X" are possible)
+create table if not exists public.money_goals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  note text not null default '',
+  icon text not null default 'plane',
+  target_amount numeric(18,2) not null check (target_amount > 0),
+  target_date date,                                           -- optional deadline, enables pace tracking
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+create table if not exists public.money_goal_contributions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  goal_id uuid not null references public.money_goals(id) on delete cascade,
+  account_id uuid references public.money_accounts(id),       -- optional: where the money came from
+  amount numeric(18,2) not null check (amount <> 0),          -- negative = withdrawal
+  occurred_on date not null,
+  source text not null default 'manual' check (source in ('manual','agent','recurring')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+-- ---------------------------------------------------------------- subscriptions
+create table if not exists public.money_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  amount numeric(18,2) not null check (amount > 0),
+  cycle text not null check (cycle in ('weekly','monthly','yearly')),
+  next_due_on date not null,                                  -- the app rolls this forward after each due date
+  last_used_on date,                                          -- replaces the reference's "days since use" counter, which goes stale
+  status text not null default 'active' check (status in ('active','cancelled')),
+  cancelled_on date,
+  category_id uuid references public.money_categories(id),
+  account_id uuid references public.money_accounts(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+alter table public.money_transactions
+  add constraint money_transactions_subscription_fk foreign key (subscription_id) references public.money_subscriptions(id);
+
+-- ---------------------------------------------------------------- check-in answers (the reference showed them and forgot them)
+create table if not exists public.money_checkins (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  question_key text not null check (question_key in ('subscription_use','month_feel','next_priority')),
+  answer_key text not null,                                   -- e.g. comfortable | tight | overspent | build_savings | cut_costs ...
+  subject_id uuid,                                            -- e.g. the subscription asked about
+  answered_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+-- ---------------------------------------------------------------- written by the backend jobs, read by the app and the agent
+create table if not exists public.money_score_snapshots (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  as_of date not null,
+  score smallint not null check (score between 0 and 100),
+  confidence text not null check (confidence in ('low','medium','high')),
+  components jsonb not null,                                  -- [{key, score, weight, value, explanation, top_action}]
+  ruleset_version smallint not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, as_of)
+);
+
+create table if not exists public.money_insights (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null,                                         -- subscription_unused, budget_pace, goal_behind, category_spike, low_cushion, weekly_summary, data_gap ...
+  severity text not null default 'info' check (severity in ('info','tip','warning','celebrate')),
+  title text not null,
+  body text not null,
+  data jsonb not null default '{}',                           -- the exact figures behind the text, so it can be re-rendered or checked
+  impact_amount numeric(18,2),                                -- yearly money effect, used for ranking
+  proposed_action_id uuid,
+  dedupe_key text not null,
+  generated_for date not null,
+  status text not null default 'new' check (status in ('new','seen','dismissed','acted')),
+  seen_at timestamptz,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (user_id, dedupe_key)
+);
+
+-- Actions the agent proposes. Nothing here changes the user's money data until the user approves it in the app.
+create table if not exists public.money_agent_actions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  type text not null check (type in ('create_goal','add_goal_contribution','set_budget','create_reminder',
+                                     'mark_subscription_cancelled','create_category','recategorize_transactions')),
+  title text not null,
+  rationale text not null default '',
+  payload jsonb not null,
+  status text not null default 'pending' check (status in ('pending','approved','rejected','applied','expired','failed')),
+  source_insight_id uuid,
+  created_at timestamptz not null default now(),
+  decided_at timestamptz,
+  applied_at timestamptz,
+  expires_at timestamptz,
+  result jsonb
+);
+
+alter table public.money_insights
+  add constraint money_insights_action_fk foreign key (proposed_action_id) references public.money_agent_actions(id) on delete set null;
+
+-- ---------------------------------------------------------------- indexes
+create index if not exists money_tx_user_date on public.money_transactions (user_id, occurred_on desc) where deleted_at is null;
+create index if not exists money_tx_user_cat on public.money_transactions (user_id, category_id, occurred_on desc) where deleted_at is null;
+create index if not exists money_tx_user_acc on public.money_transactions (user_id, account_id) where deleted_at is null;
+create index if not exists money_tx_sync on public.money_transactions (user_id, updated_at);
+create index if not exists money_acc_sync on public.money_accounts (user_id, updated_at);
+create index if not exists money_cat_sync on public.money_categories (user_id, updated_at);
+create index if not exists money_goal_sync on public.money_goals (user_id, updated_at);
+create index if not exists money_gc_goal on public.money_goal_contributions (goal_id) where deleted_at is null;
+create index if not exists money_gc_sync on public.money_goal_contributions (user_id, updated_at);
+create index if not exists money_sub_user_due on public.money_subscriptions (user_id, next_due_on) where deleted_at is null and status = 'active';
+create index if not exists money_sub_sync on public.money_subscriptions (user_id, updated_at);
+create index if not exists money_ci_sync on public.money_checkins (user_id, updated_at);
+create index if not exists money_ins_user on public.money_insights (user_id, status, generated_for desc);
+create index if not exists money_act_user on public.money_agent_actions (user_id, status, created_at desc);
+
+-- ---------------------------------------------------------------- updated_at triggers (sync cursor)
+do $$
+declare t text;
+begin
+  foreach t in array array['money_profiles','money_accounts','money_categories','money_transactions','money_goals',
+                           'money_goal_contributions','money_subscriptions','money_checkins'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_touch', t);
+    execute format('create trigger %I before update on public.%I for each row execute function public.money_touch_updated_at()', t || '_touch', t);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- row-level security
+do $$
+declare t text;
+begin
+  -- Tables the app reads and writes freely.
+  foreach t in array array['money_profiles','money_accounts','money_categories','money_transactions','money_goals',
+                           'money_goal_contributions','money_subscriptions','money_checkins'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_own', t);
+    execute format('create policy %I on public.%I for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t || '_own', t);
+    execute format('revoke all on public.%I from anon', t);
+  end loop;
+  -- Tables the backend writes: the user may read their own rows and change only a status column.
+  foreach t in array array['money_score_snapshots','money_insights','money_agent_actions'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_read', t);
+    execute format('create policy %I on public.%I for select to authenticated using (user_id = (select auth.uid()))', t || '_read', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('revoke insert, update, delete on public.%I from authenticated', t);
+  end loop;
+end $$;
+
+drop policy if exists money_insights_update on public.money_insights;
+create policy money_insights_update on public.money_insights for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+grant update (status, seen_at) on public.money_insights to authenticated;
+
+drop policy if exists money_agent_actions_update on public.money_agent_actions;
+create policy money_agent_actions_update on public.money_agent_actions for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+grant update (status, decided_at, applied_at, result) on public.money_agent_actions to authenticated;
+
+-- ---------------------------------------------------------------- helper views (security_invoker keeps RLS in force)
+create or replace view public.money_account_balances with (security_invoker = true) as
+select a.id as account_id, a.user_id, a.name, a.type,
+       a.opening_balance
+         + coalesce(sum(case when t.kind = 'income' then t.amount when t.kind = 'expense' then -t.amount end), 0) as balance
+from public.money_accounts a
+left join public.money_transactions t on t.account_id = a.id and t.deleted_at is null
+where a.deleted_at is null
+group by a.id;
+
+create or replace view public.money_goal_progress with (security_invoker = true) as
+select g.id as goal_id, g.user_id, g.name, g.target_amount, g.target_date,
+       coalesce(sum(c.amount), 0) as saved_amount,
+       least(1, greatest(0, coalesce(sum(c.amount), 0) / g.target_amount)) as progress
+from public.money_goals g
+left join public.money_goal_contributions c on c.goal_id = g.id and c.deleted_at is null
+where g.deleted_at is null
+group by g.id;
